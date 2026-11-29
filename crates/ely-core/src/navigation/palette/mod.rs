@@ -12,7 +12,7 @@ use gpui::{
 };
 
 use crate::{
-    forms::{Down, Enter, OnValue, Pick, Run, TextInput, Up},
+    forms::{Cancel, Down, Enter, OnValue, Pick, Run, TextInput, Up},
     motion,
     primitives::{Backdrop, FocusScope, Icon, IconName, give_back, take_focus},
     theme::{ActiveTheme, ControlSize, Elevation, IconSize, Radius, TextSize},
@@ -267,7 +267,7 @@ impl Palette {
                         .flex_none()
                         .items_center()
                         .gap_3()
-                        .h(theme.control_height(ControlSize::Lg))
+                        .min_h(theme.control_height(ControlSize::Lg))
                         .px_2()
                         .rounded(theme.radius(Radius::Md))
                         .when(ix == at, |row| row.bg(colors.hover))
@@ -309,8 +309,14 @@ impl Palette {
                                     )
                                 }),
                         )
+                        // Its keys take half the row at most, wrapping onto more lines.
                         .when_some(row.end, |line, end| {
-                            line.child(div().flex_none().text_color(colors.fg_subtle).child(end))
+                            line.child(
+                                div()
+                                    .max_w(gpui::relative(0.5))
+                                    .text_color(colors.fg_subtle)
+                                    .child(end),
+                            )
                         })
                         .into_any_element(),
                 );
@@ -328,6 +334,7 @@ impl Palette {
             .h(theme.palette_size().height)
             // A window shorter than the card keeps it whole; its list scrolls.
             .max_h(window.viewport_size().height)
+            .max_w(window.viewport_size().width)
             .rounded(theme.radius(Radius::Xl))
             .bg(colors.overlay)
             .border_1()
@@ -349,11 +356,10 @@ impl Palette {
                     enter(chosen.read(cx).at.min(count - 1), window, cx);
                 }
             })
-            .on_key_down(move |event, window, cx| {
-                if event.keystroke.key == "escape" {
-                    cx.stop_propagation();
-                    escape(window, cx);
-                }
+            // A binding, so it runs before a window's own binding of Escape.
+            .capture_action(move |_: &Cancel, window, cx| {
+                cx.stop_propagation();
+                escape(window, cx);
             })
             .child(
                 div()

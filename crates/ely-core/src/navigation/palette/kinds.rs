@@ -76,6 +76,8 @@ impl Command {
             end: (!self.keys.is_empty()).then(|| {
                 div()
                     .flex()
+                    .flex_wrap()
+                    .justify_end()
                     .gap_2()
                     .children(self.keys.iter().map(|keys| KbdCombo::new(keys)))
                     .into_any_element()

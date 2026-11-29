@@ -71,6 +71,8 @@ actions!(
         Newline,
         /// Submits the field, or the form around it.
         Submit,
+        /// Asks what holds the field to close; a field alone passes it on, so Escape reaches what it reached before.
+        Cancel,
         /// Opens the system's emoji and symbols palette.
         ShowCharacterPalette,
     ]
@@ -115,6 +117,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new(crate::secondary!("z"), Undo, Some(CONTEXT)),
         KeyBinding::new(crate::secondary!("shift-z"), Redo, Some(CONTEXT)),
         KeyBinding::new("enter", Enter, Some(CONTEXT)),
+        KeyBinding::new("escape", Cancel, Some(CONTEXT)),
         KeyBinding::new("shift-enter", Newline, Some(CONTEXT)),
         KeyBinding::new(crate::secondary!("enter"), Submit, Some(CONTEXT)),
         KeyBinding::new(crate::secondary!("enter"), Submit, Some(FORM_CONTEXT)),

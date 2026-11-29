@@ -298,3 +298,20 @@ fn an_opening_palette_rises_in_the_box_its_scrim_centers(cx: &mut TestAppContext
         "the box grows with the rise, so the card starts half a nudge low: {lift:?}"
     );
 }
+
+gpui::actions!(palette_tests, [Elsewhere]);
+
+#[gpui::test]
+fn escape_closes_the_palette_before_a_window_s_own_escape(cx: &mut TestAppContext) {
+    let ran = std::rc::Rc::new(std::cell::Cell::new(false));
+    let seen = ran.clone();
+    cx.update(|cx| {
+        cx.bind_keys([KeyBinding::new("escape", Elsewhere, None)]);
+        cx.on_action(move |_: &Elsewhere, _| seen.set(true));
+    });
+    let (view, cx) = host(Kind::Commands, cx);
+    cx.simulate_keystrokes("escape");
+    settle(cx);
+    assert_eq!(got(&view, cx), (false, None), "the palette closed");
+    assert!(!ran.get(), "the window's binding waited");
+}

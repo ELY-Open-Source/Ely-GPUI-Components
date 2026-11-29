@@ -14,8 +14,8 @@ use gpui::{
 
 #[doc(hidden)]
 pub use actions::{
-    Backspace, Delete, DeleteWordLeft, Down, Enter, Redo, SelectDown, SelectUp, Submit, Undo, Up,
-    bind_keys,
+    Backspace, Cancel, Delete, DeleteWordLeft, Down, Enter, Redo, SelectDown, SelectUp, Submit,
+    Undo, Up, bind_keys,
 };
 pub use actions::{Copy, Cut, Paste, SelectAll};
 pub(crate) use actions::{Left, Right};
