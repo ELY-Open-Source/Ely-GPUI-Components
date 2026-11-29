@@ -296,13 +296,14 @@ impl Palette {
                                 .items_center()
                                 .gap_2()
                                 .overflow_hidden()
-                                .whitespace_nowrap()
-                                .child(div().flex_none().child(row.label))
+                                // A name wraps rather than lose its end to the keys.
+                                .child(div().min_w_0().child(row.label))
                                 .when_some(row.detail, |line, detail| {
                                     line.child(
                                         div()
                                             .min_w_0()
                                             .overflow_hidden()
+                                            .whitespace_nowrap()
                                             .text_ellipsis()
                                             .text_color(colors.fg_subtle)
                                             .child(detail),
@@ -332,9 +333,9 @@ impl Palette {
             .flex_col()
             .w(theme.palette_size().width)
             .h(theme.palette_size().height)
-            // A window shorter than the card keeps it whole; its list scrolls.
-            .max_h(window.viewport_size().height)
-            .max_w(window.viewport_size().width)
+            // A window smaller than the card keeps it whole, a tenth of scrim round it to click; its list scrolls.
+            .max_h(window.viewport_size().height * 0.9)
+            .max_w(window.viewport_size().width * 0.9)
             .rounded(theme.radius(Radius::Xl))
             .bg(colors.overlay)
             .border_1()
