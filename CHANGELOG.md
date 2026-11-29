@@ -4,6 +4,7 @@ What changes for an app built on Ely, newest first. An entry names the crates it
 
 ## Unreleased
 
+- `ely-core`: a palette `Command` carries every chord that runs it: each `keys` call adds one, and its row shows them all. Breaking: `Command::keys`, the field, is a `Vec`. A `CommandPalette` card shorter than its window's height draws whole; its list scrolls inside it. Asked by ELYTerminal's issue #132.
 - `ely-core`: `Combobox::steps` turns the field's up-down icon into an up and a down arrow, as `NumberInput` draws them; a press steps the value through the owner's function and `on_change` gets it as it gets a pick. While the list is closed, Up and Down step too. A combobox without `steps` is as before.
 - `ely-core`: `motion::Page::shared` marks a child as one element on every page that uses its key; during a `PageTransition` switch it flies from its box on the leaving page to its box on the arriving one, resized on the way. Issue #18.
 - `ely-core`: `NumberInput::on_clear` runs when typing empties the field; an owner that then shows `blank` keeps it empty, so a limit can be on with no number yet. `DurationPicker::blank` shows empty fields until a number is typed in one.

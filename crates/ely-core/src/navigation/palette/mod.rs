@@ -326,6 +326,8 @@ impl Palette {
             .flex_col()
             .w(theme.palette_size().width)
             .h(theme.palette_size().height)
+            // A window shorter than the card keeps it whole; its list scrolls.
+            .max_h_full()
             .rounded(theme.radius(Radius::Xl))
             .bg(colors.overlay)
             .border_1()

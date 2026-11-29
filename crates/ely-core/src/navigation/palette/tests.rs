@@ -42,6 +42,16 @@ fn press(key: &str, cx: &mut VisualTestContext) {
 }
 
 #[test]
+fn a_command_keeps_every_chord_that_runs_it() {
+    let paste = Command::new("paste", "Paste")
+        .keys("ctrl-shift-v")
+        .keys("ctrl-v")
+        .keys("shift-insert");
+    assert_eq!(paste.keys, ["ctrl-shift-v", "ctrl-v", "shift-insert"]);
+    assert!(Command::new("zoom", "Zoom in").keys.is_empty());
+}
+
+#[test]
 fn fuzzy_finds_letters_in_order_and_ranks_word_starts() {
     let found = fuzzy("tsb", "Toggle sidebar").expect("a fit");
     assert_eq!(found.hits, [0..1, 7..8, 11..12]);

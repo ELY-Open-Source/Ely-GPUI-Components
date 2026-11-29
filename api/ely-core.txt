@@ -2253,7 +2253,7 @@ pub ely_core::motion::SpinnerStyle::Pulse
 pub ely_core::motion::SpinnerStyle::Ring
 pub ely_core::motion::SpinnerStyle::Wave
 pub ely_core::navigation::Command::icon: core::option::Option<ely_core::primitives::IconName>
-pub ely_core::navigation::Command::keys: core::option::Option<gpui_shared_string::SharedString>
+pub ely_core::navigation::Command::keys: alloc::vec::Vec<gpui_shared_string::SharedString>
 pub ely_core::navigation::Command::label: gpui_shared_string::SharedString
 pub ely_core::navigation::Command::value: gpui_shared_string::SharedString
 pub ely_core::navigation::TabPlacement::Bottom
