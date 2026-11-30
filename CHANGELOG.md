@@ -4,6 +4,7 @@ What changes for an app built on Ely, newest first. An entry names the crates it
 
 ## Unreleased
 
+- `ely-core`: clicking the frame of an `Input` (including `Combobox`), `InputGroup`, `TagInput` or `Slider` track prevents default after focusing, so a focus-tracking ancestor no longer steals focus back and closes or blocks the control's dropdown.
 - `ely-core`: a palette `Command` carries every chord that runs it: each `keys` call adds one, and its row shows them all. Breaking: `Command::keys`, the field, is a `Vec`. A `CommandPalette` card draws whole in a window smaller than it, nine tenths of it at most so the scrim still takes a click, its list scrolling inside, a command's name wraps rather than lose its end, and a row's keys take half the row at most, wrapping onto more lines. Escape closes a palette through an action bound in the text field, so a window's own Escape binding waits; a field that takes no `Cancel` passes Escape on as before. Asked by ELYTerminal's issue #132.
 - `ely-core`: `Combobox::steps` turns the field's up-down icon into an up and a down arrow, as `NumberInput` draws them; a press steps the value through the owner's function and `on_change` gets it as it gets a pick. While the list is closed, Up and Down step too. A combobox without `steps` is as before.
 - `ely-core`: `motion::Page::shared` marks a child as one element on every page that uses its key; during a `PageTransition` switch it flies from its box on the leaving page to its box on the arriving one, resized on the way. Issue #18.
