@@ -277,7 +277,10 @@ impl RenderOnce for TagInput {
             .text_size(theme.text_size(TextSize::Base))
             .text_color(colors.fg)
             .on_mouse_down(MouseButton::Left, move |_, window, cx| {
-                window.focus(&focus, cx)
+                if !window.default_prevented() {
+                    window.focus(&focus, cx);
+                    window.prevent_default();
+                }
             })
             .capture_action(move |_: &Up, _, cx| {
                 if open {
