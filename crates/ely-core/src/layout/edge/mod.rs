@@ -9,7 +9,7 @@ use gpui::{
 use smallvec::SmallVec;
 
 use crate::{
-    primitives::{FocusRing, raise},
+    primitives::{FocusRing, in_overlay, raise},
     theme::{ActiveTheme, Elevation},
 };
 
@@ -51,10 +51,11 @@ impl Peek {
             }
             let Some(me) = me.upgrade() else { return };
             let peek = me.read(cx);
-            // Only while focus is where hovering found it.
+            // Only while focus is where hovering found it, outside an overlay.
             if peek.open
                 && !peek.panel.contains_focused(window, cx)
                 && window.focused(cx) == peek.restore
+                && !in_overlay(window, cx)
             {
                 hide(&me, window, cx);
                 cx.stop_propagation();
@@ -92,7 +93,8 @@ impl Peek {
 /// Hovering shows it and leaves focus where it is; it goes when the pointer moves off it.
 /// A click, Enter or Space moves focus in; it then stays until focus leaves it, layers
 /// raised inside it counting as inside. Escape goes first to the control holding focus in it,
-/// then hides it; after a hover it hides it while focus is still where the hover found it.
+/// then hides it; after a hover it hides it while focus is still where the hover found it,
+/// unless that is in another overlay, which gets Escape first. The panel shows beside its strip.
 /// The pointer leaving the window always hides it, and focus inside returns where it was.
 ///
 /// The window exit needs `MouseExitEvent`: on Windows that comes from the patched
@@ -232,9 +234,10 @@ impl RenderOnce for EdgePanel {
                 .bg(colors.surface)
                 .border_color(colors.border)
                 .shadow(theme.elevation(Elevation::Floating))
+                // Beside the strip, which stays pressable.
                 .map(|panel| match self.side {
-                    Edge::Left => panel.left_0().border_r_1(),
-                    Edge::Right => panel.right_0().border_l_1(),
+                    Edge::Left => panel.left_3().border_r_1(),
+                    Edge::Right => panel.right_3().border_l_1(),
                 })
                 .occlude()
                 .on_key_down(move |event: &KeyDownEvent, window, cx| {

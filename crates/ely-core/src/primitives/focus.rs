@@ -285,6 +285,18 @@ pub fn lent(window: &Window, cx: &App) -> bool {
     })
 }
 
+/// Whether focus is in an open overlay of this window, or a control inside one.
+pub(crate) fn in_overlay(window: &Window, cx: &App) -> bool {
+    let here = window.window_handle();
+    cx.try_global::<Holders>().is_some_and(|holders| {
+        (holders.0.iter()).any(|holder| {
+            holder.window == here
+                && holder.takeover.upgrade().is_some()
+                && holder.focus.contains_focused(window, cx)
+        })
+    })
+}
+
 /// Returns focus to whatever held it before the overlay opened.
 #[doc(hidden)]
 pub fn give_back(state: &Entity<Takeover>, window: &mut Window, cx: &mut App) {

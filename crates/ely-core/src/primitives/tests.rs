@@ -57,6 +57,58 @@ fn what_is_raised_inside_a_raise_lies_over_it(cx: &mut TestAppContext) {
     );
 }
 
+/// The raised square and its raised button, under a higher layer covering both, as a dialog does.
+struct Modal {
+    heard: Vec<&'static str>,
+}
+
+impl Render for Modal {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let (inner, cover) = (cx.entity(), cx.entity());
+        let button = div()
+            .id("inner")
+            .size(px(100.0))
+            .occlude()
+            .on_click(move |_, _, cx| inner.update(cx, |modal, _| modal.heard.push("inner")));
+        let dialog = div()
+            .id("dialog")
+            .size(px(300.0))
+            .occlude()
+            .on_click(move |_, _, cx| cover.update(cx, |modal, _| modal.heard.push("dialog")));
+        div()
+            .size_full()
+            .child(raise(
+                "sheet",
+                anchored()
+                    .position(point(px(0.0), px(0.0)))
+                    .child(div().size(px(200.0)).child(raise(
+                        "button",
+                        anchored().position(point(px(50.0), px(50.0))).child(button),
+                    ))),
+            ))
+            .child(
+                raise(
+                    "dialog",
+                    anchored().position(point(px(0.0), px(0.0))).child(dialog),
+                )
+                .with_priority(1),
+            )
+    }
+}
+
+#[gpui::test]
+fn a_higher_layer_takes_presses_from_what_is_raised_in_a_lower(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    let (view, cx) = cx.add_window_view(|_, _| Modal { heard: Vec::new() });
+    cx.run_until_parked();
+    cx.simulate_click(point(px(100.0), px(100.0)), Modifiers::none());
+    assert_eq!(
+        view.read_with(cx, |modal, _| modal.heard.clone()),
+        ["dialog"],
+        "the press goes to the layer drawn on top"
+    );
+}
+
 /// A focusable box whose focus handle lives in keyed state; each draw tells the test which one it drew.
 #[derive(IntoElement)]
 struct Held {

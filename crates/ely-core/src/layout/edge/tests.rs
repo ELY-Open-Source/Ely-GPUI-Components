@@ -2,17 +2,21 @@ use std::{cell::Cell, rc::Rc};
 
 use gpui::{
     Context, FocusHandle, InteractiveElement, IntoElement, KeyBinding, KeyDownEvent, Modifiers,
-    MouseButton, MouseExitEvent, ParentElement, Render, Styled, TestAppContext, VisualTestContext,
-    Window, actions, div, point, px,
+    MouseButton, MouseExitEvent, NoAction, ParentElement, Render, Styled, TestAppContext,
+    VisualTestContext, Window, actions, div, point, px,
 };
 
 use super::{Edge, EdgePanel};
-use crate::{primitives::raise, theme::Theme};
+use crate::{
+    primitives::{give_back, raise, take_focus},
+    theme::Theme,
+};
 
 actions!(edge_test, [Back]);
 
 /// A page whose body takes focus and counts presses and Escape, beside a right edge panel
-/// that holds a field whose first Escape is its own and a layer raised past its edge.
+/// that holds a field whose first Escape is its own and a layer raised past its edge;
+/// `menu` opens an overlay of the page's own that holds focus until Escape closes it.
 struct Page {
     body: FocusHandle,
     aside: FocusHandle,
@@ -21,10 +25,31 @@ struct Page {
     pressed: Rc<Cell<u32>>,
     backs: Rc<Cell<u32>>,
     inner: Rc<Cell<u32>>,
+    menu: Rc<Cell<bool>>,
 }
 
 impl Render for Page {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let menu = self.menu.get().then(|| {
+            let takeover = take_focus("menu", window, cx);
+            let focus = takeover.read(cx).focus.clone();
+            let open = self.menu.clone();
+            raise(
+                "menu",
+                div()
+                    .key_context("Menu")
+                    .track_focus(&focus)
+                    .w(px(40.0))
+                    .h(px(20.0))
+                    .on_key_down(move |event: &KeyDownEvent, window, cx| {
+                        if event.keystroke.key == "escape" {
+                            open.set(false);
+                            give_back(&takeover, window, cx);
+                            cx.stop_propagation();
+                        }
+                    }),
+            )
+        });
         let (pressed, backs, body) = (self.pressed.clone(), self.backs.clone(), self.body.clone());
         let inner = self.inner.clone();
         let field = div().track_focus(&self.field).h(px(20.0)).on_key_down(
@@ -49,7 +74,13 @@ impl Render for Page {
             .on_action(move |_: &Back, _, _| backs.set(backs.get() + 1))
             .size_full()
             .flex()
-            .child(div().track_focus(&self.aside).w(px(20.0)).h_full())
+            .child(
+                div()
+                    .track_focus(&self.aside)
+                    .w(px(20.0))
+                    .h_full()
+                    .children(menu),
+            )
             .child(
                 div()
                     .track_focus(&self.body)
@@ -78,16 +109,22 @@ struct Shown<'a> {
     pressed: Rc<Cell<u32>>,
     backs: Rc<Cell<u32>>,
     inner: Rc<Cell<u32>>,
+    menu: Rc<Cell<bool>>,
 }
 
 fn shown(cx: &mut TestAppContext) -> Shown<'_> {
     cx.update(|cx| {
         crate::init_for_tests(cx);
         Theme::update(cx, |theme| theme.reduced_motion = true);
-        cx.bind_keys([KeyBinding::new("escape", Back, Some("Page"))]);
+        cx.bind_keys([
+            KeyBinding::new("escape", Back, Some("Page")),
+            KeyBinding::new("escape", NoAction, Some("Menu")),
+        ]);
     });
     let counts = [(); 3].map(|_| Rc::new(Cell::new(0)));
     let [p, b, i] = counts.clone();
+    let menu = Rc::new(Cell::new(false));
+    let opened = menu.clone();
     let (page, cx) = cx.add_window_view(move |_, cx| Page {
         body: cx.focus_handle(),
         aside: cx.focus_handle(),
@@ -96,6 +133,7 @@ fn shown(cx: &mut TestAppContext) -> Shown<'_> {
         pressed: p,
         backs: b,
         inner: i,
+        menu: opened,
     });
     let handles = cx.update(|_, cx| {
         let page = page.read(cx);
@@ -117,6 +155,7 @@ fn shown(cx: &mut TestAppContext) -> Shown<'_> {
         pressed,
         backs,
         inner,
+        menu,
     }
 }
 
@@ -349,4 +388,37 @@ fn entering_with_the_keyboard_after_a_hover_returns_to_the_strip(cx: &mut TestAp
         focused(cx, &strip),
         "focus returns to the strip, not the page"
     );
+}
+
+#[gpui::test]
+fn the_strip_stays_pressable_beside_the_shown_panel(cx: &mut TestAppContext) {
+    let Shown { cx, body, .. } = shown(cx);
+    hover_open(cx);
+    let strip = cx.debug_bounds("edge-strip").expect("the strip");
+    let panel = cx.debug_bounds("edge-panel").expect("the panel");
+    assert!(
+        panel.right() <= strip.left(),
+        "the panel leaves the strip uncovered: {panel:?} {strip:?}"
+    );
+    cx.simulate_click(strip.center(), Modifiers::none());
+    assert!(open(cx), "it stays shown");
+    assert!(
+        cx.update(|window, cx| window.focused(cx).is_some() && !body.is_focused(window)),
+        "the click moved focus in"
+    );
+}
+
+#[gpui::test]
+fn an_overlay_holding_focus_takes_escape_before_a_hovered_panel(cx: &mut TestAppContext) {
+    let Shown {
+        cx, menu, backs, ..
+    } = shown(cx);
+    menu.set(true);
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    hover_open(cx);
+    cx.simulate_keystrokes("escape");
+    assert!(!menu.get(), "the overlay holding focus closes");
+    assert!(open(cx), "the hovered panel stays");
+    assert_eq!(backs.get(), 0, "the page's Escape action does not run");
 }
