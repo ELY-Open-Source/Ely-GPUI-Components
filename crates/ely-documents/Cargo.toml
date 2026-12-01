@@ -36,7 +36,7 @@ similar = { version = "3.2", default-features = false, features = ["std", "text"
 smallvec.workspace = true
 unicode-segmentation.workspace = true
 unicode-width = "0.2"
-usvg = "0.46"
+usvg = "0.49"
 web-time.workspace = true
 
 [target.'cfg(target_family = "wasm")'.dependencies]

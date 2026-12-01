@@ -83,7 +83,11 @@ text_kind!(
     ///
     /// let text = Title::new("Settings");
     /// ```
-    Title, Xl, SEMIBOLD, fg, 1.3
+    Title,
+    Xl,
+    SEMIBOLD,
+    fg,
+    1.3
 );
 text_kind!(
     /// The line under a title, large and muted.
@@ -93,7 +97,11 @@ text_kind!(
     ///
     /// let text = Subtitle::new("Manage your account");
     /// ```
-    Subtitle, Lg, NORMAL, fg_muted, 1.45
+    Subtitle,
+    Lg,
+    NORMAL,
+    fg_muted,
+    1.45
 );
 text_kind!(
     /// Reading text. Loose leading.
@@ -103,7 +111,11 @@ text_kind!(
     ///
     /// let text = Paragraph::new("Ely draws every component in light and dark.");
     /// ```
-    Paragraph, Md, NORMAL, fg, 1.6
+    Paragraph,
+    Md,
+    NORMAL,
+    fg,
+    1.6
 );
 text_kind!(
     /// A control's name, medium weight.
@@ -113,7 +125,11 @@ text_kind!(
     ///
     /// let text = Label::new("Email");
     /// ```
-    Label, Base, MEDIUM, fg, 1.4
+    Label,
+    Base,
+    MEDIUM,
+    fg,
+    1.4
 );
 text_kind!(
     /// Small muted text under or beside its subject.
@@ -123,7 +139,11 @@ text_kind!(
     ///
     /// let text = Caption::new("Updated just now");
     /// ```
-    Caption, Sm, NORMAL, fg_muted, 1.45
+    Caption,
+    Sm,
+    NORMAL,
+    fg_muted,
+    1.45
 );
 
 /// Small upper-case eyebrow above a heading.

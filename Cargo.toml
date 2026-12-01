@@ -4,7 +4,7 @@ resolver = "3"
 
 [workspace.package]
 edition = "2024"
-rust-version = "1.98"
+rust-version = "1.100"
 license = "MIT"
 repository = "https://github.com/ELY-Open-Source/Ely-GPUI-Components"
 homepage = "https://elygpui.com"
@@ -46,9 +46,9 @@ ely-core = { path = "crates/ely-core", version = "0.3.0", default-features = fal
 anyhow = "1"
 emojis = "0.9"
 futures = "0.3"
-gpui = { package = "gpui-pre", version = "=0.3.14", default-features = false }
-gpui_platform = { package = "gpui-pre-platform", version = "=0.3.14" }
-gpui_web = { package = "gpui-pre-web", version = "=0.3.14" }
+gpui = { package = "gpui-pre", version = "=0.3.15", default-features = false }
+gpui_platform = { package = "gpui-pre-platform", version = "=0.3.15" }
+gpui_web = { package = "gpui-pre-web", version = "=0.3.15" }
 image = { version = "0.25", default-features = false }
 iso_currency = "0.7"
 isocountry = "0.3"
@@ -158,6 +158,5 @@ codegen-units = 1
 
 [patch.crates-io]
 gpui-pre = { path = "vendor/gpui-pre" }
-gpui-pre-macos = { path = "vendor/gpui-pre-macos" }
 gpui-pre-windows = { path = "vendor/gpui-pre-windows" }
 pulldown-cmark = { path = "vendor/pulldown-cmark" }
