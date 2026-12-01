@@ -51,12 +51,8 @@ impl Peek {
             }
             let Some(me) = me.upgrade() else { return };
             let peek = me.read(cx);
-            // Only while focus is where hovering found it, outside an overlay.
-            if peek.open
-                && !peek.panel.contains_focused(window, cx)
-                && window.focused(cx) == peek.restore
-                && !in_overlay(window, cx)
-            {
+            // With focus outside it and any overlay, it is the top layer.
+            if peek.open && !peek.panel.contains_focused(window, cx) && !in_overlay(window, cx) {
                 hide(&me, window, cx);
                 cx.stop_propagation();
             }
@@ -93,8 +89,8 @@ impl Peek {
 /// Hovering shows it and leaves focus where it is; it goes when the pointer moves off it.
 /// A click, Enter or Space moves focus in; it then stays until focus leaves it, layers
 /// raised inside it counting as inside. Escape goes first to the control holding focus in it,
-/// then hides it; after a hover it hides it while focus is still where the hover found it,
-/// unless that is in another overlay, which gets Escape first. The panel shows beside its strip.
+/// then hides it; after a hover it hides it while focus is on the page, an overlay holding
+/// focus getting Escape first. The panel shows beside its strip.
 /// The pointer leaving the window always hides it, and focus inside returns where it was.
 ///
 /// The window exit needs `MouseExitEvent`: on Windows that comes from the patched
@@ -197,6 +193,8 @@ impl RenderOnce for EdgePanel {
             .aria_label(self.name.clone())
             .aria_expanded(open)
             .tab_index(0)
+            .border_1()
+            .border_color(gpui::transparent_black())
             .focus_ring(cx)
             .flex_none()
             .w_3()

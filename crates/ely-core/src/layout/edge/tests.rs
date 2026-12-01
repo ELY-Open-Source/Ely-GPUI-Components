@@ -358,15 +358,17 @@ fn escape_goes_to_a_control_inside_before_the_panel(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn escape_after_focus_moves_on_from_a_hover_is_not_its(cx: &mut TestAppContext) {
+fn escape_hides_a_hovered_panel_wherever_focus_moves_on_the_page(cx: &mut TestAppContext) {
     let Shown {
         cx, aside, backs, ..
     } = shown(cx);
     hover_open(cx);
     focus(cx, &aside);
     cx.simulate_keystrokes("escape");
-    assert_eq!(backs.get(), 1, "Escape is the newly focused place's");
-    assert!(open(cx), "the panel stays for the pointer");
+    assert!(!open(cx), "the hovered panel is the top layer");
+    assert_eq!(backs.get(), 0, "the page's Escape action waits");
+    cx.simulate_keystrokes("escape");
+    assert_eq!(backs.get(), 1, "then Escape is the page's");
 }
 
 #[gpui::test]
@@ -420,5 +422,7 @@ fn an_overlay_holding_focus_takes_escape_before_a_hovered_panel(cx: &mut TestApp
     cx.simulate_keystrokes("escape");
     assert!(!menu.get(), "the overlay holding focus closes");
     assert!(open(cx), "the hovered panel stays");
+    cx.simulate_keystrokes("escape");
+    assert!(!open(cx), "the next Escape hides the panel");
     assert_eq!(backs.get(), 0, "the page's Escape action does not run");
 }
