@@ -28,6 +28,7 @@ impl core::clone::Clone for ely_core::i18n::Locale
 impl core::clone::Clone for ely_core::layout::DockLayout
 impl core::clone::Clone for ely_core::layout::DockPanel
 impl core::clone::Clone for ely_core::layout::DockSide
+impl core::clone::Clone for ely_core::layout::Edge
 impl core::clone::Clone for ely_core::layout::PaneLayout
 impl core::clone::Clone for ely_core::layout::ScrollSource
 impl core::clone::Clone for ely_core::layout::Spot
@@ -118,6 +119,7 @@ impl core::cmp::Eq for ely_core::forms::RelativeRange
 impl core::cmp::Eq for ely_core::i18n::Direction
 impl core::cmp::Eq for ely_core::i18n::Locale
 impl core::cmp::Eq for ely_core::layout::DockSide
+impl core::cmp::Eq for ely_core::layout::Edge
 impl core::cmp::Eq for ely_core::lists::DropAt
 impl core::cmp::Eq for ely_core::lists::GitStatus
 impl core::cmp::Eq for ely_core::motion::Entrance
@@ -170,6 +172,7 @@ impl core::cmp::PartialEq for ely_core::i18n::Direction
 impl core::cmp::PartialEq for ely_core::i18n::Locale
 impl core::cmp::PartialEq for ely_core::layout::DockLayout
 impl core::cmp::PartialEq for ely_core::layout::DockSide
+impl core::cmp::PartialEq for ely_core::layout::Edge
 impl core::cmp::PartialEq for ely_core::layout::PaneLayout
 impl core::cmp::PartialEq for ely_core::layout::Spot
 impl core::cmp::PartialEq for ely_core::layout::Transform
@@ -310,6 +313,7 @@ impl core::fmt::Debug for ely_core::i18n::Locale
 impl core::fmt::Debug for ely_core::layout::DockLayout
 impl core::fmt::Debug for ely_core::layout::DockPanel
 impl core::fmt::Debug for ely_core::layout::DockSide
+impl core::fmt::Debug for ely_core::layout::Edge
 impl core::fmt::Debug for ely_core::layout::PaneLayout
 impl core::fmt::Debug for ely_core::layout::Spot
 impl core::fmt::Debug for ely_core::layout::Transform
@@ -390,6 +394,7 @@ impl core::marker::Copy for ely_core::forms::RelativeRange
 impl core::marker::Copy for ely_core::i18n::Direction
 impl core::marker::Copy for ely_core::i18n::Locale
 impl core::marker::Copy for ely_core::layout::DockSide
+impl core::marker::Copy for ely_core::layout::Edge
 impl core::marker::Copy for ely_core::layout::Spot
 impl core::marker::Copy for ely_core::layout::Transform
 impl core::marker::Copy for ely_core::lists::DropAt
@@ -459,6 +464,7 @@ impl core::marker::StructuralPartialEq for ely_core::i18n::Direction
 impl core::marker::StructuralPartialEq for ely_core::i18n::Locale
 impl core::marker::StructuralPartialEq for ely_core::layout::DockLayout
 impl core::marker::StructuralPartialEq for ely_core::layout::DockSide
+impl core::marker::StructuralPartialEq for ely_core::layout::Edge
 impl core::marker::StructuralPartialEq for ely_core::layout::PaneLayout
 impl core::marker::StructuralPartialEq for ely_core::layout::Spot
 impl core::marker::StructuralPartialEq for ely_core::layout::Transform
@@ -683,6 +689,7 @@ impl ely_core::layout::Collapsible
 impl ely_core::layout::Container
 impl ely_core::layout::Dock
 impl ely_core::layout::Drawer
+impl ely_core::layout::EdgePanel
 impl ely_core::layout::Fieldset
 impl ely_core::layout::FloatingPanel
 impl ely_core::layout::Frame
@@ -1154,6 +1161,7 @@ impl gpui::element::IntoElement for ely_core::layout::CardHeader
 impl gpui::element::IntoElement for ely_core::layout::Collapsible
 impl gpui::element::IntoElement for ely_core::layout::Container
 impl gpui::element::IntoElement for ely_core::layout::Drawer
+impl gpui::element::IntoElement for ely_core::layout::EdgePanel
 impl gpui::element::IntoElement for ely_core::layout::Fieldset
 impl gpui::element::IntoElement for ely_core::layout::FloatingPanel
 impl gpui::element::IntoElement for ely_core::layout::Frame
@@ -1342,6 +1350,7 @@ impl gpui::element::ParentElement for ely_core::layout::Card
 impl gpui::element::ParentElement for ely_core::layout::Collapsible
 impl gpui::element::ParentElement for ely_core::layout::Container
 impl gpui::element::ParentElement for ely_core::layout::Drawer
+impl gpui::element::ParentElement for ely_core::layout::EdgePanel
 impl gpui::element::ParentElement for ely_core::layout::Fieldset
 impl gpui::element::ParentElement for ely_core::layout::FloatingPanel
 impl gpui::element::ParentElement for ely_core::layout::Frame
@@ -1541,6 +1550,7 @@ impl gpui::element::RenderOnce for ely_core::layout::CardHeader
 impl gpui::element::RenderOnce for ely_core::layout::Collapsible
 impl gpui::element::RenderOnce for ely_core::layout::Container
 impl gpui::element::RenderOnce for ely_core::layout::Drawer
+impl gpui::element::RenderOnce for ely_core::layout::EdgePanel
 impl gpui::element::RenderOnce for ely_core::layout::Fieldset
 impl gpui::element::RenderOnce for ely_core::layout::FloatingPanel
 impl gpui::element::RenderOnce for ely_core::layout::Frame
@@ -2210,6 +2220,8 @@ pub ely_core::layout::DockSide::Bottom
 pub ely_core::layout::DockSide::Left
 pub ely_core::layout::DockSide::Right
 pub ely_core::layout::DockSide::Top
+pub ely_core::layout::Edge::Left
+pub ely_core::layout::Edge::Right
 pub ely_core::layout::PaneLayout::Pane(ely_core::layout::PaneId)
 pub ely_core::layout::PaneLayout::Split
 pub ely_core::layout::PaneLayout::Split::axis: gpui::geometry::Axis
@@ -2515,6 +2527,7 @@ pub enum ely_core::forms::RelativeRange
 pub enum ely_core::forms::UploadState
 pub enum ely_core::i18n::Direction
 pub enum ely_core::layout::DockSide
+pub enum ely_core::layout::Edge
 pub enum ely_core::layout::PaneLayout
 pub enum ely_core::layout::ScrollSource
 pub enum ely_core::layout::Spot
@@ -3832,6 +3845,15 @@ pub fn ely_core::layout::Drawer::into_any_element(self) -> gpui::element::AnyEle
 pub fn ely_core::layout::Drawer::into_element(self) -> Self::Element
 pub fn ely_core::layout::Drawer::new(impl core::convert::Into<gpui::window::ElementId>, impl core::ops::function::Fn(&mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
 pub fn ely_core::layout::Drawer::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
+pub fn ely_core::layout::Edge::clone(&self) -> Self
+pub fn ely_core::layout::Edge::eq(&self, &Self) -> bool
+pub fn ely_core::layout::Edge::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn ely_core::layout::EdgePanel::extend(&mut self, impl core::iter::traits::collect::IntoIterator<Item = gpui::element::AnyElement>)
+pub fn ely_core::layout::EdgePanel::into_any_element(self) -> gpui::element::AnyElement
+pub fn ely_core::layout::EdgePanel::into_element(self) -> Self::Element
+pub fn ely_core::layout::EdgePanel::new(impl core::convert::Into<gpui::window::ElementId>, ely_core::layout::Edge, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn ely_core::layout::EdgePanel::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
+pub fn ely_core::layout::EdgePanel::width(self, gpui::geometry::Rems) -> Self
 pub fn ely_core::layout::Fieldset::extend(&mut self, impl core::iter::traits::collect::IntoIterator<Item = gpui::element::AnyElement>)
 pub fn ely_core::layout::Fieldset::into_any_element(self) -> gpui::element::AnyElement
 pub fn ely_core::layout::Fieldset::into_element(self) -> Self::Element
@@ -5647,6 +5669,7 @@ pub struct ely_core::layout::Dock
 pub struct ely_core::layout::DockLayout
 pub struct ely_core::layout::DockPanel
 pub struct ely_core::layout::Drawer
+pub struct ely_core::layout::EdgePanel
 pub struct ely_core::layout::Fieldset
 pub struct ely_core::layout::FloatingPanel
 pub struct ely_core::layout::Frame
@@ -6078,6 +6101,7 @@ pub type ely_core::layout::CardHeader::Element = gpui::view::ViewElement<ely_cor
 pub type ely_core::layout::Collapsible::Element = gpui::view::ViewElement<ely_core::layout::Collapsible>
 pub type ely_core::layout::Container::Element = gpui::view::ViewElement<ely_core::layout::Container>
 pub type ely_core::layout::Drawer::Element = gpui::view::ViewElement<ely_core::layout::Drawer>
+pub type ely_core::layout::EdgePanel::Element = gpui::view::ViewElement<ely_core::layout::EdgePanel>
 pub type ely_core::layout::Fieldset::Element = gpui::view::ViewElement<ely_core::layout::Fieldset>
 pub type ely_core::layout::FloatingPanel::Element = gpui::view::ViewElement<ely_core::layout::FloatingPanel>
 pub type ely_core::layout::Frame::Element = gpui::view::ViewElement<ely_core::layout::Frame>
@@ -6469,6 +6493,8 @@ pub use ely_core::layout::DockLayout = ely_core::layout::dock::DockLayout
 pub use ely_core::layout::DockPanel = ely_core::layout::dock::DockPanel
 pub use ely_core::layout::DockSide = ely_core::layout::dock::DockSide
 pub use ely_core::layout::Drawer = ely_core::layout::sheet::Drawer
+pub use ely_core::layout::Edge = ely_core::layout::edge::Edge
+pub use ely_core::layout::EdgePanel = ely_core::layout::edge::EdgePanel
 pub use ely_core::layout::Fieldset = ely_core::layout::surface::Fieldset
 pub use ely_core::layout::FloatingPanel = ely_core::layout::floating::FloatingPanel
 pub use ely_core::layout::Frame = ely_core::layout::surface::Frame

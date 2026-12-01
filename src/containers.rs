@@ -38,6 +38,7 @@ fn every_listed_container_takes_children() {
     holds::<crate::layout::Collapsible>();
     holds::<crate::layout::Container>();
     holds::<crate::layout::Drawer>();
+    holds::<crate::layout::EdgePanel>();
     holds::<crate::layout::Fieldset>();
     holds::<crate::layout::FloatingPanel>();
     holds::<crate::layout::Frame>();

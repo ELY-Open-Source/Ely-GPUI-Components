@@ -17,9 +17,14 @@ fn a_held_web_picture_draws_in_place(cx: &mut TestAppContext) {
     let held = HeldPicture::new(gpui::ImageFormat::Png, png);
     for mode in [MarkdownMode::Visual, MarkdownMode::Preview] {
         let (document, cx) = open(WEB, mode, cx);
-        assert!(cx.debug_bounds("markdown-picture").is_none(), "unfetched, a note");
+        assert!(
+            cx.debug_bounds("markdown-picture").is_none(),
+            "unfetched, a note"
+        );
         let pictures = [("https://ely.dev/logo.png".to_string(), Ok(held.clone()))].into();
-        document.update(cx, |document, cx| document.set_pictures(Rc::new(pictures), cx));
+        document.update(cx, |document, cx| {
+            document.set_pictures(Rc::new(pictures), cx)
+        });
         let mut drawn = None;
         for _ in 0..50 {
             frames(cx);
@@ -28,6 +33,10 @@ fn a_held_web_picture_draws_in_place(cx: &mut TestAppContext) {
                 break;
             }
         }
-        assert_eq!(drawn.expect("drew").size, size(px(120.0), px(60.0)), "{mode:?}");
+        assert_eq!(
+            drawn.expect("drew").size,
+            size(px(120.0), px(60.0)),
+            "{mode:?}"
+        );
     }
 }

@@ -121,6 +121,7 @@ fn render(window: &mut Window, cx: &mut App) -> AnyElement {
         .child(systems::dock(window, cx))
         .child(systems::dock_zones(cx))
         .child(systems::floating(window, cx))
+        .child(systems::edge(cx))
         .child(systems::panes(window, cx))
         .child(systems::workspace(window, cx))
         .child(systems::viewport(cx))

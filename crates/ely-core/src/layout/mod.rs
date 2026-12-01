@@ -1,5 +1,6 @@
 mod collapse;
 mod dock;
+mod edge;
 mod floating;
 mod grid;
 mod narrow;
@@ -24,6 +25,7 @@ mod workspace;
 
 pub use collapse::{Accordion, AccordionItem, Collapsible};
 pub use dock::{Dock, DockLayout, DockPanel, DockSide, Spot};
+pub use edge::{Edge, EdgePanel};
 pub use floating::FloatingPanel;
 pub use grid::{Masonry, SimpleGrid, columns_for, fit};
 pub(crate) use narrow::{measure_width, text_width};

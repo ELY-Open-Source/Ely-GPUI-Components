@@ -1,6 +1,9 @@
 use ely_gpui_component::{
     buttons::{Button, ButtonVariant},
-    layout::{Dock, DockPanel, DockSide, FloatingPanel, PaneGroup, Transform, Viewport, Workspace},
+    layout::{
+        Dock, DockPanel, DockSide, Edge, EdgePanel, FloatingPanel, PaneGroup, Transform, Viewport,
+        Workspace,
+    },
     primitives::IconName,
     theme::{ActiveTheme, Radius, TextSize},
     typography::{Caption, Paragraph},
@@ -129,6 +132,27 @@ pub fn floating(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
                 )
             }),
     )
+}
+
+pub fn edge(cx: &mut App) -> impl IntoElement + use<> {
+    section(
+        "EdgePanel",
+        "Hover the strip at the right edge, or Tab to it and press Enter. Leave it, or press Escape, and it goes.",
+        cx,
+    )
+    .child(probe(
+        "edge",
+        frame(760.0, 240.0, cx).child(
+            div()
+                .size_full()
+                .flex()
+                .child(div().flex_1().p_4().child(Caption::new("The page keeps its width.")))
+                .child(
+                    EdgePanel::new("demo-edge", Edge::Right, "Tools")
+                        .child(div().p_3().child(tile("Format", cx))),
+                ),
+        ),
+    ))
 }
 
 pub fn panes(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
