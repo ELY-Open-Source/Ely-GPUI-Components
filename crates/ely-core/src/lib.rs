@@ -90,6 +90,7 @@ fn setup(cx: &mut App) {
         KeyBinding::new("shift-f6", FocusPrev, Some(FOCUS_CONTEXT)),
     ]);
     forms::bind_keys(cx);
+    layout::bind_edge_keys(cx);
 }
 
 #[cfg(all(test, feature = "test-support"))]

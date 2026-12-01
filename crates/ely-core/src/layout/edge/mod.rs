@@ -2,9 +2,9 @@ use std::{cell::Cell, rc::Rc};
 
 use gpui::{
     AnyElement, App, Bounds, Context, DispatchPhase, ElementId, Entity, FocusHandle,
-    InteractiveElement, IntoElement, KeyDownEvent, MouseExitEvent, MouseMoveEvent, ParentElement,
-    Pixels, Rems, RenderOnce, Role, SharedString, StatefulInteractiveElement, Styled, Subscription,
-    Window, canvas, div, prelude::FluentBuilder,
+    InteractiveElement, IntoElement, KeyBinding, KeyDownEvent, MouseExitEvent, MouseMoveEvent,
+    NoAction, ParentElement, Pixels, Rems, RenderOnce, Role, SharedString,
+    StatefulInteractiveElement, Styled, Subscription, Window, canvas, div, prelude::FluentBuilder,
 };
 use smallvec::SmallVec;
 
@@ -20,6 +20,14 @@ pub enum Edge {
     Left,
     /// The right edge.
     Right,
+}
+
+/// The shown panel's key context.
+const CONTEXT: &str = "EdgePanel";
+
+/// Escape inside the panel goes to its controls, then to it, not to the page's bindings.
+pub(crate) fn bind_keys(cx: &mut App) {
+    cx.bind_keys([KeyBinding::new("escape", NoAction, Some(CONTEXT))]);
 }
 
 struct Peek {
@@ -42,7 +50,12 @@ impl Peek {
                 return;
             }
             let Some(me) = me.upgrade() else { return };
-            if me.read(cx).open {
+            let peek = me.read(cx);
+            // Only while focus is where hovering found it.
+            if peek.open
+                && !peek.panel.contains_focused(window, cx)
+                && window.focused(cx) == peek.restore
+            {
                 hide(&me, window, cx);
                 cx.stop_propagation();
             }
@@ -50,6 +63,8 @@ impl Peek {
         let blur = cx.on_focus_out(&panel, window, |peek, _, window, cx| {
             if peek.open && !peek.strip.is_focused(window) {
                 peek.close(cx);
+                // A focus change draws no new frame.
+                window.defer(cx, |window, _| window.refresh());
             }
         });
         Self {
@@ -75,8 +90,10 @@ impl Peek {
 /// A panel hidden at a window edge: hovering or pressing its strip shows it over the page.
 ///
 /// Hovering shows it and leaves focus where it is; it goes when the pointer moves off it.
-/// A click, Enter or Space moves focus in; it then stays until focus leaves it. Escape
-/// and the pointer leaving the window always hide it, and focus inside returns where it was.
+/// A click, Enter or Space moves focus in; it then stays until focus leaves it, layers
+/// raised inside it counting as inside. Escape goes first to the control holding focus in it,
+/// then hides it; after a hover it hides it while focus is still where the hover found it.
+/// The pointer leaving the window always hides it, and focus inside returns where it was.
 ///
 /// The window exit needs `MouseExitEvent`: on Windows that comes from the patched
 /// `gpui-pre-windows` in this repository's `vendor/`, which a downstream build must patch in.
@@ -136,8 +153,13 @@ impl RenderOnce for EdgePanel {
         let theme = cx.theme();
         let colors = &theme.colors;
         let width = self.width.unwrap_or(theme.sidebar_width(false));
-        let (pointer, clicker, opener, watcher) =
-            (state.clone(), state.clone(), state.clone(), state);
+        let (pointer, clicker, opener, closer, watcher) = (
+            state.clone(),
+            state.clone(),
+            state.clone(),
+            state.clone(),
+            state,
+        );
         let id = self.id.clone();
         let watch = canvas(
             |bounds, _, _| bounds,
@@ -197,6 +219,7 @@ impl RenderOnce for EdgePanel {
                 .id((id.clone(), "panel"))
                 .debug_selector(|| "edge-panel".into())
                 .track_focus(&panel_focus)
+                .key_context(CONTEXT)
                 .role(Role::Group)
                 .aria_label(self.name.clone())
                 .absolute()
@@ -214,6 +237,12 @@ impl RenderOnce for EdgePanel {
                     Edge::Right => panel.right_0().border_l_1(),
                 })
                 .occlude()
+                .on_key_down(move |event: &KeyDownEvent, window, cx| {
+                    if event.keystroke.key == "escape" {
+                        hide(&closer, window, cx);
+                        cx.stop_propagation();
+                    }
+                })
                 .child(mark)
                 .children(self.body);
             raise((id.clone(), "raised"), panel)
@@ -231,15 +260,18 @@ impl RenderOnce for EdgePanel {
 fn show(state: &Entity<Peek>, focus: bool, window: &mut Window, cx: &mut App) {
     let focused = window.focused(cx);
     let panel = state.read(cx).panel.clone();
+    let inside = panel.contains_focused(window, cx);
     state.update(cx, |peek, cx| {
         if !peek.open {
             log::info!("layout: edge panel shown");
             peek.open = true;
-            peek.restore = focused;
             cx.notify();
         }
+        if !inside && (focus || peek.restore.is_none()) {
+            peek.restore = focused;
+        }
     });
-    if focus && !panel.contains_focused(window, cx) {
+    if focus && !inside {
         window.focus(&panel, cx);
     }
 }

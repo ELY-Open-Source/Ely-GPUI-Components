@@ -147,11 +147,8 @@ crates/ely-core/src/platform/mac.rs	expect_used	NSWindow::standardWindowButton_f
 crates/ely-core/src/platform/mac.rs	panic	panic!("{what} runs on the main thread")	macos	AppKit's contract: these calls take a MainThreadMarker, and gpui runs the app on the main thread
 crates/ely-core/src/primitives/held.rs	expect_used	self.0.get_mut(&key).expect("a held asset is counted")	linux,macos,windows	a held asset is counted
 crates/ely-core/src/primitives/held.rs	expect_used	self.0.get_mut(&key).expect("a loaded asset is held")	linux,macos,windows	a loaded asset is held
-crates/ely-core/src/primitives/layer.rs	expect_used	LAYERS .with_borrow_mut(|layers| layers.pop()) .expect("a layer pops what it pushed")	linux,macos,windows	a layer pops what it pushed
-crates/ely-core/src/primitives/layer.rs	expect_used	layers .last_mut() .expect("a nested element prepaints in its layer")	linux,macos,windows	a nested element prepaints in its layer
-crates/ely-core/src/primitives/layer.rs	expect_used	layout.expect("the child laid out")	linux,macos,windows	the child laid out
-crates/ely-core/src/primitives/layer.rs	expect_used	self.child.as_mut().expect("a raised element lays out once")	linux,macos,windows	a raised element lays out once
-crates/ely-core/src/primitives/layer.rs	expect_used	self.child.take().expect("a raised element prepaints once")	linux,macos,windows	a raised element prepaints once
+crates/ely-core/src/primitives/layer.rs	expect_used	self.child.take().expect("a raised element lays out once")	linux,macos,windows	a raised element lays out once
+crates/ely-core/src/primitives/layer.rs	expect_used	self.layer.take().expect("a raised element prepaints once")	linux,macos,windows	a raised element prepaints once
 crates/ely-core/src/shell/columns.rs	panic	panic!( "column shell {:?}: column {ix} resizes, but no border lies toward a filling column", self.id )	linux,macos,windows	builder misuse: a resizable column with no filling column to drag toward
 crates/ely-core/src/tables/body.rs	expect_used	self .detail .clone() .expect("a detail line comes from a detail")	linux,macos,windows	a detail line comes from a detail
 crates/ely-core/src/tables/body.rs	expect_used	self.on_edit.clone().expect("checked")	linux,macos,windows	the `when` above draws this only with on_edit set

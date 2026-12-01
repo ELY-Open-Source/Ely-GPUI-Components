@@ -25,6 +25,7 @@ mod workspace;
 
 pub use collapse::{Accordion, AccordionItem, Collapsible};
 pub use dock::{Dock, DockLayout, DockPanel, DockSide, Spot};
+pub(crate) use edge::bind_keys as bind_edge_keys;
 pub use edge::{Edge, EdgePanel};
 pub use floating::FloatingPanel;
 pub use grid::{Masonry, SimpleGrid, columns_for, fit};
