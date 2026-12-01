@@ -158,4 +158,5 @@ codegen-units = 1
 
 [patch.crates-io]
 gpui-pre-macos = { path = "vendor/gpui-pre-macos" }
+gpui-pre-windows = { path = "vendor/gpui-pre-windows" }
 pulldown-cmark = { path = "vendor/pulldown-cmark" }
