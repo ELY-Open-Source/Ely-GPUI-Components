@@ -297,11 +297,12 @@ fn a_full_enter_press_opens_a_multi_select_and_keeps_it_open(cx: &mut TestAppCon
 struct Typed {
     state: Entity<TextInput>,
     chosen: Option<SharedString>,
+    opened: usize,
 }
 
 impl Render for Typed {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let view = cx.entity();
+        let (view, opening) = (cx.entity(), cx.entity());
         let mut combo = Combobox::new(
             "typed",
             &self.state,
@@ -316,7 +317,8 @@ impl Render for Typed {
                 view.chosen = Some(value.clone());
                 cx.notify();
             })
-        });
+        })
+        .on_open(move |cx| opening.update(cx, |view, _| view.opened += 1));
         if let Some(value) = self.chosen.clone() {
             combo = combo.selected(value);
         }
@@ -333,7 +335,27 @@ fn typed<'a>(
     cx.add_window_view(move |window, cx| Typed {
         state: cx.new(|cx| TextInput::new(window, cx)),
         chosen,
+        opened: 0,
     })
+}
+
+#[gpui::test]
+fn a_combobox_says_each_time_its_list_opens(cx: &mut TestAppContext) {
+    let (view, cx) = typed(None, cx);
+    let opened = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        view.read_with(cx, |view, _| view.opened)
+    };
+    cx.update(|window, cx| window.focus_next(cx));
+    assert_eq!(opened(cx), 1, "focus opens it");
+    cx.simulate_keystrokes("escape");
+    assert_eq!(opened(cx), 1, "Escape closes it");
+    cx.simulate_keystrokes("down");
+    assert_eq!(opened(cx), 2, "Down opens it again, focus kept");
+    cx.simulate_keystrokes("escape b");
+    assert_eq!(opened(cx), 3, "typing opens it again");
+    cx.simulate_keystrokes("escape z");
+    assert_eq!(opened(cx), 4, "typing what matches nothing asks too");
 }
 
 #[gpui::test]
