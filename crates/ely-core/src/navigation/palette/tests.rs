@@ -381,4 +381,14 @@ fn a_keycap_wider_than_half_a_narrow_palette_keeps_to_its_half(cx: &mut TestAppC
     assert!(cap.right() <= keys.right(), "{cap:?} inside {keys:?}");
     assert!(label.left() >= cap.left(), "{label:?} inside {cap:?}");
     assert!(label.right() <= cap.right(), "{label:?} inside {cap:?}");
+    let size = cx.update(|window, cx| {
+        crate::theme::ActiveTheme::theme(cx)
+            .text_size(crate::theme::TextSize::Xs)
+            .to_pixels(window.rem_size())
+    });
+    assert!(label.size.width > gpui::px(0.0), "{label:?} holds its text");
+    assert!(
+        label.size.height >= size * 2.0,
+        "{label:?} wraps past {size:?}"
+    );
 }

@@ -64,7 +64,7 @@ fn cap(label: String, cx: &App) -> gpui::Div {
         .child(label)
 }
 
-/// A cap no wider than its room, its label breaking inside it.
+/// A cap held to its room; its label wraps.
 fn narrow_cap(label: String, cx: &App) -> gpui::Div {
     let text = div()
         .debug_selector(|| "kbd-label".into())
