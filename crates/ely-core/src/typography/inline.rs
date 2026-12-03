@@ -70,11 +70,11 @@ fn narrow_cap(label: String, cx: &App) -> gpui::Div {
         .debug_selector(|| "kbd-label".into())
         .min_w_0()
         .child(label.clone());
-    let mut cap = cap(String::new(), cx)
+    let cap = cap(String::new(), cx)
         .debug_selector(|| "kbd-cap".into())
+        .min_w_0()
         .max_w_full()
         .overflow_hidden();
-    cap.style().min_size.width = Some(gpui::px(0.0).into());
     cap.child(text)
 }
 
