@@ -1,14 +1,14 @@
-use std::{ops::Range, rc::Rc};
+use std::rc::Rc;
 
 use gpui::{
-    App, ElementId, HighlightStyle, InteractiveElement, IntoElement, ParentElement, RenderOnce,
-    SharedString, StatefulInteractiveElement, Styled, StyledText, Window, div, prelude::*,
-    relative,
+    App, ElementId, InteractiveElement, IntoElement, ParentElement, RenderOnce, SharedString,
+    StatefulInteractiveElement, Styled, StyledText, Window, div, prelude::*, relative,
 };
 
 use crate::{
     buttons::{Button, ButtonVariant, CopyButton, IconButton},
-    editor::code_colors,
+    documents::CodeSelect,
+    editor::{code_colors, stack},
     forms::Run,
     layout::on_axis,
     primitives::{Disclosure, IconName},
@@ -41,6 +41,7 @@ pub struct CodeBlock {
     on_download: Option<Run>,
     on_run: Option<Run>,
     on_apply: Option<Run>,
+    select: Option<CodeSelect>,
 }
 
 impl CodeBlock {
@@ -53,7 +54,15 @@ impl CodeBlock {
             on_download: None,
             on_run: None,
             on_apply: None,
+            select: None,
         }
+    }
+
+    /// Joins the block to the body's pointer selection, as the `code`
+    /// hand-off gave; without it the pointer misses the block.
+    pub fn select(mut self, select: CodeSelect) -> Self {
+        self.select = Some(select);
+        self
     }
 
     /// The language named in its header, such as `rust`; `code` unless set.
@@ -85,13 +94,26 @@ impl RenderOnce for CodeBlock {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let open = window.use_keyed_state((self.id.clone(), "open"), cx, |_, _| false);
         let opened = *open.read(cx);
-        let theme = cx.theme();
-        let colors = theme.colors.clone();
         let code = self.code.trim_end_matches('\n').to_string();
         let fold = fold_at(&code, FOLD_AFTER).filter(|_| !opened);
         let hidden = fold.map(|at| code[at..].lines().count() - 1);
         let shown = fold.map_or(code.as_str(), |at| &code[..at]).to_string();
-        let styles: Vec<(Range<usize>, HighlightStyle)> = code_colors(&shown, cx);
+        // The selection's highlight lays under the syntax's, so a drag
+        // colors code bytes as it does prose; a folded block selects by
+        // the lines it shows.
+        let over = self
+            .select
+            .as_ref()
+            .map_or(Vec::new(), |select| select.over(&shown, cx));
+        let styles = stack(code_colors(&shown, cx).into_iter().chain(over).collect());
+        // The laid-out text joins the body's selection, so a drag over the
+        // block lands on its bytes and a copy carries them.
+        let drawn = StyledText::new(shown.clone()).with_highlights(styles);
+        if let Some(select) = &self.select {
+            select.fill(&shown, drawn.layout().clone(), cx);
+        }
+        let theme = cx.theme();
+        let colors = theme.colors.clone();
         let action = |key: &str, icon: IconName, tip: &'static str, run: Option<Run>| {
             run.map(|run| {
                 IconButton::new((self.id.clone(), key.to_string()), icon)
@@ -147,7 +169,7 @@ impl RenderOnce for CodeBlock {
                     .line_height(relative(1.55))
                     .text_color(colors.syntax.variable)
                     .whitespace_nowrap()
-                    .child(StyledText::new(shown).with_highlights(styles)),
+                    .child(drawn),
             )
             .when(lines > FOLD_AFTER, |block| {
                 block.child(
