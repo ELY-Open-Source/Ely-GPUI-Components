@@ -4,6 +4,7 @@ What changes for an app built on Ely, newest first. An entry names the crates it
 
 ## Unreleased
 
+- `ely-core`: in a palette row, one keycap wider than its half of the row keeps to that half, its label breaking onto more lines inside it, where it had drawn over the command's name. Asked by ELYTerminal's issue #132.
 - `ely-core`: in a palette row, one chord wider than its half of the row wraps its keys onto more lines, ended at the right, where it had run over the command's name. Asked by ELYTerminal's issue #132.
 - `ely-core`: `Combobox::on_open` runs each time the list is asked to open: on focus, on Down after Escape, and on typing after it, even when nothing matches yet. An owner whose choices change outside the app, such as installed fonts, reads them again there. A combobox without it is as before.
 - All crates: gpui, gpui_platform and gpui_web are `gpui-pre =0.3.15`, the snapshot GPUI Kit 0.12.0 pins; Rust 1.100 at least, since gpui 0.3.15's macros call `str::trim_prefix`. Breaking: an app pins the same gpui. The vendored `gpui-pre-macos` goes, as 0.3.15 dropped the `CAMetalDisplayLink` it patched (ADR 0065).

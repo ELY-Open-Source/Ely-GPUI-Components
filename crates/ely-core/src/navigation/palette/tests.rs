@@ -347,3 +347,38 @@ fn a_chord_wider_than_half_a_narrow_palette_wraps_clear_of_the_name(cx: &mut Tes
     assert!(keys.left() >= name.right(), "{keys:?} past {name:?}");
     assert!(chord.size.height > name.size.height, "the chord wrapped");
 }
+
+struct Wide;
+
+impl Render for Wide {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let key = Command::new("settings", "Settings").keys("space");
+        CommandPalette::new("wide", |_, _| {}).group("App", [key])
+    }
+}
+
+#[gpui::test]
+fn a_keycap_wider_than_half_a_narrow_palette_keeps_to_its_half(cx: &mut TestAppContext) {
+    setup(cx);
+    cx.update(|cx| {
+        Theme::update(cx, |theme| {
+            theme.platform = crate::theme::Platform::Mac;
+            theme.font_scale = 16.0 / 13.0;
+        })
+    });
+    let (_, cx) = cx.add_window_view(|_, _| Wide);
+    cx.simulate_resize(gpui::size(gpui::px(100.0), gpui::px(600.0)));
+    settle(cx);
+    let mut bounds = |name| cx.debug_bounds(name).expect(name);
+    let (name, keys, cap, label) = (
+        bounds("palette-name"),
+        bounds("palette-keys"),
+        bounds("kbd-cap"),
+        bounds("kbd-label"),
+    );
+    assert!(keys.left() >= name.right(), "{keys:?} past {name:?}");
+    assert!(cap.left() >= keys.left(), "{cap:?} inside {keys:?}");
+    assert!(cap.right() <= keys.right(), "{cap:?} inside {keys:?}");
+    assert!(label.left() >= cap.left(), "{label:?} inside {cap:?}");
+    assert!(label.right() <= cap.right(), "{label:?} inside {cap:?}");
+}

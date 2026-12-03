@@ -46,7 +46,7 @@ impl RenderOnce for Code {
     }
 }
 
-fn cap(label: String, cx: &App) -> impl IntoElement + use<> {
+fn cap(label: String, cx: &App) -> gpui::Div {
     let theme = cx.theme();
     div()
         .min_w(theme.text_size(TextSize::Xs) * 1.8)
@@ -62,6 +62,20 @@ fn cap(label: String, cx: &App) -> impl IntoElement + use<> {
         .font_weight(FontWeight::MEDIUM)
         .text_color(theme.colors.fg_muted)
         .child(label)
+}
+
+/// A cap no wider than its room, its label breaking inside it.
+fn narrow_cap(label: String, cx: &App) -> gpui::Div {
+    let text = div()
+        .debug_selector(|| "kbd-label".into())
+        .min_w_0()
+        .child(label.clone());
+    let mut cap = cap(String::new(), cx)
+        .debug_selector(|| "kbd-cap".into())
+        .max_w_full()
+        .overflow_hidden();
+    cap.style().min_size.width = Some(gpui::px(0.0).into());
+    cap.child(text)
 }
 
 /// One key, labeled for the theme's platform. Takes gpui key syntax.
@@ -151,7 +165,12 @@ impl RenderOnce for KbdCombo {
                         .flex()
                         .items_center()
                         .gap_0p5()
-                        .child(cap(label, cx))
+                        .when(self.wrap, |key| key.min_w_0().max_w_full())
+                        .child(if self.wrap {
+                            narrow_cap(label, cx)
+                        } else {
+                            cap(label, cx)
+                        })
                         .when(spelled && ix < last, |key| {
                             key.child(div().text_color(subtle).child("+"))
                         })
