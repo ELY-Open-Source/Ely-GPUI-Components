@@ -315,3 +315,35 @@ fn escape_closes_the_palette_before_a_window_s_own_escape(cx: &mut TestAppContex
     assert_eq!(got(&view, cx), (false, None), "the palette closed");
     assert!(!ran.get(), "the window's binding waited");
 }
+
+struct Narrow;
+
+impl Render for Narrow {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let chord = Command::new("move", "Move pane right").keys("ctrl-alt-shift-right");
+        CommandPalette::new("narrow", |_, _| {}).group("Panes", [chord])
+    }
+}
+
+#[gpui::test]
+fn a_chord_wider_than_half_a_narrow_palette_wraps_clear_of_the_name(cx: &mut TestAppContext) {
+    setup(cx);
+    cx.update(|cx| {
+        Theme::update(cx, |theme| {
+            theme.platform = crate::theme::Platform::Windows;
+            theme.font_scale = 16.0 / 13.0;
+        })
+    });
+    let (_, cx) = cx.add_window_view(|_, _| Narrow);
+    cx.simulate_resize(gpui::size(gpui::px(200.0), gpui::px(600.0)));
+    settle(cx);
+    let mut bounds = |name| cx.debug_bounds(name).expect(name);
+    let (name, keys, chord) = (
+        bounds("palette-name"),
+        bounds("palette-keys"),
+        bounds("kbd-combo"),
+    );
+    assert!(chord.left() >= keys.left(), "{chord:?} inside {keys:?}");
+    assert!(keys.left() >= name.right(), "{keys:?} past {name:?}");
+    assert!(chord.size.height > name.size.height, "the chord wrapped");
+}

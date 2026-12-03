@@ -1,8 +1,9 @@
 use std::ops::Range;
 
 use gpui::{
-    AnyElement, App, FontWeight, HighlightStyle, IntoElement, Keystroke, ParentElement, RenderOnce,
-    SharedString, Styled, StyledText, Window, div,
+    AnyElement, App, FontWeight, HighlightStyle, InteractiveElement, IntoElement, Keystroke,
+    ParentElement, RenderOnce, SharedString, Styled, StyledText, Window, div,
+    prelude::FluentBuilder,
 };
 use regex::RegexBuilder;
 use smallvec::SmallVec;
@@ -105,6 +106,7 @@ impl RenderOnce for Kbd {
 #[derive(IntoElement)]
 pub struct KbdCombo {
     source: SharedString,
+    wrap: bool,
 }
 
 impl KbdCombo {
@@ -112,7 +114,14 @@ impl KbdCombo {
     pub fn new(source: &str) -> Self {
         Self {
             source: SharedString::from(source.to_string()),
+            wrap: false,
         }
+    }
+
+    /// Keys wrap onto more lines, ended at the right, where the chord's room is narrower than it.
+    pub(crate) fn wrap(mut self) -> Self {
+        self.wrap = true;
+        self
     }
 }
 
@@ -126,22 +135,33 @@ impl RenderOnce for KbdCombo {
             .collect();
         let subtle = cx.theme().colors.fg_subtle;
         let spelled = platform != Platform::Mac;
+        let wrap = |line: gpui::Div| line.flex_wrap().justify_end().min_w_0();
         div()
+            .debug_selector(|| "kbd-combo".into())
             .flex()
             .items_center()
             .gap_2()
+            .when(self.wrap, wrap)
             .children(strokes.iter().map(|stroke| {
                 let labels = keystroke_labels(stroke, platform);
                 let last = labels.len() - 1;
-                div().flex().items_center().gap_0p5().children(
-                    labels.into_iter().enumerate().flat_map(|(ix, label)| {
-                        let mut parts = vec![cap(label, cx).into_any_element()];
-                        if spelled && ix < last {
-                            parts.push(div().text_color(subtle).child("+").into_any_element());
-                        }
-                        parts
-                    }),
-                )
+                let keys = labels.into_iter().enumerate().map(|(ix, label)| {
+                    // A key keeps its plus on its line.
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_0p5()
+                        .child(cap(label, cx))
+                        .when(spelled && ix < last, |key| {
+                            key.child(div().text_color(subtle).child("+"))
+                        })
+                });
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_0p5()
+                    .when(self.wrap, wrap)
+                    .children(keys)
             }))
     }
 }
