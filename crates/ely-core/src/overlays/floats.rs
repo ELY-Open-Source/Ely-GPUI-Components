@@ -1,9 +1,9 @@
 use std::rc::Rc;
 
 use gpui::{
-    Anchor, AnimationExt, AnyElement, App, ElementId, Entity, FontWeight, InteractiveElement,
-    IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window, anchored, canvas, div,
-    point, prelude::*,
+    Anchor, AnimationExt, AnyElement, App, Bounds, ElementId, Entity, FontWeight,
+    InteractiveElement, IntoElement, ParentElement, Pixels, Point, RenderOnce, SharedString, Size,
+    Styled, Window, anchored, canvas, div, point, prelude::*,
 };
 use smallvec::SmallVec;
 
@@ -30,8 +30,14 @@ use crate::{
 #[derive(IntoElement)]
 pub struct FloatingToolbar {
     id: ElementId,
-    field: Entity<TextInput>,
+    over: Over,
     tools: SmallVec<[AnyElement; 4]>,
+}
+
+/// What the toolbar floats over.
+enum Over {
+    Field(Entity<TextInput>),
+    At(Point<Pixels>),
 }
 
 impl FloatingToolbar {
@@ -39,9 +45,42 @@ impl FloatingToolbar {
     pub fn new(id: impl Into<ElementId>, field: &Entity<TextInput>) -> Self {
         Self {
             id: id.into(),
-            field: field.clone(),
+            over: Over::Field(field.clone()),
             tools: SmallVec::new(),
         }
+    }
+
+    /// A toolbar whose top left is `at`, for a selection the owner draws; see [`FloatingToolbar::place`].
+    pub fn at(id: impl Into<ElementId>, at: Point<Pixels>) -> Self {
+        Self {
+            id: id.into(),
+            over: Over::At(at),
+            tools: SmallVec::new(),
+        }
+    }
+
+    /// Top left for a bar of `size` centred above `selection`, below it near the top, kept in `within` with up to `gap` to spare; along an axis where it is larger than `within`, it starts where `within` does.
+    pub fn place(
+        selection: Bounds<Pixels>,
+        within: Bounds<Pixels>,
+        size: Size<Pixels>,
+        gap: Pixels,
+    ) -> Point<Pixels> {
+        // The margin shrinks when the region has no room for it.
+        let span = |lo: Pixels, hi: Pixels, size: Pixels| {
+            let pad = gap.min(((hi - lo - size) / 2.0).max(Pixels::ZERO));
+            (lo + pad, (hi - size - pad).max(lo + pad))
+        };
+        let (min_x, max_x) = span(within.left(), within.right(), size.width);
+        let (min_y, max_y) = span(within.top(), within.bottom(), size.height);
+        let x = (selection.center().x - size.width / 2.0).clamp(min_x, max_x);
+        let above = selection.top() - size.height - gap;
+        let y = if above >= min_y {
+            above.min(max_y)
+        } else {
+            (selection.bottom() + gap).clamp(min_y, max_y)
+        };
+        point(x, y)
     }
 }
 
@@ -53,13 +92,29 @@ impl ParentElement for FloatingToolbar {
 
 impl RenderOnce for FloatingToolbar {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let field = match &self.over {
+            Over::Field(field) => field.clone(),
+            Over::At(at) => {
+                let at = *at;
+                return raise(
+                    (self.id.clone(), "raised"),
+                    anchored().position(at).snap_to_window().child(card(
+                        self.id.clone(),
+                        self.tools,
+                        cx,
+                    )),
+                )
+                .with_priority(1)
+                .into_any_element();
+            }
+        };
         let seen = window.use_keyed_state((self.id.clone(), "seen"), cx, |_, _| None);
-        let input = self.field.read(cx);
+        let input = field.read(cx);
         let selection = input.selection();
         let shown = !selection.is_empty() && input.focus().is_focused(window);
         let start = input.bounds_for(selection.start);
         let anchor = start.filter(|_| shown);
-        let (field, from) = (self.field.clone(), selection.start);
+        let from = selection.start;
         div()
             .id(self.id.clone())
             .child(canvas(
@@ -85,25 +140,30 @@ impl RenderOnce for FloatingToolbar {
                             .position(anchor.origin - point(gpui::Pixels::ZERO, lift))
                             .anchor(Anchor::BottomLeft)
                             .snap_to_window()
-                            .child(
-                                surface((self.id.clone(), "bar"), cx)
-                                    .flex()
-                                    .items_center()
-                                    .gap_0p5()
-                                    .p_1()
-                                    .children(self.tools)
-                                    .with_animation(
-                                        (self.id.clone(), "in"),
-                                        gpui::Animation::new(motion::duration(motion::FAST, cx))
-                                            .with_easing(motion::ease_out_cubic),
-                                        |bar, t| bar.opacity(t).mb(motion::NUDGE * (1.0 - t)),
-                                    ),
-                            ),
+                            .child(card(self.id.clone(), self.tools, cx)),
                     )
                     .with_priority(1),
                 )
             })
+            .into_any_element()
     }
+}
+
+/// The bar's card; it takes the pointer, not focus.
+fn card(id: ElementId, tools: SmallVec<[AnyElement; 4]>, cx: &App) -> impl IntoElement {
+    surface((id.clone(), "bar"), cx)
+        .flex()
+        .items_center()
+        .gap_0p5()
+        .p_1()
+        .block_mouse_except_scroll()
+        .children(tools)
+        .with_animation(
+            (id, "in"),
+            gpui::Animation::new(motion::duration(motion::FAST, cx))
+                .with_easing(motion::ease_out_cubic),
+            |bar, t| bar.opacity(t).mb(motion::NUDGE * (1.0 - t)),
+        )
 }
 
 /// A panel that opens in the flow under a line, the way an editor peeks at a definition: a title bar with a close button over the owner's content.

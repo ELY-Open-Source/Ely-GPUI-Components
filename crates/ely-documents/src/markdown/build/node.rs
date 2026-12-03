@@ -22,8 +22,10 @@ impl Builder<'_> {
                 let text = &self.flow.text;
                 let end = (text[range.start..].find(['\n', '\r']))
                     .map_or(text.len(), |ix| range.start + ix);
-                let math = self.flow.opens_math(&(range.start..end));
                 let lang = info.split_whitespace().next().map(str::to_string);
+                // GitHub draws a math fence as display math.
+                let math =
+                    self.flow.opens_math(&(range.start..end)) || lang.as_deref() == Some("math");
                 Kind::Code {
                     lang: lang.filter(|_| !math),
                     math,

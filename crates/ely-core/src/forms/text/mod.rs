@@ -14,8 +14,8 @@ use gpui::{
 
 #[doc(hidden)]
 pub use actions::{
-    Backspace, Cancel, Delete, DeleteWordLeft, Down, Enter, Redo, SelectDown, SelectUp, Submit,
-    Undo, Up, bind_keys,
+    Backspace, Cancel, Delete, DeleteWordLeft, Down, Enter, Newline, Redo, SelectDown, SelectUp,
+    Submit, Undo, Up, bind_keys,
 };
 pub use actions::{Copy, Cut, Paste, SelectAll};
 pub(crate) use actions::{Left, Right};
@@ -334,9 +334,14 @@ impl TextInput {
         cx.notify();
     }
 
-    /// Replaces all text and puts the caret at its end. Not an undo step.
+    /// Replaces all text and puts the caret at its end. Not an undo step, and undo starts afresh.
     pub fn set_text(&mut self, text: impl Into<String>, cx: &mut Context<Self>) {
-        let text = self.admit(&text.into(), 0);
+        let text = text.into();
+        let text = match self.rows {
+            None => one_line(&text),
+            Some(_) => text,
+        };
+        let text = self.admit(&text, 0);
         let text = match &self.fit {
             Some(fit) => {
                 let base = self.committed();
@@ -348,7 +353,17 @@ impl TextInput {
         self.text = text;
         self.marked = None;
         self.composing = None;
+        // Undo never reaches text from before the replacement.
+        self.history = History::default();
         cx.emit(InputEvent::Changed);
+        cx.notify();
+    }
+
+    /// A multi-line field's rows, `min..=max`, while shown; one line stays one line.
+    pub fn set_rows(&mut self, min: usize, max: usize, cx: &mut Context<Self>) {
+        assert!(self.rows.is_some(), "a one-line field takes no rows");
+        assert!(0 < min && min <= max, "text rows {min}..={max} are empty");
+        self.rows = Some((min, max));
         cx.notify();
     }
 
@@ -433,10 +448,9 @@ impl TextInput {
             return;
         }
         self.edited_from = self.selection.clone();
-        let incoming = if self.rows.is_none() {
-            incoming.replace(['\n', '\r'], " ")
-        } else {
-            incoming.replace("\r\n", "\n")
+        let incoming = match self.rows {
+            None => one_line(incoming),
+            Some(_) => incoming.replace("\r\n", "\n"),
         };
         let kept = self.text.chars().count() - self.text[range.clone()].chars().count();
         let incoming = self.admit(&incoming, kept);
@@ -518,8 +532,8 @@ impl TextInput {
         self.caret_on = true;
         self.blink_epoch += 1;
         let epoch = self.blink_epoch;
-        let still = cx.theme().reduced_motion;
-        self._blink = (!still && self.focused).then(|| {
+        // Only a focused field blinks, so only it reads the theme.
+        self._blink = (self.focused && !cx.theme().reduced_motion).then(|| {
             cx.spawn(async move |input, cx| {
                 loop {
                     cx.background_executor().timer(BLINK).await;
@@ -591,4 +605,9 @@ impl TextInput {
     pub fn focus(&self) -> &FocusHandle {
         &self.focus
     }
+}
+
+/// Line breaks as one line holds them: spaces.
+fn one_line(text: &str) -> String {
+    text.replace(['\n', '\r'], " ")
 }

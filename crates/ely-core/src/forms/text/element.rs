@@ -168,6 +168,11 @@ impl Element for TextElement {
         };
         let (text, _, runs) = shown_runs(input, window, cx);
         let font_size = window.text_style().font_size.to_pixels(window.rem_size());
+        // Lines wrap short of the edge, so a caret there shows.
+        let caret = caret_width(
+            cx.theme().caret_width().to_pixels(window.rem_size()),
+            window.scale_factor(),
+        );
         let layout = window.request_measured_layout(style, move |known, available, window, _| {
             let width = known.width.or(match available.width {
                 AvailableSpace::Definite(width) => Some(width),
@@ -177,7 +182,7 @@ impl Element for TextElement {
                 SharedString::from(text.clone()),
                 font_size,
                 &runs,
-                width,
+                width.map(|width| (width - caret).max(Pixels::ZERO)),
                 None,
             );
             let rows: usize = match shaped {
@@ -217,7 +222,9 @@ impl Element for TextElement {
         let (text, placeholder, runs) = shown_runs(input, window, cx);
         let font_size = window.text_style().font_size.to_pixels(window.rem_size());
         let line_height = window.line_height();
-        let wrap = input.rows().map(|_| bounds.size.width);
+        let wrap = input
+            .rows()
+            .map(|_| (bounds.size.width - caret_width).max(Pixels::ZERO));
         let shaped = window
             .text_system()
             .shape_text(text.clone().into(), font_size, &runs, wrap, None)
@@ -255,10 +262,17 @@ impl Element for TextElement {
                 input.display_offset(selection.start),
                 input.display_offset(selection.end),
             );
-            selection_rects(&lines, start, end, line_height, bounds.size.width)
-                .into_iter()
-                .map(|rect| Bounds::new(rect.origin + bounds.origin - scroll, rect.size))
-                .collect()
+            // A row's highlight reaches the visible edge, scrolled too.
+            selection_rects(
+                &lines,
+                start,
+                end,
+                line_height,
+                bounds.size.width + scroll.x,
+            )
+            .into_iter()
+            .map(|rect| Bounds::new(rect.origin + bounds.origin - scroll, rect.size))
+            .collect()
         };
         let caret = caret_at
             .filter(|_| focused && caret_on && selection.is_empty())
@@ -358,7 +372,8 @@ fn keep_in_view(
         scroll.y = scroll
             .y
             .clamp(Pixels::ZERO, (content - view).max(Pixels::ZERO));
-        scroll.x = Pixels::ZERO;
+        // A word wider than its line can overflow: follow the caret there.
+        scroll.x = (caret.x + caret_width - bounds.size.width).max(Pixels::ZERO);
     } else {
         let content = lines.first().map_or(Pixels::ZERO, |(_, line)| line.width()) + caret_width;
         let view = bounds.size.width;

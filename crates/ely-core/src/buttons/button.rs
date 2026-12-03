@@ -209,7 +209,7 @@ impl Button {
         self
     }
 
-    /// The name assistive technology reads for a button that draws no label; nothing is drawn.
+    /// The name assistive technology reads, over the label; nothing is drawn.
     pub fn name(mut self, name: impl Into<SharedString>) -> Self {
         self.name = Some(name.into());
         self
@@ -273,10 +273,8 @@ impl RenderOnce for Button {
         let platform = cx.theme().platform;
         let hint = self.shortcut.map(|source| shortcut_text(&source, platform));
         let spinner = (self.id.clone(), "spinner");
-        let name = match (&self.label, &self.name) {
-            (label, Some(name)) if label.is_empty() => name.clone(),
-            (label, _) => label.clone(),
-        };
+        // A given name speaks over the label it may draw.
+        let name = self.name.clone().unwrap_or_else(|| self.label.clone());
         let parts = div()
             .flex()
             .min_w_0()

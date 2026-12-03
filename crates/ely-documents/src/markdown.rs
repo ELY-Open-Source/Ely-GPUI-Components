@@ -25,9 +25,15 @@ fn parsed(text: &str, frontmatter: bool) -> mdast::Node {
 /// An inline formula's TeX: inside `$` runs or `\(` pairs.
 pub(crate) fn math_inside(source: &str, whole: Range<usize>) -> Range<usize> {
     match source[whole.clone()].starts_with('$') {
+        true if github_math(&source[whole.clone()]) => whole.start + 2..whole.end - 2,
         true => crate::tree::inside(source, whole, '$'),
         false => whole.start + 2..whole.end - 2,
     }
+}
+
+/// GitHub's inline formula as written: a backtick inside each single dollar.
+pub(crate) fn github_math(written: &str) -> bool {
+    written.len() >= 4 && written.starts_with("$`") && written.ends_with("`$")
 }
 
 /// A whole file as a syntax tree: front matter too.

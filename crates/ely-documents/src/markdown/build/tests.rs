@@ -35,6 +35,54 @@ fn a_fence_before_wide_text_reads() {
 }
 
 #[test]
+fn githubs_math_fence_and_backticked_inline_math_read_as_math() {
+    let root = tree(
+        "```math
+x^2
+```",
+        false,
+    );
+    assert!(
+        matches!(blocks(&root), [Node::Math(math)] if math.value == "x^2"),
+        "{root:?}"
+    );
+    let root = tree("a $`x^2`$ b", false);
+    let [Node::Paragraph(paragraph)] = blocks(&root) else {
+        panic!("{root:?}")
+    };
+    assert!(
+        paragraph
+            .children
+            .iter()
+            .any(|node| matches!(node, Node::InlineMath(math) if math.value == "x^2")),
+        "{root:?}"
+    );
+}
+
+#[test]
+fn only_githubs_written_form_drops_its_backticks() {
+    let tex = |source: &str| {
+        let root = tree(source, false);
+        let mut found = None;
+        let mut walk = vec![&root];
+        while let Some(node) = walk.pop() {
+            if let Node::InlineMath(math) = node {
+                found = Some(math.value.clone());
+            }
+            walk.extend(node.children().into_iter().flatten());
+        }
+        found.expect("a formula")
+    };
+    assert_eq!(tex("a $`x`$ b"), "x");
+    assert!(
+        !tex("> a $`x +\n> y`$ b").contains('>'),
+        "a quote marker stays out of the TeX"
+    );
+    assert_eq!(tex("a $$`x`$$ b"), "`x`");
+    assert_eq!(tex("a $$ `x` $$ b"), " `x` ");
+}
+
+#[test]
 fn dollar_fences_inside_open_code_stay_code() {
     let source = |n: usize| format!("{}\n{}", "~".repeat(n), "$$\nx\n$$\n\n".repeat(n));
     let root = tree(&source(64), false);

@@ -260,6 +260,8 @@ fn clear_takes_math_footnote_and_escape_marks() {
     assert_eq!(ok("**a** $x‸+y$", Clear), "a x‸+y");
     assert_eq!(ok("a‸ [^n]\n\n[^n]: note", Clear), "a‸ n\n\n[^n]: note");
     assert_eq!(ok(r"a‸ \*b\*", Clear), "a‸ *b*");
+    assert_eq!(ok("$`x‸+y`$", Clear), "x‸+y");
+    assert_eq!(ok("a $$ `x‸` $$ b", Clear), "a `x‸` b");
 }
 
 #[test]

@@ -219,7 +219,15 @@ impl Builder<'_> {
                 self.leaf(Node::InlineCode(literal(&value, span)))
             }
             Event::InlineMath(value) | Event::DisplayMath(value) => {
-                self.leaf(Node::InlineMath(literal(&value, span)))
+                // GitHub's $`x`$ is x; the value lacks quote markers.
+                let marked = value
+                    .strip_prefix('`')
+                    .and_then(|tex| tex.strip_suffix('`'));
+                let tex = match (super::github_math(&self.source[span.clone()]), marked) {
+                    (true, Some(tex)) => tex,
+                    _ => &*value,
+                };
+                self.leaf(Node::InlineMath(literal(tex, span)))
             }
             Event::InlineHtml(value) => self.leaf(Node::Html(literal(&value, span))),
             Event::Html(_) => unreachable!("HTML lines sit in an HTML block"),

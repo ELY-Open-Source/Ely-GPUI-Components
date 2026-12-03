@@ -107,7 +107,8 @@ impl RenderOnce for Input {
         let (focused, empty, multi, disabled) = (
             focus.is_focused(window),
             input.is_empty(),
-            input.is_multi_line(),
+            // One row keeps a one-line field's frame.
+            input.rows().is_some_and(|(_, max)| max > 1),
             input.is_disabled(),
         );
         let theme = cx.theme();

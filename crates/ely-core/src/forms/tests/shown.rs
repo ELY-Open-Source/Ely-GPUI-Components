@@ -52,3 +52,13 @@ fn an_unfocused_field_without_a_selection_shows_its_start(cx: &mut TestAppContex
     cx.run_until_parked();
     assert_eq!(scrolled(&field, cx), px(0.));
 }
+
+#[gpui::test]
+fn a_one_line_field_takes_line_breaks_as_spaces(cx: &mut TestAppContext) {
+    let (field, cx) = long_field(cx);
+    field.update(cx, |input, cx| input.set_text("one\ntwo", cx));
+    assert_eq!(
+        field.read_with(cx, |input, _| input.text().to_string()),
+        "one two"
+    );
+}

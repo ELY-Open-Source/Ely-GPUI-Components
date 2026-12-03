@@ -370,3 +370,71 @@ fn a_lightbox_or_tour_past_its_last_closes(cx: &mut TestAppContext) {
         );
     }
 }
+
+#[test]
+fn a_placed_bar_sits_above_flips_below_and_stays_within() {
+    use crate::overlays::FloatingToolbar;
+    use gpui::{Bounds, point, px, size};
+    let within = Bounds::new(point(px(100.0), px(80.0)), size(px(800.0), px(600.0)));
+    let bar = size(px(200.0), px(34.0));
+    let mid = Bounds::new(point(px(400.0), px(300.0)), size(px(100.0), px(20.0)));
+    assert_eq!(
+        FloatingToolbar::place(mid, within, bar, px(8.0)),
+        point(px(350.0), px(258.0))
+    );
+    let top = Bounds::new(point(px(110.0), px(90.0)), size(px(40.0), px(20.0)));
+    assert_eq!(
+        FloatingToolbar::place(top, within, bar, px(8.0)),
+        point(px(108.0), px(118.0))
+    );
+    let right = Bounds::new(point(px(860.0), px(300.0)), size(px(30.0), px(20.0)));
+    assert_eq!(
+        FloatingToolbar::place(right, within, bar, px(8.0)).x,
+        px(692.0)
+    );
+}
+
+#[test]
+fn a_bar_over_a_selection_below_its_region_stays_within() {
+    use crate::overlays::FloatingToolbar;
+    use gpui::{Bounds, point, px, size};
+    let within = Bounds::new(point(px(100.0), px(80.0)), size(px(800.0), px(600.0)));
+    let low = Bounds::new(point(px(400.0), px(730.0)), size(px(100.0), px(20.0)));
+    let at = FloatingToolbar::place(low, within, size(px(200.0), px(34.0)), px(8.0));
+    assert_eq!(at.y, px(638.0), "the bar keeps inside the region");
+}
+
+#[test]
+fn a_bar_in_a_tight_region_gives_up_its_margin_not_the_region() {
+    use crate::overlays::FloatingToolbar;
+    use gpui::{Bounds, point, px, size};
+    let within = Bounds::new(point(px(0.0), px(0.0)), size(px(100.0), px(50.0)));
+    let middle = Bounds::new(point(px(40.0), px(20.0)), size(px(10.0), px(10.0)));
+    let at = FloatingToolbar::place(middle, within, size(px(90.0), px(40.0)), px(12.0));
+    assert!(
+        at.x >= px(0.0) && at.x + px(90.0) <= px(100.0),
+        "across: {at:?}"
+    );
+    assert!(
+        at.y >= px(0.0) && at.y + px(40.0) <= px(50.0),
+        "down: {at:?}"
+    );
+    let huge = FloatingToolbar::place(middle, within, size(px(200.0), px(80.0)), px(12.0));
+    assert_eq!(
+        huge,
+        point(px(0.0), px(0.0)),
+        "too large, it sits at the region's top left"
+    );
+    let wide = Bounds::new(point(px(40.0), px(60.0)), size(px(10.0), px(10.0)));
+    let tall = within.size.height * 2.0;
+    let narrow = FloatingToolbar::place(wide, within, size(px(120.0), px(20.0)), px(8.0));
+    assert_eq!(
+        narrow.x,
+        px(0.0),
+        "too wide, it starts where the region does"
+    );
+    assert!(
+        narrow.y >= px(0.0) && narrow.y + px(20.0) <= px(50.0) + tall,
+        "{narrow:?}"
+    );
+}
