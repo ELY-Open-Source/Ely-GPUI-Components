@@ -297,7 +297,12 @@ impl Palette {
                                 .gap_2()
                                 .overflow_hidden()
                                 // A name wraps rather than lose its end to the keys.
-                                .child(div().min_w_0().child(row.label))
+                                .child(
+                                    div()
+                                        .debug_selector(|| "palette-name".into())
+                                        .min_w_0()
+                                        .child(row.label),
+                                )
                                 .when_some(row.detail, |line, detail| {
                                     line.child(
                                         div()
@@ -310,10 +315,11 @@ impl Palette {
                                     )
                                 }),
                         )
-                        // Its keys take half the row at most, wrapping onto more lines.
+                        // Its keys take half the row at most, each chord wrapping too.
                         .when_some(row.end, |line, end| {
                             line.child(
                                 div()
+                                    .debug_selector(|| "palette-keys".into())
                                     .max_w(gpui::relative(0.5))
                                     .text_color(colors.fg_subtle)
                                     .child(end),
