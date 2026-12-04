@@ -148,3 +148,26 @@ fn a_note_in_a_markdown_link_frees_the_math_after_it() {
         assert_eq!(tex(source), ["y"], "{source:?}");
     }
 }
+
+#[test]
+fn github_math_runs_to_its_backtick_dollar() {
+    for (source, maths, text) in [
+        ("$`a^2`$", vec!["a^2"], ""),
+        ("$`erb!a$b!`$", vec!["erb!a$b!"], ""),
+        ("x $`a$b`$ y $c$", vec!["a$b", "c"], "x  y "),
+        ("$`a$b`$ and $`c$`$", vec!["a$b", "c$"], " and "),
+        ("$`a$b`$ and $`cd`$", vec!["a$b", "cd"], " and "),
+    ] {
+        let (found, written) = read(source);
+        let found: Vec<_> = found.into_iter().map(|(tex, _)| tex).collect();
+        assert_eq!(found, maths, "{source:?}");
+        assert_eq!(written, text, "{source:?}");
+    }
+    assert_eq!(read("$`a$b`$").0[0].1, 0..7, "the span covers both marks");
+}
+
+#[test]
+fn an_unclosed_github_open_leaves_dollars_as_they_read() {
+    untouched("$`a $b$");
+    untouched("`$`a$b`$`");
+}
