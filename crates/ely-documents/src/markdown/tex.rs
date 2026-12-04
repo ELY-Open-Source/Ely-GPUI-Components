@@ -84,39 +84,54 @@ fn blocks(node: &Node) -> bool {
 fn ticked(text: &str, frontmatter: bool) -> (Vec<Pair>, Vec<usize>, String) {
     let (mut pairs, mut dollars) = (Vec::new(), Vec::new());
     let mut masked = text.to_string();
-    'read: loop {
+    let mut kept = vec![false; text.len()];
+    // Each pass reads every block once; a blank may free more.
+    loop {
         let root = build::tree(&masked, frontmatter);
         let mut nodes = Vec::new();
         walk(&root, &mut nodes);
+        let mut found = Vec::new();
         for node in nodes.into_iter().filter(|node| blocks(node)) {
             let within = span(node);
-            let mut kept = vec![false; text.len()];
+            kept[within.clone()].fill(false);
             keep(node, &masked, false, &mut kept);
-            let bytes = masked.as_bytes();
-            let mark = |at: usize, pair: &[u8; 2]| bytes.get(at..at + 2) == Some(pair.as_slice());
-            // The opening mark is prose; the closing one may sit in code a misread made.
-            let open = (within.start..within.end.saturating_sub(1))
-                .filter(|&at| !kept[at] && !kept[at + 1] && mark(at, b"$`"))
-                .find_map(|at| {
-                    let close =
-                        (at + 2..within.end.saturating_sub(1)).find(|&end| mark(end, b"`$"))?;
-                    Some(Pair {
-                        open: at..at + 2,
-                        close: close..close + 2,
-                    })
-                });
-            if let Some(pair) = open {
-                let inner = pair.open.end..pair.close.start;
-                dollars.extend(inner.filter(|&at| bytes[at] == b'$'));
-                // Both ends are ASCII marks: the blank keeps every offset.
-                let blank = "x".repeat(pair.close.end - pair.open.start);
-                masked.replace_range(pair.open.start..pair.close.end, &blank);
-                pairs.push(pair);
-                continue 'read;
-            }
+            found.extend(marked(masked.as_bytes(), within, &kept));
         }
-        return (pairs, dollars, masked);
+        if found.is_empty() {
+            return (pairs, dollars, masked);
+        }
+        for pair in found {
+            let inner = pair.open.end..pair.close.start;
+            dollars.extend(inner.filter(|&at| masked.as_bytes()[at] == b'$'));
+            // Both ends are ASCII marks: the blank keeps every offset.
+            let blank = "x".repeat(pair.close.end - pair.open.start);
+            masked.replace_range(pair.open.start..pair.close.end, &blank);
+            pairs.push(pair);
+        }
     }
+}
+
+/// The `$`…`$` pairs in `within`, left to right.
+fn marked(bytes: &[u8], within: Range<usize>, kept: &[bool]) -> Vec<Pair> {
+    let mark = |at: usize, pair: &[u8; 2]| at + 1 < within.end && &bytes[at..at + 2] == pair;
+    let (mut pairs, mut at) = (Vec::new(), within.start);
+    while at < within.end {
+        // The opening mark is prose; the closing one may sit in code a misread made.
+        if !kept[at]
+            && mark(at, b"$`")
+            && !kept[at + 1]
+            && let Some(close) = (at + 2..within.end).find(|&end| mark(end, b"`$"))
+        {
+            pairs.push(Pair {
+                open: at..at + 2,
+                close: close..close + 2,
+            });
+            at = close + 2;
+            continue;
+        }
+        at += 1;
+    }
+    pairs
 }
 
 /// Marks what in `container` is not prose: code, tags, addresses; math if `math`.
@@ -314,7 +329,12 @@ fn mend(node: &mut Node, pairs: &[Pair], stand_in: u8, pad: u8) {
                 .expect("a swapped pair keeps its pads");
             math.value = restore(tex);
         }
-        Node::Text(text) => text.value = restore(&text.value),
+        Node::Text(text) | Node::InlineCode(text) | Node::Html(text) => {
+            text.value = restore(&text.value)
+        }
+        // A blank may hide an address the swap then stood in.
+        Node::Link(link) => link.url = restore(&link.url),
+        Node::Image(image) => (image.url, image.alt) = (restore(&image.url), restore(&image.alt)),
         _ => {}
     }
     for child in node.children_mut().into_iter().flatten() {

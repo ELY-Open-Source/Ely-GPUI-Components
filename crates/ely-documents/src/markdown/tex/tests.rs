@@ -171,3 +171,31 @@ fn an_unclosed_github_open_leaves_dollars_as_they_read() {
     untouched("$`a $b$");
     untouched("`$`a$b`$`");
 }
+
+#[test]
+fn an_address_after_github_math_keeps_its_dollar() {
+    let root = tree("$`x`$https://example.invalid/a$b");
+    let mut nodes = Vec::new();
+    walk(&root, &mut nodes);
+    let urls: Vec<_> = (nodes.into_iter())
+        .filter_map(|node| match node {
+            Node::Link(link) => Some(link.url.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(urls, ["https://example.invalid/a$b"]);
+    assert_eq!(tex("$`x`$https://example.invalid/a$b"), ["x"]);
+}
+
+#[test]
+fn many_github_formulas_read_in_one_pass() {
+    let source = "Text $`a$b`$ more.\n\n".repeat(800);
+    let started = web_time::Instant::now();
+    assert_eq!(tex(&source).len(), 800);
+    // One reread per pass, not per formula.
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(2),
+        "{:?}",
+        started.elapsed()
+    );
+}
