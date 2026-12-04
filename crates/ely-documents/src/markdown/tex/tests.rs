@@ -199,3 +199,32 @@ fn many_github_formulas_read_in_one_pass() {
         started.elapsed()
     );
 }
+
+#[test]
+fn decoded_control_bytes_stay_as_written() {
+    let root = tree("$`x`$ [go](https://example.invalid/a&#1;b) ![a&#1;b](p.png)");
+    let mut nodes = Vec::new();
+    walk(&root, &mut nodes);
+    let mut seen = Vec::new();
+    for node in nodes {
+        match node {
+            Node::Link(link) => seen.push(link.url.clone()),
+            Node::Image(image) => seen.push(image.alt.clone()),
+            _ => {}
+        }
+    }
+    assert_eq!(seen, ["https://example.invalid/a\u{1}b", "a\u{1}b"]);
+}
+
+#[test]
+fn unclosed_github_opens_read_in_one_pass() {
+    let source = "$`abc123!".repeat(8000);
+    let started = web_time::Instant::now();
+    untouched(&source);
+    // One unclosed open ends the paragraph's search.
+    assert!(
+        started.elapsed() < std::time::Duration::from_millis(500),
+        "{:?}",
+        started.elapsed()
+    );
+}

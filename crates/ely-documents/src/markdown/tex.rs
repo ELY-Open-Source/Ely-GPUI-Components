@@ -20,7 +20,9 @@ pub(super) fn parse(text: &str, frontmatter: bool) -> Node {
     if !text.contains("\\(") && !text.contains("\\[") && !text.contains("$`") {
         return plain;
     }
-    let mut free = STAND_INS.filter(|byte| !text.as_bytes().contains(byte));
+    let mut taken = text.as_bytes().to_vec();
+    decoded(&plain, &mut taken);
+    let mut free = STAND_INS.filter(|byte| !taken.contains(byte));
     let (Some(stand_in), Some(pad)) = (free.next(), free.next()) else {
         log::warn!("markdown: \\( reads as text; the stand-in bytes are in use");
         return plain;
@@ -117,11 +119,11 @@ fn marked(bytes: &[u8], within: Range<usize>, kept: &[bool]) -> Vec<Pair> {
     let (mut pairs, mut at) = (Vec::new(), within.start);
     while at < within.end {
         // The opening mark is prose; the closing one may sit in code a misread made.
-        if !kept[at]
-            && mark(at, b"$`")
-            && !kept[at + 1]
-            && let Some(close) = (at + 2..within.end).find(|&end| mark(end, b"`$"))
-        {
+        if !kept[at] && mark(at, b"$`") && !kept[at + 1] {
+            // No closer here means none for any later open.
+            let Some(close) = (at + 2..within.end).find(|&end| mark(end, b"`$")) else {
+                break;
+            };
             pairs.push(Pair {
                 open: at..at + 2,
                 close: close..close + 2,
@@ -312,6 +314,21 @@ fn written(text: &str, pairs: &[Pair], dollars: &[usize], stand_in: u8, pad: u8)
         out[pair.close.clone()].copy_from_slice(&[pad, b'$']);
     }
     out
+}
+
+/// Adds the bytes `mend` would rewrite in `node` to `out`.
+fn decoded(node: &Node, out: &mut Vec<u8>) {
+    match node {
+        Node::Text(text) | Node::InlineCode(text) | Node::Html(text) => {
+            out.extend(text.value.bytes())
+        }
+        Node::Link(link) => out.extend(link.url.bytes()),
+        Node::Image(image) => out.extend(image.url.bytes().chain(image.alt.bytes())),
+        _ => {}
+    }
+    for child in node.children().into_iter().flatten() {
+        decoded(child, out);
+    }
 }
 
 /// Puts each formula's TeX and every bare dollar back.
