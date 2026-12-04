@@ -472,6 +472,11 @@ impl Render for MarkdownDocument {
                         None => log::info!("markdown document: nothing to paste"),
                     }
                 }))
+                .capture_action(cx.listener(|document, _: &forms::Backspace, window, cx| {
+                    if document.join_back(window, cx) {
+                        cx.stop_propagation();
+                    }
+                }))
                 .capture_action(cx.listener(|document, _: &forms::Enter, _, cx| {
                     if document.block_newline(cx) {
                         cx.stop_propagation();

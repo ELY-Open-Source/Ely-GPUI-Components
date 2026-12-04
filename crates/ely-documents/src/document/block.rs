@@ -55,6 +55,19 @@ pub enum BlockCommand {
     Delete,
 }
 
+/// Whether dropping `gap` in `text` keeps what shows.
+pub(super) fn joins(text: &str, gap: Range<usize>) -> Result<(), EditRefusal> {
+    let root = file_tree(text);
+    let before = check::Shown::new(text, &root);
+    let at = gap.start..gap.start;
+    check::same(
+        &before,
+        (vec![(gap, String::new())], at),
+        "a join would reread otherwise",
+    )
+    .map(drop)
+}
+
 /// `command` at `selection` in `text`, or why not.
 pub(super) fn run(
     text: &str,

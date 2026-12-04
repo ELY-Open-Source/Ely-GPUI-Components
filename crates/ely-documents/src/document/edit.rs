@@ -343,6 +343,49 @@ impl MarkdownDocument {
         edit
     }
 
+    /// Backspace at an open paragraph's start joins it to the one above.
+    pub(super) fn join_back(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(open) = &self.open else {
+            return false;
+        };
+        let input = open.input.read(cx);
+        if open.append
+            || open.cell.is_some()
+            || !input.selection().is_empty()
+            || input.cursor() != 0
+        {
+            return false;
+        }
+        let here = self.block_at(open.range.start);
+        let Some(above) = here.checked_sub(1) else {
+            return false;
+        };
+        let paragraph = |ix: usize| self.parsed.blocks[ix].kind == TargetBlock::Paragraph;
+        if !paragraph(here) || !paragraph(above) {
+            return false;
+        }
+        let end = self.parsed.blocks[above].range.end;
+        // The whole file as it stands, typing included.
+        let text = self.editor.read(cx).text();
+        let whole = format!(
+            "{}{}{}",
+            &text[..open.range.start],
+            input.text(),
+            &text[open.range.end..]
+        );
+        if let Err(why) = super::block::joins(&whole, end..open.range.start) {
+            cx.emit(DocumentEvent::EditRefused(why));
+            return true;
+        }
+        log::info!("markdown document: block {here} joins the one above");
+        // The write-back takes the gap with the block.
+        if let Some(open) = self.open.as_mut() {
+            open.range.start = end;
+        }
+        self.open(Some(above), Landing::At(end), true, window, cx);
+        true
+    }
+
     /// Up past the open block's top, or down past it.
     pub(super) fn step(&mut self, down: bool, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(open) = &self.open else {

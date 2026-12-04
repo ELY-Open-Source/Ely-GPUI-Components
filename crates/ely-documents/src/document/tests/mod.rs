@@ -383,6 +383,7 @@ mod cells;
 mod format;
 mod found;
 mod history;
+mod join;
 mod leave;
 mod lend;
 mod links;

@@ -4,6 +4,7 @@ What changes for an app built on Ely, newest first. An entry names the crates it
 
 ## Unreleased
 
+- `ely-documents`: in visual mode, Backspace at the start of an open paragraph joins it to the paragraph above, as one undo step with what was typed in it, the caret at the join. Paragraphs read from the file joined only after an edit had split them. A paragraph under a heading or another kind of block stays apart, and a join that would read as something else, such as `1` above `. item` making a list, is refused as `EditRefusal::Misread`. Asked by ElyOffice's issue #203.
 - `ely-core`: in a palette row, one keycap wider than its half of the row keeps to that half, its label breaking onto more lines inside it, where it had drawn over the command's name. Asked by ELYTerminal's issue #132.
 - `ely-core`: in a palette row, one chord wider than its half of the row wraps its keys onto more lines, ended at the right, where it had run over the command's name. Asked by ELYTerminal's issue #132.
 - `ely-core`: `Button::name` is the name assistive technology reads even when the button draws a label, such as a symbol. Before, a drawn label won.
