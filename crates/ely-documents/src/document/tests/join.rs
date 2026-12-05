@@ -1,5 +1,6 @@
 use gpui::{Modifiers, TestAppContext};
 
+use super::super::AT_ONCE;
 use super::{MarkdownMode, open, opened, press, text};
 
 const TWO: &str = "First.\n\nSecond.\n";
@@ -113,5 +114,64 @@ fn the_check_reads_what_was_typed(cx: &mut TestAppContext) {
         text(&document, cx),
         "1\n\n. item\n",
         "typing made it a list"
+    );
+}
+
+/// Prose enough to read the join off the UI thread.
+pub(super) fn long(head: &str) -> String {
+    format!("{head}{}", "Prose.\n\n".repeat(AT_ONCE / 8 + 1))
+}
+
+#[gpui::test]
+fn a_long_file_joins_once_read_apart(cx: &mut TestAppContext) {
+    let (document, cx) = open(&long("First.\n\nSecond.\n\n"), MarkdownMode::Visual, cx);
+    press(1, Modifiers::none(), cx);
+    cx.simulate_keystrokes("home backspace");
+    cx.run_until_parked();
+    assert_eq!(opened(&document, cx), "First.Second.");
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert_eq!(text(&document, cx), long("First.Second.\n\n"));
+}
+
+#[gpui::test]
+fn a_long_file_still_refuses_a_misread_join(cx: &mut TestAppContext) {
+    let doc = long("1\n\n. item\n\n");
+    let (document, cx) = open(&doc, MarkdownMode::Visual, cx);
+    press(1, Modifiers::none(), cx);
+    cx.simulate_keystrokes("home backspace");
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert_eq!(text(&document, cx), doc);
+}
+
+#[gpui::test]
+fn typing_before_a_long_join_lands_cancels_it(cx: &mut TestAppContext) {
+    let (document, cx) = open(&long("First.\n\nSecond.\n\n"), MarkdownMode::Visual, cx);
+    press(1, Modifiers::none(), cx);
+    cx.simulate_keystrokes("home");
+    document.update_in(cx, |document, window, cx| {
+        assert!(document.join_back(window, cx), "the key is taken");
+        let input = document.open.as_ref().expect("open").input.clone();
+        assert_eq!(input.read(cx).text(), "Second.", "the read runs apart");
+        input.update(cx, |input, cx| input.set_text("Changed.", cx));
+    });
+    cx.run_until_parked();
+    assert_eq!(opened(&document, cx), "Changed.", "the block stays its own");
+}
+
+#[gpui::test]
+fn a_window_closed_under_a_long_join_frees_the_document(cx: &mut TestAppContext) {
+    let (document, cx) = open(&long("First.\n\nSecond.\n\n"), MarkdownMode::Visual, cx);
+    press(1, Modifiers::none(), cx);
+    cx.simulate_keystrokes("home");
+    document.update_in(cx, |document, window, cx| {
+        assert!(document.join_back(window, cx), "the key is taken");
+    });
+    cx.update(|window, _| window.remove_window());
+    cx.run_until_parked();
+    assert!(
+        !document.read_with(cx, |document, _| document.editing),
+        "edits run again"
     );
 }

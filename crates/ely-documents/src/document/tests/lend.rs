@@ -4,9 +4,10 @@ use gpui::{
     TestAppContext, VisualTestContext, Window, actions, div, point, px,
 };
 
-use super::{MarkdownMode, opened, press, text};
+use super::{MarkdownMode, join::long, opened, press, text};
 use crate::{
     menus::MenuBar,
+    primitives::lent,
     {InlineFormat, MarkdownDocument},
 };
 
@@ -35,7 +36,10 @@ impl Render for Host {
     }
 }
 
-fn host(cx: &mut TestAppContext) -> (Entity<MarkdownDocument>, &mut VisualTestContext) {
+fn host<'a>(
+    doc: &str,
+    cx: &'a mut TestAppContext,
+) -> (Entity<MarkdownDocument>, &'a mut VisualTestContext) {
     cx.update(crate::init_for_tests);
     cx.update(|cx| {
         cx.set_menus(vec![Menu {
@@ -47,20 +51,24 @@ fn host(cx: &mut TestAppContext) -> (Entity<MarkdownDocument>, &mut VisualTestCo
             disabled: false,
         }])
     });
-    let (host, cx) = cx.add_window_view(|window, cx| Host {
-        document: cx
-            .new(|cx| MarkdownDocument::new("alpha beta\n", MarkdownMode::Visual, window, cx)),
+    let doc = doc.to_string();
+    let (host, cx) = cx.add_window_view(move |window, cx| Host {
+        document: cx.new(|cx| MarkdownDocument::new(doc, MarkdownMode::Visual, window, cx)),
         away: cx.focus_handle(),
     });
     cx.update(|window, _| window.activate_window());
     cx.run_until_parked();
     let document = host.read_with(cx, |host, _| host.document.clone());
+    (document, cx)
+}
+
+/// The first five letters of block 0, picked.
+fn pick(document: &Entity<MarkdownDocument>, cx: &mut VisualTestContext) {
     press(0, Modifiers::none(), cx);
     document.update(cx, |document, cx| {
         let input = document.open.as_ref().expect("opened").input.clone();
         input.update(cx, |input, cx| input.select(0..5, cx));
     });
-    (document, cx)
 }
 
 /// Opens the bar's only menu and runs row `ix`.
@@ -80,16 +88,36 @@ fn choose(ix: usize, cx: &mut VisualTestContext) {
 
 #[gpui::test]
 fn a_menu_acts_on_the_open_block_selection(cx: &mut TestAppContext) {
-    let (document, cx) = host(cx);
+    let (document, cx) = host("alpha beta\n", cx);
+    pick(&document, cx);
     choose(0, cx);
     assert_eq!(opened(&document, cx), "**alpha** beta");
 }
 
 #[gpui::test]
 fn a_menu_that_moves_focus_away_closes_the_block(cx: &mut TestAppContext) {
-    let (document, cx) = host(cx);
+    let (document, cx) = host("alpha beta\n", cx);
+    pick(&document, cx);
     choose(1, cx);
     let open = document.read_with(cx, |document, _| document.open.is_some());
     assert!(!open, "the block wrote back");
     assert_eq!(text(&document, cx), "alpha beta\n");
+}
+
+#[gpui::test]
+fn a_long_join_landing_under_a_menu_keeps_the_menu(cx: &mut TestAppContext) {
+    let (document, cx) = host(&long("First.\n\nSecond.\n\n"), cx);
+    press(1, Modifiers::none(), cx);
+    cx.simulate_keystrokes("home");
+    cx.simulate_click(point(px(12.0), px(10.0)), Modifiers::none());
+    cx.run_until_parked();
+    document.update_in(cx, |document, window, cx| {
+        assert!(document.join_back(window, cx), "the key is taken");
+    });
+    cx.run_until_parked();
+    assert!(
+        cx.update(|window, cx| lent(window, cx)),
+        "the menu keeps focus"
+    );
+    assert_eq!(opened(&document, cx), "Second.", "the block stays its own");
 }
