@@ -507,3 +507,4 @@
 | G25 | 1 | FAIL | `cargo update` also moved windows-sys edges on 9 packages beside rustix |
 | G25 | 2 | PASS | the lock changes rustix's version and checksum alone; 1.1.6 is the fixed release |
 | T61a | 1 | FAIL | the `drag_region` rule in ely-core's AGENTS.md still says `block_mouse_except_scroll` is not enough, untrue once the topmost window control wins the hit test; CHANGELOG and ADR 0067 name Linux and macOS alone, though the rev also changes Windows and gpui itself beyond the two fixes |
+| T61a | 2 | PASS | the rule's reason follows the hit test at 95b1ddd; CHANGELOG and ADR 0067 name what an app notices, each against its commit. Logged: one rev is written in 15 places with no check holding them together; EdgePanel's tests make their own MouseExited; X11 and Wayland clipboard reads, IME and the Windows key mapping have no test here |
