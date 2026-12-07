@@ -1,6 +1,6 @@
 # Testing
 
-Ely tests itself on GPUI's test platform: every chapter has tests, and `cargo test --lib --features test-support` runs them all. `scripts/check.sh` runs them with formatting, clippy and the house rules.
+Ely tests itself on GPUI's test platform: every chapter has tests, and `cargo test --lib --features test-support` runs them all. `cargo verify` runs them with formatting, clippy and the house rules.
 
 ## The `test-support` feature
 

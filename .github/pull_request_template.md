@@ -35,7 +35,7 @@ Title: start with the type, for example
 ## Checklist
 
 - [ ] The title starts with `[FEATURE REQUEST]`, `[BUG REPORT]` or `[Other]`
-- [ ] `scripts/check.sh` passes
+- [ ] `cargo verify` passes
 - [ ] The gallery shows it: a story on its chapter's page, and `python3 scripts/stories.py` rerun
 - [ ] Keyboard works: Tab reaches it, focus ring shows, Enter and Space press it
 - [ ] Reduced motion holds its motion still

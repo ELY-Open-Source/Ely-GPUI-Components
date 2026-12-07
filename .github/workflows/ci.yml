@@ -7,14 +7,14 @@ on:
 
 jobs:
   gate:
-    # The whole gate on each hosted OS: house rules, tests, docs, the panic list, the Kit compat crate, the wasm32 lint.
+    # The whole gate on each hosted OS: house rules, tests, docs, the panic list, the Kit compat crate, the wasm32 lint, a real run of the gallery.
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      # The checkout keeps the repo's LF line ends, as the house's own Windows checkouts do; check.sh greps whole lines.
+      # The checkout keeps the repo's LF line ends, as the house's own Windows checkouts do; the gate reads whole lines.
       - if: runner.os == 'Windows'
         run: git config --global core.autocrlf false
       - uses: actions/checkout@v7
@@ -26,15 +26,22 @@ jobs:
           components: clippy, rustfmt
           targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
-      # gpui's Wayland and X11 backends link xkbcommon and fontconfig.
+      # gpui's Wayland and X11 backends link xkbcommon and fontconfig. The gate runs the gallery: no GPU and no display, so Mesa's software Vulkan draws into Xvfb.
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libxkbcommon-x11-dev libfontconfig-dev
+        run: |
+          sudo apt-get update && sudo apt-get install -y libxkbcommon-x11-dev libfontconfig-dev xvfb mesa-vulkan-drivers
+          Xvfb :99 -screen 0 1600x1200x24 &
+          echo "DISPLAY=:99" >> "$GITHUB_ENV"
+          echo "VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json" >> "$GITHUB_ENV"
+      # An idle display occludes the window; gpui then draws no frames.
+      - if: runner.os == 'macOS'
+        run: |
+          defaults -currentHost write com.apple.screensaver idleTime -int 0
+          caffeinate -d -i -t 14400 &
       # Hosted runners test as a plain user, so the file permissions the tests check hold; each host counts its own panic sites.
-      - run: sh scripts/check.sh
-        shell: bash
+      - run: cargo verify
         env:
           PANICS_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-      - run: cargo build -p ely-gallery
       # Tabs every page under a UI Automation client; each stop needs a role and a name.
       - if: runner.os == 'Windows'
         shell: bash
