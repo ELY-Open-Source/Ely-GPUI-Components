@@ -18,6 +18,8 @@ mod keys;
 mod links;
 mod logs;
 #[cfg(not(target_family = "wasm"))]
+mod mouse;
+#[cfg(not(target_family = "wasm"))]
 mod paint;
 mod processes;
 #[cfg(not(target_family = "wasm"))]

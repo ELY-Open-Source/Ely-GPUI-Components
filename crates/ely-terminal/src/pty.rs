@@ -41,10 +41,19 @@ pub(crate) struct Session {
     pub events: UnboundedReceiver<Event>,
 }
 
+/// The grid a program gets: the kitty keyboard protocol is negotiated per program, so it stays
+/// out of the way of a shell that never asks for it.
+fn config() -> Config {
+    Config {
+        kitty_keyboard: true,
+        ..Config::default()
+    }
+}
+
 /// A grid no process feeds, for replayed output.
 pub(crate) fn detached(size: TermSize) -> Session {
     let (sender, events) = unbounded();
-    let term = Term::new(Config::default(), &size, Listener(sender));
+    let term = Term::new(config(), &size, Listener(sender));
     Session {
         term: Arc::new(FairMutex::new(term)),
         pty: None,
@@ -67,11 +76,7 @@ pub(crate) fn spawn(launch: &Launch, size: TermSize, cell: (u16, u16)) -> anyhow
     }
     let (sender, events) = unbounded();
     let listener = Listener(sender);
-    let term = Arc::new(FairMutex::new(Term::new(
-        Config::default(),
-        &size,
-        listener.clone(),
-    )));
+    let term = Arc::new(FairMutex::new(Term::new(config(), &size, listener.clone())));
     let mut env: HashMap<String, String> = HashMap::from([
         ("TERM".to_string(), "xterm-256color".to_string()),
         ("COLORTERM".to_string(), "truecolor".to_string()),
