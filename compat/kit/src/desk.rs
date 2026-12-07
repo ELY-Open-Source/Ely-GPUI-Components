@@ -70,7 +70,7 @@ pub fn open(cx: &mut TestAppContext, ely_last: bool) -> (Entity<Desk>, VisualTes
             gpui_kit::init(cx);
         }
     });
-    let (window, desk) = cx.update(|cx| {
+    let opening = cx.update(|cx| {
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds {
                 origin: point(px(0.), px(0.)),
@@ -91,8 +91,11 @@ pub fn open(cx: &mut TestAppContext, ely_last: bool) -> (Entity<Desk>, VisualTes
                 ely_dialog: false,
             })
         })
-        .expect("Kit opens the window")
     });
+    let (window, desk) = cx
+        .foreground_executor()
+        .block_test(opening)
+        .expect("Kit opens the window");
     let cx = VisualTestContext::from_window(window, cx);
     cx.run_until_parked();
     (desk, cx)

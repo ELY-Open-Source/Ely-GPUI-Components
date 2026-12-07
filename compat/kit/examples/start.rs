@@ -7,7 +7,7 @@ use ely_gpui_component::{
 };
 use gpui_kit::{
     App, AppContext, Context, Entity, FocusHandle, IntoElement, ParentElement, Render, Styled,
-    Window, WindowOptions,
+    TaskExt as _, Window, WindowOptions,
     component::{
         WindowExt,
         button::Button as KitButton,
@@ -84,6 +84,6 @@ fn main() {
                     }
                 })
             })
-            .expect("window failed to open");
+            .detach_and_log_err(cx);
         });
 }
