@@ -1,9 +1,8 @@
-use anyhow::Context as _;
 use gpui::{
     AnyView, AnyWindowHandle, App, AppContext, Bounds, Context, Entity, FocusHandle, Global,
     InteractiveElement, IntoElement, ParentElement, Pixels, Point, Render, SharedString, Size,
-    Styled, TitlebarOptions, Window, WindowBounds, WindowHandle, WindowKind, WindowOptions, div,
-    point, prelude::*,
+    Styled, Task, TitlebarOptions, Window, WindowBounds, WindowHandle, WindowKind, WindowOptions,
+    div, point, prelude::*,
 };
 
 use super::drag_region;
@@ -26,11 +25,11 @@ fn titlebar(title: SharedString, cx: &App) -> TitlebarOptions {
 ///
 /// ```
 /// use ely_core::shell::{AboutDialog, open_hosted};
-/// use gpui::{App, px, size};
+/// use gpui::{App, TaskExt as _, px, size};
 ///
-/// fn about(cx: &mut App) -> anyhow::Result<()> {
-///     let window = open_hosted("About", size(px(420.0), px(360.0)), AboutDialog::new("Ely", "0.1.1"), cx)?;
-///     Ok(())
+/// fn about(cx: &mut App) {
+///     open_hosted("About", size(px(420.0), px(360.0)), AboutDialog::new("Ely", "0.1.1"), cx)
+///         .detach_and_log_err(cx);
 /// }
 /// ```
 pub struct Hosted<T> {
@@ -72,13 +71,13 @@ impl<T: IntoElement + Clone + 'static> Render for Hosted<T> {
     }
 }
 
-/// Opens `content` alone in a fixed-size window, centered.
+/// Opens `content` alone in a fixed-size window, centered, once the task runs.
 pub fn open_hosted<T: IntoElement + Clone + 'static>(
     title: impl Into<SharedString>,
     size: Size<Pixels>,
     content: T,
     cx: &mut App,
-) -> anyhow::Result<WindowHandle<Hosted<T>>> {
+) -> Task<anyhow::Result<WindowHandle<Hosted<T>>>> {
     let title = title.into();
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size, cx))),
@@ -87,13 +86,16 @@ pub fn open_hosted<T: IntoElement + Clone + 'static>(
         is_minimizable: false,
         ..Default::default()
     };
-    let handle = cx.open_window(options, |window, cx| {
+    let opening = cx.open_window(options, |window, cx| {
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
         cx.new(|_| Hosted::new(content, focus))
-    })?;
-    log::info!("window: opened {title}");
-    Ok(handle)
+    });
+    cx.spawn(async move |_| {
+        let handle = opening.await?;
+        log::info!("window: opened {title}");
+        Ok(handle)
+    })
 }
 
 /// Windows opened through it, oldest first, with where each opened.
@@ -105,13 +107,13 @@ pub struct WindowManager {
 impl Global for WindowManager {}
 
 impl WindowManager {
-    /// Opens a window one title bar below and right of the newest.
+    /// Opens a window one title bar below and right of the newest, once the task runs.
     pub fn open<V: Render + 'static>(
         title: impl Into<SharedString>,
         size: Size<Pixels>,
         cx: &mut App,
-        build: impl FnOnce(&mut Window, &mut App) -> Entity<V>,
-    ) -> anyhow::Result<WindowHandle<V>> {
+        build: impl FnOnce(&mut Window, &mut App) -> Entity<V> + 'static,
+    ) -> Task<anyhow::Result<WindowHandle<V>>> {
         let title = title.into();
         Self::windows(cx);
         let theme = cx.theme();
@@ -130,14 +132,19 @@ impl WindowManager {
             titlebar: Some(titlebar(title.clone(), cx)),
             ..Default::default()
         };
-        let handle = cx.open_window(options, build)?;
-        cx.default_global::<WindowManager>().windows.push((
-            handle.into(),
-            title.clone(),
-            bounds.origin,
-        ));
-        log::info!("window manager: opened {title}");
-        Ok(handle)
+        let opening = cx.open_window(options, build);
+        cx.spawn(async move |cx| {
+            let handle = opening.await?;
+            cx.update(|cx| {
+                cx.default_global::<WindowManager>().windows.push((
+                    handle.into(),
+                    title.clone(),
+                    bounds.origin,
+                ))
+            });
+            log::info!("window manager: opened {title}");
+            Ok(handle)
+        })
     }
 
     /// Managed windows still open, oldest first.
@@ -176,11 +183,11 @@ pub enum Corner {
 ///
 /// ```
 /// use ely_core::shell::{Corner, MiniWindow};
-/// use gpui::{AnyView, App, px, size};
+/// use gpui::{AnyView, App, TaskExt as _, px, size};
 ///
-/// fn timer(view: AnyView, cx: &mut App) -> anyhow::Result<()> {
-///     MiniWindow::open("Timer", size(px(240.0), px(120.0)), Some(Corner::BottomRight), view, cx)?;
-///     Ok(())
+/// fn timer(view: AnyView, cx: &mut App) {
+///     MiniWindow::open("Timer", size(px(240.0), px(120.0)), Some(Corner::BottomRight), view, cx)
+///         .detach_and_log_err(cx);
 /// }
 /// ```
 pub struct MiniWindow {
@@ -190,20 +197,20 @@ pub struct MiniWindow {
 }
 
 impl MiniWindow {
-    /// Pinned to a display corner or centered; expanding returns to the opener.
+    /// Pinned to a display corner or centered, once the task runs; expanding returns to the opener.
     pub fn open(
         title: impl Into<SharedString>,
         size: Size<Pixels>,
         corner: Option<Corner>,
         view: AnyView,
         cx: &mut App,
-    ) -> anyhow::Result<WindowHandle<MiniWindow>> {
+    ) -> Task<anyhow::Result<WindowHandle<MiniWindow>>> {
         let title = title.into();
         let back = cx.active_window();
-        let area = cx
-            .primary_display()
-            .context("a mini window needs a display")?
-            .bounds();
+        let Some(display) = cx.primary_display() else {
+            return Task::ready(Err(anyhow::anyhow!("a mini window needs a display")));
+        };
+        let area = display.bounds();
         let margin = cx.theme().window_margin();
         let (left, top) = (area.left() + margin, area.top() + margin * 2.0);
         let (right, bottom) = (
@@ -225,15 +232,15 @@ impl MiniWindow {
             is_minimizable: false,
             ..Default::default()
         };
-        let handle = cx.open_window(options, |_, cx| {
-            cx.new(|_| MiniWindow {
-                title: title.clone(),
-                view,
-                back,
-            })
-        })?;
-        log::info!("mini window: opened {title} at {corner:?}");
-        Ok(handle)
+        let opening = cx.open_window(options, {
+            let title = title.clone();
+            move |_, cx| cx.new(|_| MiniWindow { title, view, back })
+        });
+        cx.spawn(async move |_| {
+            let handle = opening.await?;
+            log::info!("mini window: opened {title} at {corner:?}");
+            Ok(handle)
+        })
     }
 }
 

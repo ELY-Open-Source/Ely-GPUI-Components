@@ -65,4 +65,5 @@ One record per decision, numbered by date. A superseded record names the one tha
 - [0061 gpui-pre 0.3.11](0061-gpui-pre-0-3-11.md): 2026-11-05, superseded by 0063.
 - [0063 gpui-pre 0.3.12](0063-gpui-pre-0-3-12.md): 2026-11-14, superseded by 0064.
 - [0064 gpui-pre 0.3.14](0064-gpui-pre-0-3-14.md): 2026-11-25, superseded by 0065.
-- [0065 gpui-pre 0.3.15](0065-gpui-pre-0-3-15.md): 2026-12-01, accepted.
+- [0065 gpui-pre 0.3.15](0065-gpui-pre-0-3-15.md): 2026-12-01, superseded by 0066.
+- [0066 gpui-pre 0.3.16](0066-gpui-pre-0-3-16.md): 2026-12-07, accepted.

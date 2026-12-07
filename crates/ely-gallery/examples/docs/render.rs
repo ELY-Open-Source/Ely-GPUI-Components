@@ -3,7 +3,7 @@ use ely_gpui_component::{
 };
 use gpui::{
     App, AppContext, Context, DevicePixels, FocusHandle, IntoElement, ParentElement, Render,
-    RenderImage, Size, Styled, Window, WindowOptions,
+    RenderImage, Size, Styled, TaskExt as _, Window, WindowOptions,
 };
 use image::{Frame, RgbaImage};
 
@@ -64,7 +64,7 @@ fn main() {
                     Stripes { focus, count: 8 }
                 })
             })
-            .expect("window failed to open");
+            .detach_and_log_err(cx);
             cx.activate(true);
         });
 }

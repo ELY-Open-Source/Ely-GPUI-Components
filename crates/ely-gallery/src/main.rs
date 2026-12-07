@@ -47,7 +47,7 @@ use anyhow::{Context as _, Result};
 use assets::GalleryAssets;
 use ely_gpui_component::theme::{Mode, Theme};
 use gpui::{
-    App, AppContext, Bounds, KeyBinding, Menu, MenuItem, SharedString, TitlebarOptions,
+    App, AppContext, Bounds, KeyBinding, Menu, MenuItem, SharedString, Task, TitlebarOptions,
     WindowBounds, WindowHandle, WindowOptions, actions, point, px, size,
 };
 
@@ -121,8 +121,10 @@ fn asked(window: Option<gpui::Size<gpui::Pixels>>) -> gpui::Size<gpui::Pixels> {
 }
 
 /// Sets Ely up and opens the gallery's window.
-fn launch(start: Start, cx: &mut App) -> Result<WindowHandle<shell::Gallery>> {
-    ely_gpui_component::init(cx)?;
+fn launch(start: Start, cx: &mut App) -> Task<Result<WindowHandle<shell::Gallery>>> {
+    if let Err(error) = ely_gpui_component::init(cx) {
+        return Task::ready(Err(error));
+    }
     #[cfg(debug_assertions)]
     ely_gpui_component::tooling::install_inspector(cx);
     pages::bind_keys(cx);
@@ -146,14 +148,17 @@ fn launch(start: Start, cx: &mut App) -> Result<WindowHandle<shell::Gallery>> {
         inactive_frame_interval: None,
         ..Default::default()
     };
-    let window = cx
-        .open_window(options, |window, cx| {
-            cx.new(|cx| shell::Gallery::new(start, window, cx))
-        })
-        .context("gallery window failed to open")?;
-    menu_actions(window, cx);
-    cx.activate(true);
-    Ok(window)
+    let opening = cx.open_window(options, |window, cx| {
+        cx.new(|cx| shell::Gallery::new(start, window, cx))
+    });
+    cx.spawn(async move |cx| {
+        let window = opening.await.context("gallery window failed to open")?;
+        cx.update(|cx| {
+            menu_actions(window, cx);
+            cx.activate(true);
+        });
+        Ok(window)
+    })
 }
 
 #[cfg(not(target_family = "wasm"))]
@@ -254,22 +259,28 @@ fn main() -> Result<()> {
                 cx.set_global(ui::Still);
             }
             let size = asked(start.window);
-            let window = match launch(start, cx) {
-                Ok(window) => window,
-                Err(error) => {
-                    log::error!("gallery: {error:#}");
-                    std::process::exit(1);
-                }
-            };
-            if let Some(dir) = capture {
-                capture::run(window, size, dir, page, scripted, cx);
-            }
-            #[cfg(windows)]
-            if let Some(report) = audit {
-                audit::run(window, report, page, cx);
-            }
-            #[cfg(not(windows))]
-            let _ = audit;
+            let opening = launch(start, cx);
+            cx.spawn(async move |cx| {
+                let window = match opening.await {
+                    Ok(window) => window,
+                    Err(error) => {
+                        log::error!("gallery: {error:#}");
+                        std::process::exit(1);
+                    }
+                };
+                cx.update(|cx| {
+                    if let Some(dir) = capture {
+                        capture::run(window, size, dir, page, scripted, cx);
+                    }
+                    #[cfg(windows)]
+                    if let Some(report) = audit {
+                        audit::run(window, report, page, cx);
+                    }
+                    #[cfg(not(windows))]
+                    let _ = audit;
+                })
+            })
+            .detach();
         });
     Ok(())
 }

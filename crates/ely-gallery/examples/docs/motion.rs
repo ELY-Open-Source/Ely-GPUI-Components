@@ -7,7 +7,7 @@ use ely_gpui_component::{
 };
 use gpui::{
     Animation, AnimationExt, App, AppContext, Context, FocusHandle, IntoElement, ParentElement,
-    Render, Styled, Window, WindowOptions, div,
+    Render, Styled, TaskExt as _, Window, WindowOptions, div,
 };
 
 struct Moves {
@@ -116,7 +116,7 @@ fn main() {
                     }
                 })
             })
-            .expect("window failed to open");
+            .detach_and_log_err(cx);
             cx.activate(true);
         });
 }

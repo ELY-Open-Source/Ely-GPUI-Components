@@ -6,8 +6,8 @@ use ely_gpui_component::{
     theme::ActiveTheme,
 };
 use gpui::{
-    App, AppContext, Context, FocusHandle, IntoElement, ParentElement, Render, Styled, Window,
-    WindowOptions, div,
+    App, AppContext, Context, FocusHandle, IntoElement, ParentElement, Render, Styled,
+    TaskExt as _, Window, WindowOptions, div,
 };
 
 struct Words {
@@ -80,7 +80,7 @@ fn main() {
                     Words { focus }
                 })
             })
-            .expect("window failed to open");
+            .detach_and_log_err(cx);
             cx.activate(true);
         });
 }

@@ -51,11 +51,13 @@ impl Render for Probe {
 
 /// Arrows to Cut, hearing each row, then presses it once.
 pub(super) async fn check(cx: &mut AsyncApp) -> Result<()> {
-    let window = cx.open_window(WindowOptions::default(), |window, cx| {
-        let root = cx.focus_handle();
-        window.focus(&root, cx);
-        cx.new(|_| Probe { root, cuts: 0 })
-    })?;
+    let window = cx
+        .open_window(WindowOptions::default(), |window, cx| {
+            let root = cx.focus_handle();
+            window.focus(&root, cx);
+            cx.new(|_| Probe { root, cuts: 0 })
+        })
+        .await?;
     let any: AnyWindowHandle = window.into();
     let mut client = connect(any, cx)?;
     let checked = drive(window, any, cx).await;

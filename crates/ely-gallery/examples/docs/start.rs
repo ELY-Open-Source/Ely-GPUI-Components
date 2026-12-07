@@ -7,7 +7,7 @@ use ely_gpui_component::{
 };
 use gpui::{
     App, AppContext, Bounds, Context, FocusHandle, IntoElement, ParentElement, Render, Styled,
-    TitlebarOptions, Window, WindowBounds, WindowOptions, px, size,
+    TaskExt as _, TitlebarOptions, Window, WindowBounds, WindowOptions, px, size,
 };
 
 struct Start {
@@ -63,7 +63,7 @@ fn main() {
                     Start { focus }
                 })
             })
-            .expect("window failed to open");
+            .detach_and_log_err(cx);
             cx.activate(true);
         });
 }

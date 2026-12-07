@@ -6,8 +6,8 @@ use ely_core::{
     theme::ActiveTheme,
 };
 use gpui::{
-    App, AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, WindowOptions,
-    div,
+    App, AppContext, Context, IntoElement, ParentElement, Render, Styled, TaskExt as _, Window,
+    WindowOptions, div,
 };
 
 const SHOWN: [IconName; 5] = [
@@ -39,7 +39,7 @@ fn main() {
         .run(|cx: &mut App| {
             ely_core::init(cx).expect("Ely failed to start");
             cx.open_window(WindowOptions::default(), |_, cx| cx.new(|_| Five))
-                .expect("window failed to open");
+                .detach_and_log_err(cx);
             cx.activate(true);
         });
 }

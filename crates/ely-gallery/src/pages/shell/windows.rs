@@ -41,18 +41,6 @@ fn splash() -> SplashScreen {
         .status("Loading workspace…")
 }
 
-/// Opens a window and records it for scripts, or logs why it failed.
-fn opened<V: 'static>(
-    key: &'static str,
-    result: anyhow::Result<gpui::WindowHandle<V>>,
-    cx: &mut App,
-) {
-    match result {
-        Ok(handle) => Opened::insert(key, handle.into(), cx),
-        Err(error) => log::error!("gallery: {key} window failed: {error:#}"),
-    }
-}
-
 fn trigger(
     key: &'static str,
     label: &'static str,
@@ -85,14 +73,14 @@ pub fn splash_screen(cx: &App) -> impl IntoElement + use<> {
         "Show splash window",
         |cx| {
             let result = splash().open(cx);
-            opened("splash", result, cx)
+            Opened::insert_when_open("splash", result, cx)
         },
     )))
 }
 
 pub fn open_about(cx: &mut App) {
     let result = about().open(cx);
-    opened("about", result, cx)
+    Opened::insert_when_open("about", result, cx)
 }
 
 pub fn about_dialog(cx: &App) -> impl IntoElement + use<> {
@@ -184,7 +172,7 @@ pub fn open_managed(cx: &mut App) {
             asked: false,
         })
     });
-    opened("managed", result, cx)
+    Opened::insert_when_open("managed", result, cx)
 }
 
 pub fn window_manager(cx: &mut App) -> impl IntoElement + use<> {
@@ -350,7 +338,7 @@ pub fn mini_windows(cx: &App) -> impl IntoElement + use<> {
                     view.into(),
                     cx,
                 );
-                opened("mini", result, cx)
+                Opened::insert_when_open("mini", result, cx)
             }))
             .child(trigger("pip-open", "Picture in picture", |cx| {
                 let view = cx.new(|_| Picture);
@@ -361,7 +349,7 @@ pub fn mini_windows(cx: &App) -> impl IntoElement + use<> {
                     view.into(),
                     cx,
                 );
-                opened("pip", result, cx)
+                Opened::insert_when_open("pip", result, cx)
             })),
     ))
     .child(code(

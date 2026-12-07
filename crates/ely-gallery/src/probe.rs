@@ -2,7 +2,8 @@ use std::collections::HashMap;
 
 use ely_gpui_component::primitives::Measure;
 use gpui::{
-    AnyWindowHandle, App, Bounds, Div, Global, IntoElement, ParentElement, Pixels, Styled, div,
+    AnyWindowHandle, App, Bounds, Div, Global, IntoElement, ParentElement, Pixels, Styled, Task,
+    WindowHandle, div,
 };
 
 /// Window bounds of named demo elements, for scripted capture.
@@ -38,6 +39,19 @@ impl Global for Opened {}
 impl Opened {
     pub fn insert(key: &'static str, handle: AnyWindowHandle, cx: &mut App) {
         cx.default_global::<Opened>().0.insert(key, handle);
+    }
+
+    /// Records the window once it opens, or logs why it failed.
+    pub fn insert_when_open<V: 'static>(
+        key: &'static str,
+        opening: Task<anyhow::Result<WindowHandle<V>>>,
+        cx: &mut App,
+    ) {
+        cx.spawn(async move |cx| match opening.await {
+            Ok(handle) => cx.update(|cx| Self::insert(key, handle.into(), cx)),
+            Err(error) => log::error!("gallery: {key} window failed: {error:#}"),
+        })
+        .detach();
     }
 
     #[cfg(not(target_family = "wasm"))]

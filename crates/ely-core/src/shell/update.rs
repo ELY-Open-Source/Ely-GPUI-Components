@@ -1,7 +1,7 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, ElementId, IntoElement, ParentElement, RenderOnce, SharedString, Styled,
+    AnyElement, App, ElementId, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Task,
     Window, WindowHandle, div, prelude::*,
 };
 
@@ -192,14 +192,14 @@ impl RenderOnce for UpdateBanner {
 ///
 /// ```
 /// use ely_core::shell::{UpdateDialog, UpdateState};
-/// use gpui::App;
+/// use gpui::{App, TaskExt as _};
 ///
-/// fn update(cx: &mut App) -> anyhow::Result<()> {
+/// fn update(cx: &mut App) {
 ///     UpdateDialog::new("Ely", "2.3.1", "2.4.0", UpdateState::Available)
 ///         .note("Faster startup.")
 ///         .on_download(|_, _| {})
-///         .open(cx)?;
-///     Ok(())
+///         .open(cx)
+///         .detach_and_log_err(cx);
 /// }
 /// ```
 #[derive(IntoElement, Clone)]
@@ -244,8 +244,8 @@ impl UpdateDialog {
 
     update_actions!();
 
-    /// Opens it in a window of its own.
-    pub fn open(self, cx: &mut App) -> anyhow::Result<WindowHandle<Hosted<UpdateDialog>>> {
+    /// Opens it in a window of its own once the task runs.
+    pub fn open(self, cx: &mut App) -> Task<anyhow::Result<WindowHandle<Hosted<UpdateDialog>>>> {
         let size = cx.theme().dialog_window();
         open_hosted(text(cx, "update.title", &[]), size, self, cx)
     }

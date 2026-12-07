@@ -410,10 +410,7 @@ pub fn search_palette(window: &mut Window, cx: &mut App) -> impl IntoElement + u
                                 move |value, _, cx| set(&went, Some(value.clone()), cx),
                                 cx,
                             );
-                            match opened {
-                                Ok(handle) => Opened::insert("launcher", handle.into(), cx),
-                                Err(error) => log::error!("gallery: launcher: {error:#}"),
-                            }
+                            Opened::insert_when_open("launcher", opened, cx);
                         }),
                 ),
                 cx,

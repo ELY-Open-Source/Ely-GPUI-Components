@@ -8,7 +8,7 @@ use ely_gpui_component::{
 };
 use gpui::{
     App, AppContext, Context, Entity, FocusHandle, IntoElement, ParentElement, Render, Styled,
-    Window, WindowOptions, div,
+    TaskExt as _, Window, WindowOptions, div,
 };
 
 struct Layers {
@@ -90,7 +90,7 @@ fn main() {
                     }
                 })
             })
-            .expect("window failed to open");
+            .detach_and_log_err(cx);
             cx.activate(true);
         });
 }

@@ -1,7 +1,7 @@
 use ely_gpui_component::{Assets, buttons::Button, primitives::FocusScope, theme::ActiveTheme};
 use gpui::{
-    App, AppContext, Context, FocusHandle, IntoElement, ParentElement, Render, Styled, Window,
-    WindowOptions,
+    App, AppContext, Context, FocusHandle, IntoElement, ParentElement, Render, Styled,
+    TaskExt as _, Window, WindowOptions,
 };
 
 struct Hello {
@@ -49,7 +49,7 @@ fn main() {
                     Hello { focus, presses: 0 }
                 })
             })
-            .expect("window failed to open");
+            .detach_and_log_err(cx);
             cx.activate(true);
         });
 }

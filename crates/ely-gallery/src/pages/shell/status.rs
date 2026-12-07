@@ -63,9 +63,8 @@ pub fn update_window(cx: &App) -> impl IntoElement + use<> {
             "update-open",
             Button::new("update-open", "Open update window")
                 .variant(ButtonVariant::Outline)
-                .on_click(|_, _, cx| match update_dialog().open(cx) {
-                    Ok(handle) => Opened::insert("update", handle.into(), cx),
-                    Err(error) => log::error!("gallery: update window failed: {error:#}"),
+                .on_click(|_, _, cx| {
+                    Opened::insert_when_open("update", update_dialog().open(cx), cx)
                 }),
         )))
 }
@@ -105,9 +104,8 @@ pub fn crash_reporter(cx: &App) -> impl IntoElement + use<> {
         "crash-open",
         Button::new("crash-open", "Open crash window")
             .variant(ButtonVariant::Outline)
-            .on_click(move |_, _, cx| match reporter(false).open(cx) {
-                Ok(handle) => Opened::insert("crash", handle.into(), cx),
-                Err(error) => log::error!("gallery: crash window failed: {error:#}"),
+            .on_click(move |_, _, cx| {
+                Opened::insert_when_open("crash", reporter(false).open(cx), cx)
             }),
     )))
 }

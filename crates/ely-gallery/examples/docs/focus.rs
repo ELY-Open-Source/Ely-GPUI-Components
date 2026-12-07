@@ -6,7 +6,8 @@ use ely_gpui_component::{
 };
 use gpui::{
     App, AppContext, Context, FocusHandle, InteractiveElement, IntoElement, ParentElement, Render,
-    StatefulInteractiveElement, Styled, Window, WindowOptions, div, transparent_black,
+    StatefulInteractiveElement, Styled, TaskExt as _, Window, WindowOptions, div,
+    transparent_black,
 };
 
 struct Panel {
@@ -66,7 +67,7 @@ fn main() {
                     }
                 })
             })
-            .expect("window failed to open");
+            .detach_and_log_err(cx);
             cx.activate(true);
         });
 }

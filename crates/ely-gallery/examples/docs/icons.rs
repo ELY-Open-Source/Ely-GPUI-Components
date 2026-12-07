@@ -8,7 +8,7 @@ use ely_gpui_component::{
 };
 use gpui::{
     App, AppContext, AssetSource, Context, FocusHandle, IntoElement, ParentElement, Radians,
-    Render, SharedString, Styled, Window, WindowOptions, div,
+    Render, SharedString, Styled, TaskExt as _, Window, WindowOptions, div,
 };
 
 const CUSTOM_ICON: &str = "app-icons/mark.svg";
@@ -98,7 +98,7 @@ fn main() {
                     Icons { focus }
                 })
             })
-            .expect("window failed to open");
+            .detach_and_log_err(cx);
             cx.activate(true);
         });
 }

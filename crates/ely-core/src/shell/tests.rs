@@ -75,19 +75,19 @@ fn press(key: &str, cx: &mut VisualTestContext) {
 }
 
 #[gpui::test]
-fn the_switcher_switches_on_release_so_its_opener_stays_shut(cx: &mut TestAppContext) {
+async fn the_switcher_switches_on_release_so_its_opener_stays_shut(cx: &mut TestAppContext) {
     cx.update(Theme::init);
     let (desk, cx) = cx.add_window_view(|_, cx| Desk {
         root: cx.focus_handle(),
         open: false,
         enters_above: 0,
     });
-    cx.update(|_, cx| {
+    let opening = cx.update(|_, cx| {
         WindowManager::open("Notes", size(px(320.0), px(240.0)), cx, |_, cx| {
             cx.new(|_| Blank)
         })
-        .expect("a managed window");
     });
+    opening.await.expect("a managed window");
     settle(cx);
     cx.update(|window, cx| window.focus_next(cx));
     press("enter", cx);
