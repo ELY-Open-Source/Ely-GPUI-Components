@@ -157,6 +157,9 @@ lto = true
 codegen-units = 1
 
 [patch.crates-io]
-gpui-pre = { path = "vendor/gpui-pre" }
-gpui-pre-windows = { path = "vendor/gpui-pre-windows" }
+gpui-pre = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre", rev = "95b1ddd314480b73d5e002a3918aef30c941d9cd" }
+gpui-pre-d3d11 = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre", rev = "95b1ddd314480b73d5e002a3918aef30c941d9cd" }
+gpui-pre-linux = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre", rev = "95b1ddd314480b73d5e002a3918aef30c941d9cd" }
+gpui-pre-macos = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre", rev = "95b1ddd314480b73d5e002a3918aef30c941d9cd" }
+gpui-pre-windows = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre", rev = "95b1ddd314480b73d5e002a3918aef30c941d9cd" }
 pulldown-cmark = { path = "vendor/pulldown-cmark" }

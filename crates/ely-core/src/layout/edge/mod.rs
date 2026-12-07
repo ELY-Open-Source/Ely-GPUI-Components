@@ -93,8 +93,8 @@ impl Peek {
 /// focus getting Escape first. The panel shows beside its strip.
 /// The pointer leaving the window always hides it, and focus inside returns where it was.
 ///
-/// The window exit needs `MouseExitEvent`: on Windows that comes from the patched
-/// `gpui-pre-windows` in this repository's `vendor/`, which a downstream build must patch in.
+/// The window exit needs `MouseExitEvent`: on Windows that comes from `gpui-pre-windows` at
+/// ELY-Open-Source/ely-gpui-pre, which a downstream build must patch in.
 ///
 /// ```
 /// use ely_core::layout::{Edge, EdgePanel};

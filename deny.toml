@@ -39,3 +39,4 @@ allow-wildcard-paths = true
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
+allow-git = ["https://github.com/ELY-Open-Source/ely-gpui-pre"]

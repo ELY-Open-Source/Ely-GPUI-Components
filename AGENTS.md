@@ -10,6 +10,7 @@ This file holds what every change needs. Before working in a crate or folder, re
 - gpui, gpui_platform and gpui_web come from crates.io's `gpui-pre` at `=0.3.16`, the snapshot GPUI Kit 0.13.0 pins (ADR 0066). These three alone pin with `=`; every other dependency takes a caret, and `Cargo.lock` holds the build.
 - A dependency beyond gpui is named, with its license and why it is there, in the `AGENTS.md` of the crate that brings it. A new one adds its line there and passes `cargo deny`.
 - `vendor/` holds a crates.io crate with Ely's fix, swapped in by `[patch.crates-io]`: first commit as published, the fix after. An app on Ely patches the same.
+- gpui-pre and its four platform crates come through `[patch.crates-io]` from ELY-Open-Source/ely-gpui-pre at one rev: the published crates with Ely's gpui fixes. An app on Ely patches the same rev.
 - `ely_core::init` loads assets and fonts and binds core keys; `ely_gpui_component::init` calls it, then binds the editor's, terminal's and documents' keys.
 
 ## Commands
