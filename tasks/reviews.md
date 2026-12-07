@@ -506,3 +506,4 @@
 | G24 | 1 | PASS | five replies name the right commits; #7 and #15 closed; #5, #6 and #17 merged |
 | G25 | 1 | FAIL | `cargo update` also moved windows-sys edges on 9 packages beside rustix |
 | G25 | 2 | PASS | the lock changes rustix's version and checksum alone; 1.1.6 is the fixed release |
+| T61a | 1 | FAIL | the `drag_region` rule in ely-core's AGENTS.md still says `block_mouse_except_scroll` is not enough, untrue once the topmost window control wins the hit test; CHANGELOG and ADR 0067 name Linux and macOS alone, though the rev also changes Windows and gpui itself beyond the two fixes |
