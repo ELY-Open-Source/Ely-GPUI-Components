@@ -39,3 +39,5 @@ allow-wildcard-paths = true
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
+# gpui's five crates, patched to one rev shared with ELYTerminal and ElyOffice (ADR 0067).
+allow-git = ["https://github.com/ELY-Open-Source/ely-gpui-pre"]

@@ -14,6 +14,14 @@ Status: early. `TASKS.md` tracks every component, chapter by chapter. To help, s
 ely-gpui-component = { git = "https://github.com/ELY-Open-Source/Ely-GPUI-Components" }
 gpui = { package = "gpui-pre", version = "=0.3.16" }
 gpui_platform = { package = "gpui-pre-platform", version = "=0.3.16", features = ["font-kit", "wayland", "x11"] }
+
+# GPUI's fixes Ely needs, at the rev in Ely's own Cargo.toml; a patch does not reach a dependent.
+[patch.crates-io]
+gpui-pre = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "95b1ddd314480b73d5e002a3918aef30c941d9cd" }
+gpui-pre-windows = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "95b1ddd314480b73d5e002a3918aef30c941d9cd" }
+gpui-pre-macos = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "95b1ddd314480b73d5e002a3918aef30c941d9cd" }
+gpui-pre-linux = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "95b1ddd314480b73d5e002a3918aef30c941d9cd" }
+gpui-pre-d3d11 = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "95b1ddd314480b73d5e002a3918aef30c941d9cd" }
 ```
 
 ```rust

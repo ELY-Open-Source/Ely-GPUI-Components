@@ -2855,6 +2855,7 @@ dependencies = [
 [[package]]
 name = "gpui-pre"
 version = "0.3.16"
+source = "git+https://github.com/ELY-Open-Source/ely-gpui-pre.git?rev=95b1ddd314480b73d5e002a3918aef30c941d9cd#95b1ddd314480b73d5e002a3918aef30c941d9cd"
 dependencies = [
  "accesskit",
  "anyhow",
@@ -2976,8 +2977,7 @@ dependencies = [
 [[package]]
 name = "gpui-pre-d3d11"
 version = "0.3.16"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "12b6dcd2d72f51b62968b5824ffd44bc14ad6de8ee5c4dcf24e35f2d8c72942c"
+source = "git+https://github.com/ELY-Open-Source/ely-gpui-pre.git?rev=95b1ddd314480b73d5e002a3918aef30c941d9cd#95b1ddd314480b73d5e002a3918aef30c941d9cd"
 dependencies = [
  "anyhow",
  "etagere",
@@ -3045,8 +3045,7 @@ dependencies = [
 [[package]]
 name = "gpui-pre-linux"
 version = "0.3.16"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "19d6edadbc622a7421c08ba17b2b75a6dcc8a31947f9ec34dca5aeb96ce8d662"
+source = "git+https://github.com/ELY-Open-Source/ely-gpui-pre.git?rev=95b1ddd314480b73d5e002a3918aef30c941d9cd#95b1ddd314480b73d5e002a3918aef30c941d9cd"
 dependencies = [
  "accesskit",
  "accesskit_unix",
@@ -3089,8 +3088,7 @@ dependencies = [
 [[package]]
 name = "gpui-pre-macos"
 version = "0.3.16"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c4dc5323d8d8a3285a457b6122c035341df2130a720f91dfaa808f94777eee78"
+source = "git+https://github.com/ELY-Open-Source/ely-gpui-pre.git?rev=95b1ddd314480b73d5e002a3918aef30c941d9cd#95b1ddd314480b73d5e002a3918aef30c941d9cd"
 dependencies = [
  "accesskit",
  "accesskit_macos",
@@ -3275,6 +3273,7 @@ dependencies = [
 [[package]]
 name = "gpui-pre-windows"
 version = "0.3.16"
+source = "git+https://github.com/ELY-Open-Source/ely-gpui-pre.git?rev=95b1ddd314480b73d5e002a3918aef30c941d9cd#95b1ddd314480b73d5e002a3918aef30c941d9cd"
 dependencies = [
  "accesskit",
  "accesskit_windows",

@@ -8,8 +8,11 @@ This file holds what every change needs. Before working in a crate or folder, re
 
 - Rust 1.100 (gpui's floor), edition 2024. A Cargo workspace (`docs/adr/0001-workspace.md`): `ely-core` (chapters 1–14), one crate per later chapter in `crates/ely-<chapter>`, `ely-desktop`, the root `ely-gpui-component` re-exporting all, and `crates/ely-gallery`.
 - gpui, gpui_platform and gpui_web come from crates.io's `gpui-pre`, pinned with `=` to the version GPUI Kit holds. Every other dependency takes a caret, and `Cargo.lock` holds the build.
+- `[patch.crates-io]` swaps gpui's five crates, `gpui-pre`, `gpui-pre-windows`, `gpui-pre-macos`, `gpui-pre-linux` and `gpui-pre-d3d11`, for one rev of the version's branch of `ELY-Open-Source/ely-gpui-pre` (now `0.3.16`), which ELYTerminal, ElyOffice and this repository share (ADR 0067).
+- A gpui fix is made in `ely-gpui-pre` alone and pushed, then the rev here moves; it never goes into `vendor/`. An upstream upgrade opens a new version branch there, and the three projects move together.
+- `vendor/` keeps only non-gpui crates.io crates with Ely's fix, swapped in by `[patch.crates-io]`: first commit as published, the fix after.
+- An app on Ely must write the same five gpui `[patch.crates-io]` entries itself, at this repository's rev, and `vendor/`'s, because a patch does not reach a dependent.
 - A dependency beyond gpui is named, with its license and why it is there, in the `AGENTS.md` of the crate that brings it. A new one adds its line there and passes `cargo deny`.
-- `vendor/` holds a crates.io crate with Ely's fix, swapped in by `[patch.crates-io]`: first commit as published, the fix after. An app on Ely patches the same.
 
 ## 门禁
 
