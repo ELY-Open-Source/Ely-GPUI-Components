@@ -194,7 +194,8 @@ Per-component lines live in `tasks/`. Tags there:
 - [x] T57 PR #19 · review, main merged into its branch, merge
 - [x] T58 Showcase · Colab Playground in the catalog, live on elygpui.com
 - [x] T59 Issue #18 · page transitions and shared elements; the sidebar's fold
-- [ ] T60 Acceptance · `scripts/check.sh` on Omarchy Linux, Windows and macOS at the last commit; the table
+- [ ] T60 Acceptance · `cargo verify` on Omarchy Linux, Windows and macOS at the last commit; the table
+- [ ] T61 gpui · one source: the four gpui crates patch to one rev of `ELY-Open-Source/ely-gpui-pre`'s `0.3.16` branch, shared with ELYTerminal and ElyOffice; `vendor/gpui-pre*` goes
 
 ## T57–T60 detail
 
@@ -216,7 +217,22 @@ Assumptions, unconfirmed:
 - [x] T59c Sidebar: the gallery's rail fades its labels in a `motion::Transition` over the width's 200 ms, unwrapped, the icon fixed; `Sidebar`'s rustdoc says so. Clipping alone left 12 px of label in the 56 px rail. `NavItem`'s folded form stays icon and tooltip
 - [x] T59d Issue #18: `tasks/ch11-20.md` lines; a reply naming what ships and what does not (no scale, no back or forward direction); closed
 - [x] T58b Site: the Showcase workflow deploys the new pin; `/showcase/colab-playground/` answers on elygpui.com
-- [ ] T60a check.sh on the three hosts at the last commit; `tasks/acceptance.md` gains this round's table
+- [ ] T60a `cargo verify` on the three hosts at the last commit; `tasks/acceptance.md` gains this round's table
+
+## T61 detail
+
+Round of 2026-12-07, at the owner's word. ELYTerminal, ElyOffice and this repository each patched its own copy of `gpui-pre`; `https://github.com/ELY-Open-Source/ely-gpui-pre` now holds one: a folder per crate, a branch per upstream version, its first commit as crates.io publishes them, one commit per change after. The item runs by `AGENTS.md` and ends with a review by `REVIEW.md`.
+
+It began against the `0.3.15` branch and stopped the same day: GPUI Kit 0.13.0 pins `gpui-pre =0.3.16`, so the gate's Kit step fails beside `=0.3.15`, as it is meant to, and the owner chose 0.3.16 for the three projects over holding the Kit check to 0.12.0. It now stands on PR #29 (`gpui-0.3.16`, ADR 0066), which moves the pins and replays `vendor/`'s two fixes, and on the gate's move to `cargo verify`.
+
+The lead's check of the `0.3.16` branch at e1251682c90feb54e97b3d5d434860edf5a98192: its first commit holds `gpui-pre` and `gpui-pre-windows` as `vendor/` took them (51e84fab); the layer hit order is there line for line; the Windows pointer exit is merged with ELYTerminal's still-move filter (`move_moved_nothing`), which lets a move pass by only when `vendor/`'s test did and the device pixel is also the last one, so every move `vendor/` passed still passes, a re-entry at the pixel it left among them, and `MouseExited` carries the last client position.
+
+- [ ] T61a `Cargo.toml` patches `gpui-pre`, `gpui-pre-windows`, `gpui-pre-macos` and `gpui-pre-linux` to one full rev of the `0.3.16` branch; the `=0.3.16` pins stay; `vendor/gpui-pre` and `vendor/gpui-pre-windows` go, `vendor/pulldown-cmark` stays; `AGENTS.md`, `deny.toml` (that one git source), an ADR, CHANGELOG, README, docs, scripts and CI follow, in the same commit. Done when:
+  - `grep -c 'ely-gpui-pre.git' Cargo.toml` prints 4, and the four revs are one;
+  - `ls vendor` names no `gpui-pre*`;
+  - `git diff lead/gate -- Cargo.lock` shows the four packages' source changed and no package's version;
+  - `git grep -n 'vendor/gpui-pre'` finds nothing outside `tasks/`, `TASKS.md`, `docs/adr/` and `CHANGELOG.md`'s released entries;
+  - `cargo verify` passes on Windows; on `main`, CI is green on Linux, Windows and macOS.
 
 ## T00 detail
 
