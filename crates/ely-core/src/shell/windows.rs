@@ -102,6 +102,8 @@ pub fn open_hosted<T: IntoElement + Clone + 'static>(
 #[derive(Default)]
 pub struct WindowManager {
     windows: Vec<(AnyWindowHandle, SharedString, Point<Pixels>)>,
+    opening: Vec<(usize, Point<Pixels>)>,
+    next: usize,
 }
 
 impl Global for WindowManager {}
@@ -118,15 +120,17 @@ impl WindowManager {
         Self::windows(cx);
         let theme = cx.theme();
         let step = theme.titlebar_height().to_pixels(theme.base_rem());
-        let newest = cx
-            .default_global::<WindowManager>()
-            .windows
-            .last()
-            .map(|(_, _, at)| *at);
+        let manager = cx.default_global::<WindowManager>();
+        let newest = (manager.opening.last().map(|(_, at)| *at))
+            .or_else(|| manager.windows.last().map(|(_, _, at)| *at));
         let bounds = match newest {
             Some(at) => Bounds::new(at + point(step, step), size),
             None => Bounds::centered(None, size, cx),
         };
+        let manager = cx.default_global::<WindowManager>();
+        let id = manager.next;
+        manager.next += 1;
+        manager.opening.push((id, bounds.origin));
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             titlebar: Some(titlebar(title.clone(), cx)),
@@ -134,14 +138,16 @@ impl WindowManager {
         };
         let opening = cx.open_window(options, build);
         cx.spawn(async move |cx| {
-            let handle = opening.await?;
+            let opened = opening.await;
             cx.update(|cx| {
-                cx.default_global::<WindowManager>().windows.push((
-                    handle.into(),
-                    title.clone(),
-                    bounds.origin,
-                ))
+                let manager = cx.default_global::<WindowManager>();
+                manager.opening.retain(|(pending, _)| *pending != id);
+                if let Ok(handle) = &opened {
+                    let entry = ((*handle).into(), title.clone(), bounds.origin);
+                    manager.windows.push(entry);
+                }
             });
+            let handle = opened?;
             log::info!("window manager: opened {title}");
             Ok(handle)
         })
