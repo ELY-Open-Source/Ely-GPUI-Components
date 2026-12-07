@@ -12,7 +12,7 @@
 [package]
 edition = "2024"
 name = "gpui-pre"
-version = "0.3.15"
+version = "0.3.16"
 build = "build.rs"
 publish = true
 autolib = false
@@ -20,7 +20,7 @@ autobins = false
 autoexamples = false
 autotests = false
 autobenches = false
-description = "Zed's GPU-accelerated UI framework (gpui-pre snapshot of zed@a36d485)"
+description = "Zed's GPU-accelerated UI framework (gpui-pre snapshot of zed@344bcda)"
 homepage = "https://gpui.rs"
 readme = "README.md"
 keywords = [
@@ -47,7 +47,7 @@ ignored-paths = [
 [package.metadata.gpui-pre]
 zed-crate = "gpui"
 zed-version = "0.2.2"
-zed-rev = "a36d4850f3c087bfef8a3552e2e15d72d97efdf4"
+zed-rev = "344bcda06a42124147911e689684d48a8853ef6b"
 
 [features]
 bench = ["bench-support"]
@@ -77,7 +77,6 @@ screen-capture = ["scap"]
 stacker = ["dep:stacksafe"]
 test-support = [
     "bench_metrics?/test-support",
-    "collections/test-support",
     "http_client/test-support",
     "wayland",
     "x11",
@@ -305,24 +304,12 @@ version = "4.7"
 version = "0.3"
 
 [dependencies.bench_metrics]
-version = "=0.3.15"
+version = "=0.3.16"
 optional = true
 package = "gpui-pre-bench-metrics"
 
 [dependencies.bitflags]
 version = "2.6.0"
-
-[dependencies.chrono]
-version = "0.4"
-features = [
-    "std",
-    "serde",
-]
-default-features = true
-
-[dependencies.collections]
-version = "=0.3.15"
-package = "gpui-pre-collections"
 
 [dependencies.criterion]
 version = "0.8.2"
@@ -353,15 +340,15 @@ version = "7.7.1"
 optional = true
 
 [dependencies.gpui_macros]
-version = "=0.3.15"
+version = "=0.3.16"
 package = "gpui-pre-macros"
 
 [dependencies.gpui_shared_string]
-version = "=0.3.15"
+version = "=0.3.16"
 package = "gpui-pre-shared-string"
 
 [dependencies.gpui_util]
-version = "=0.3.15"
+version = "=0.3.16"
 package = "gpui-pre-util"
 
 [dependencies.hdrhistogram]
@@ -373,7 +360,7 @@ default-features = false
 version = "0.9.2"
 
 [dependencies.http_client]
-version = "=0.3.15"
+version = "=0.3.16"
 package = "gpui-pre-http-client"
 
 [dependencies.icu_segmenter]
@@ -407,6 +394,9 @@ version = "0.3.19"
 
 [dependencies.itertools]
 version = "0.14.0"
+
+[dependencies.jiff]
+version = "0.2"
 
 [dependencies.log]
 version = "0.4"
@@ -458,7 +448,7 @@ default-features = false
 version = "0.6"
 
 [dependencies.refineable]
-version = "=0.3.15"
+version = "=0.3.16"
 package = "gpui-pre-refineable"
 
 [dependencies.regex]
@@ -480,7 +470,7 @@ features = [
 default-features = false
 
 [dependencies.scheduler]
-version = "=0.3.15"
+version = "=0.3.16"
 package = "gpui-pre-scheduler"
 
 [dependencies.schemars]
@@ -537,19 +527,17 @@ version = "0.28"
 features = ["derive"]
 
 [dependencies.sum_tree]
-version = "=0.3.15"
+version = "=0.3.16"
 package = "gpui-pre-sum-tree"
 
 [dependencies.taffy]
-version = "0.15.0"
+version = "0.16.1"
 features = [
     "std",
     "taffy_tree",
     "flexbox",
     "grid",
     "block_layout",
-    "float_layout",
-    "content_size",
 ]
 default-features = false
 
@@ -648,6 +636,10 @@ version = "0.4.0"
 [target.'cfg(target_family = "wasm")'.dependencies.getrandom]
 version = "0.3.4"
 features = ["wasm_js"]
+
+[target.'cfg(target_family = "wasm")'.dependencies.jiff]
+version = "0.2"
+features = ["js"]
 
 [target.'cfg(target_family = "wasm")'.dependencies.uuid]
 version = "1.1"

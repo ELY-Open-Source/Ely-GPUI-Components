@@ -1,10 +1,10 @@
 [package]
 name = "gpui-pre-windows"
-version = "0.3.15"
+version = "0.3.16"
 edition = { workspace = true }
 publish = true
 license = "Apache-2.0"
-description = "Zed's `gpui_windows` crate (gpui-pre snapshot of zed@a36d485)"
+description = "Zed's `gpui_windows` crate (gpui-pre snapshot of zed@344bcda)"
 repository = "https://github.com/zed-industries/zed"
 
 [package.metadata.cargo-shear]
@@ -13,7 +13,7 @@ ignored = ["scap"]
 [package.metadata.gpui-pre]
 zed-crate = "gpui_windows"
 zed-version = "0.1.0"
-zed-rev = "a36d4850f3c087bfef8a3552e2e15d72d97efdf4"
+zed-rev = "344bcda06a42124147911e689684d48a8853ef6b"
 
 [lib]
 path = "src/gpui_windows.rs"
@@ -21,19 +21,19 @@ doctest = false
 name = "gpui_windows"
 
 [features]
-default = ["gpui/default"]
-test-support = ["gpui/test-support"]
+default = ["gpui/default", "d3d11"]
+d3d11 = ["dep:gpui_d3d11"]
+test-support = ["gpui/test-support", "gpui_d3d11?/test-support"]
 screen-capture = ["gpui/screen-capture", "scap"]
 
 [target.'cfg(target_os = "windows")'.dependencies]
 accesskit = { workspace = true }
 accesskit_windows = { workspace = true }
 anyhow = { workspace = true }
-collections = { workspace = true }
 dunce = { workspace = true }
-etagere = { workspace = true }
 futures = { workspace = true }
 gpui = { workspace = true }
+gpui_d3d11 = { workspace = true, optional = true }
 gpui_util = { workspace = true }
 image = { workspace = true }
 itertools = { workspace = true }
@@ -49,14 +49,9 @@ windows = { workspace = true, features = [
     "UI_Notifications",
     "UI_ViewManagement",
     "Wdk_System_SystemServices",
-    "Win32_Graphics_Direct3D11",
-    "Win32_Graphics_Direct3D_Fxc",
-    "Win32_Graphics_DirectComposition",
     "Win32_Graphics_DirectManipulation",
     "Win32_Graphics_DirectWrite",
     "Win32_Graphics_Dwm",
-    "Win32_Graphics_Dxgi_Common",
-    "Win32_Graphics_Hlsl",
     "Win32_Media",
     "Win32_Security_Credentials",
     "Win32_Storage_Packaging_Appx",
@@ -76,9 +71,6 @@ windows-core = { workspace = true }
 windows-numerics = "0.3"
 windows-registry = { workspace = true }
 scap = { workspace = true, optional = true }
-
-[target.'cfg(target_os = "windows")'.build-dependencies]
-windows-registry = { workspace = true }
 
 [lints]
 workspace = true

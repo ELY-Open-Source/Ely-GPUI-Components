@@ -1,8 +1,8 @@
 [package]
 name = "gpui-pre"
-version = "0.3.15"
+version = "0.3.16"
 edition = { workspace = true }
-description = "Zed's GPU-accelerated UI framework (gpui-pre snapshot of zed@a36d485)"
+description = "Zed's GPU-accelerated UI framework (gpui-pre snapshot of zed@344bcda)"
 repository = "https://github.com/zed-industries/zed"
 publish = true
 license = "Apache-2.0"
@@ -19,7 +19,7 @@ ignored-paths = ["src/_ownership_and_data_flow.rs", "benches/focus_cleanup.rs"]
 [package.metadata.gpui-pre]
 zed-crate = "gpui"
 zed-version = "0.2.2"
-zed-rev = "a36d4850f3c087bfef8a3552e2e15d72d97efdf4"
+zed-rev = "344bcda06a42124147911e689684d48a8853ef6b"
 
 [lib]
 path = "src/gpui.rs"
@@ -29,7 +29,6 @@ name = "gpui"
 default = ["font-kit", "wayland", "x11", "windows-manifest"]
 test-support = [
     "bench_metrics?/test-support",
-    "collections/test-support",
     "http_client/test-support",
     "wayland",
     "x11",
@@ -63,7 +62,6 @@ anyhow = { workspace = true }
 async-task = { workspace = true }
 backtrace = { workspace = true }
 bitflags = { workspace = true }
-collections = { workspace = true }
 bench_metrics = { workspace = true, optional = true }
 criterion = { workspace = true, optional = true }
 derive_more = { workspace = true, features = ["add", "add_assign", "mul", "mul_assign", "not"] }
@@ -77,13 +75,13 @@ icu_segmenter = { workspace = true }
 image = { workspace = true }
 inventory = { workspace = true }
 itertools = { workspace = true }
+jiff = { workspace = true }
 log = { workspace = true }
 num_cpus = "1.13"
 parking = "2.0.0"
 parking_lot = { workspace = true }
 postage = { workspace = true, features = ["blocking"], optional = true }
 proptest = { workspace = true, optional = true }
-chrono = { workspace = true, default-features = true }
 profiling = { workspace = true }
 rand = { workspace = true, features = ["small_rng", "thread_rng"] }
 raw-window-handle = { workspace = true }
@@ -102,15 +100,7 @@ smallvec = { workspace = true }
 stacksafe = { workspace = true, optional = true }
 strum = { workspace = true }
 sum_tree = { workspace = true }
-taffy = { workspace = true, features = [
-    "std",
-    "taffy_tree",
-    "flexbox",
-    "grid",
-    "block_layout",
-    "float_layout",
-    "content_size",
-] }
+taffy = { workspace = true, features = ["std", "taffy_tree", "flexbox", "grid", "block_layout"] }
 thiserror = { workspace = true }
 unicode-segmentation = { workspace = true }
 gpui_util = { workspace = true }
@@ -147,6 +137,7 @@ subsecond = { version = "0.7.10", optional = true }
 [target.'cfg(target_family = "wasm")'.dependencies]
 getrandom = { version = "0.3.4", features = ["wasm_js"] }
 uuid = { workspace = true, features = ["js"] }
+jiff = { workspace = true, features = ["js"] }
 
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
 objc2-core-foundation = { workspace = true }
