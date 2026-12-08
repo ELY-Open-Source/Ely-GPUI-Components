@@ -520,3 +520,7 @@ Round 1, FAIL at b05f7b1e: `holder` counted once per call, the autolink trim's p
 ## T77a, 2026-12-08 (reviewer: codex gpt-6.2-sol, high)
 
 Round 1, PASS on the working tree over 5c8e02f9: `Cargo.lock` and `scripts/verify/Cargo.lock`, the two tracked locks, hold serde, serde_core and serde_derive at 1.0.230; a parsed comparison shows their versions and checksums are the only fields changed; `cargo deny check` ok; `cargo verify` exit 0.
+
+## T66a, 2026-12-08 (reviewer: codex gpt-6.2-sol, high)
+
+Rounds 1 and 2 ran on `cindy/serene-hodgkin` (09ae803e and d9c6bbfb fix them). Round 3, FAIL at f99faacd: a code block under a hidden div keeps a layout with no bounds, so a press panics and Copy takes hidden code (`render/select.rs:147`); a seat cloned past its frame stays writable until the next gather (`render/select.rs:95`). Pushed by the three-round rule; T66b holds both.
