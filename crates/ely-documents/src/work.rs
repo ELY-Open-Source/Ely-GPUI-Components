@@ -1,4 +1,4 @@
-//! Work counted for the tests that bound growth: the loops a linear bound rests on add their steps, so no test reads a clock.
+//! Work counted for the tests that bound growth: the counted loops and every pulldown-cmark parse add their steps, so no test reads a clock; an uncounted loop is outside the bound.
 
 #[cfg(test)]
 thread_local! {
