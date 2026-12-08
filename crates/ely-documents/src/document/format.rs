@@ -122,8 +122,10 @@ fn room(node: &Node, text: &str) -> Range<usize> {
 
 /// Which of `sorted`, disjoint spans, holds `inner`.
 pub(super) fn holder(sorted: &[Range<usize>], inner: &Range<usize>) -> Option<usize> {
-    crate::work::step(1);
-    let at = sorted.partition_point(|span| span.start <= inner.start);
+    let at = sorted.partition_point(|span| {
+        crate::work::step(1);
+        span.start <= inner.start
+    });
     (at > 0 && inner.end <= sorted[at - 1].end).then(|| at - 1)
 }
 

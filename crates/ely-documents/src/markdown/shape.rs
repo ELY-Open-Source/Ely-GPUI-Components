@@ -2,7 +2,7 @@
 
 use std::ops::Range;
 
-use pulldown_cmark::{Alignment, LinkType, Parser};
+use pulldown_cmark::{Alignment, LinkType};
 
 use super::{
     build,
@@ -266,7 +266,7 @@ fn definitions(source: &str, gap: Range<usize>) -> Vec<Node> {
     let mut out = Vec::new();
     for (ix, start) in starts.iter().enumerate() {
         let chunk = *start..starts.get(ix + 1).copied().unwrap_or(gap.end);
-        let parser = Parser::new_ext(&source[chunk.clone()], build::options());
+        let parser = crate::work::parser(&source[chunk.clone()], build::options());
         let read = parser
             .reference_definitions()
             .iter()

@@ -2,7 +2,7 @@
 
 use std::{borrow::Cow, ops::Range};
 
-use pulldown_cmark::{Event, LinkType, Options, Parser, Tag, TagEnd};
+use pulldown_cmark::{Event, LinkType, Options, Tag, TagEnd};
 
 mod node;
 mod text;
@@ -48,8 +48,7 @@ fn read(source: &str, frontmatter: bool) -> Node {
         false => Cow::Borrowed(text),
     };
     let flow = flow::rewrite(&parsed, options());
-    crate::work::step(flow.text.len());
-    let parser = Parser::new_ext(&flow.text, options()).into_offset_iter();
+    let parser = crate::work::parser(&flow.text, options()).into_offset_iter();
     let definitions: Vec<Node> = (parser.reference_definitions().iter())
         .map(|(label, definition)| {
             Node::Definition(mdast::Definition {

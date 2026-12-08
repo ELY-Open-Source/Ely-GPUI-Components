@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
+use pulldown_cmark::{CodeBlockKind, Event, Options, Tag, TagEnd};
 
 use super::{BlockData, BlockKind, Media};
 
@@ -18,7 +18,7 @@ impl BlockData {
             source,
             ..Reader::default()
         };
-        let mut events = Parser::new_ext(source, options).into_offset_iter();
+        let mut events = crate::work::parser(source, options).into_offset_iter();
         for (event, range) in events.by_ref() {
             reader.read(event, range);
         }

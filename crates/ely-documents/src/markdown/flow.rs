@@ -2,7 +2,7 @@
 
 use std::ops::Range;
 
-use pulldown_cmark::{CodeBlockKind, Event, LinkType, Options, Parser, Tag, TagEnd};
+use pulldown_cmark::{CodeBlockKind, Event, LinkType, Options, Tag, TagEnd};
 
 /// A text with its `$$` fences as tildes, and the way back.
 pub(super) struct Flow {
@@ -201,8 +201,7 @@ fn not_prose(text: &str, options: Options) -> Vec<Range<usize>> {
     // Whether each open link is an autolink.
     let mut links = Vec::new();
     let plain = options.difference(Options::ENABLE_MATH);
-    crate::work::step(text.len());
-    for (event, range) in Parser::new_ext(text, plain).into_offset_iter() {
+    for (event, range) in crate::work::parser(text, plain).into_offset_iter() {
         match event {
             Event::Start(Tag::CodeBlock(_) | Tag::MetadataBlock(_) | Tag::Image { .. }) => {
                 quiet += 1;
@@ -255,7 +254,7 @@ fn kept(flow: &Flow, options: Options) -> Vec<(usize, bool)> {
         start..end
     };
     let mut out = Vec::new();
-    for (event, range) in Parser::new_ext(text, options).into_offset_iter() {
+    for (event, range) in crate::work::parser(text, options).into_offset_iter() {
         let Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(_))) = event else {
             continue;
         };

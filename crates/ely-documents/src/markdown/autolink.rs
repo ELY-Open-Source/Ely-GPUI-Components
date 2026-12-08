@@ -86,6 +86,12 @@ fn domain(source: &str, at: usize, end: usize) -> Result<usize, usize> {
     }
 }
 
+/// The `(` and `)` in `link`, its length counted.
+fn parens(link: &str) -> (usize, usize) {
+    crate::work::step(link.len());
+    (link.matches('(').count(), link.matches(')').count())
+}
+
 /// The link's end: its path to white space or `<`, less what trails.
 fn linked(source: &str, start: usize, from: usize, end: usize) -> usize {
     let path = source[from..end]
@@ -93,9 +99,7 @@ fn linked(source: &str, start: usize, from: usize, end: usize) -> usize {
         .map_or(end, |ix| from + ix);
     let mut stop = path;
     // Only `)` leaves while trimming; `(` stays counted.
-    let opened = source[start..path].matches('(').count();
-    let mut closed = source[start..path].matches(')').count();
-    crate::work::step(2 * (path - start));
+    let (opened, mut closed) = parens(&source[start..path]);
     loop {
         crate::work::step(1);
         let link = &source[start..stop];

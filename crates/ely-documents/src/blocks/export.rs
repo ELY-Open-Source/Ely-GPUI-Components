@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use pulldown_cmark::{Event, Parser};
+use pulldown_cmark::{Event, Options};
 
 use super::{BlockData, BlockKind, Media};
 
@@ -157,7 +157,7 @@ fn address(media: &Media) -> String {
 
 /// A caption that cannot end its image early: a bracket left open or shut alone outside code, or a last backslash, is escaped.
 fn brackets(text: &str) -> String {
-    let code: Vec<Range<usize>> = Parser::new(text)
+    let code: Vec<Range<usize>> = crate::work::parser(text, Options::empty())
         .into_offset_iter()
         .filter_map(|(event, range)| matches!(event, Event::Code(_)).then_some(range))
         .collect();

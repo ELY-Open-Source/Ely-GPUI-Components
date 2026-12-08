@@ -14,6 +14,13 @@ pub(crate) fn step(n: usize) {
     let _ = n;
 }
 
+/// pulldown-cmark's parser over `text`, its length counted: every parse in the crate comes here, so a reparse shows in the steps.
+#[allow(clippy::disallowed_methods)]
+pub(crate) fn parser(text: &str, options: pulldown_cmark::Options) -> pulldown_cmark::Parser<'_> {
+    step(text.len());
+    pulldown_cmark::Parser::new_ext(text, options)
+}
+
 /// The steps `run` takes.
 #[cfg(test)]
 pub(crate) fn steps(run: impl FnOnce()) -> u64 {

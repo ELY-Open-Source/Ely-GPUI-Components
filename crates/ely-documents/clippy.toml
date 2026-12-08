@@ -1,0 +1,4 @@
+disallowed-methods = [
+    { path = "pulldown_cmark::Parser::new", reason = "parse through work::parser, which counts the text for the growth tests" },
+    { path = "pulldown_cmark::Parser::new_ext", reason = "parse through work::parser, which counts the text for the growth tests" },
+]
