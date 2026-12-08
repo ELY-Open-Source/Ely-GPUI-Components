@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Holds benches/budget.rs to its budgets; `--base DIR` also fails a regression past 10% over the base checked out in DIR."""
 import json
+import math
 import os
+import random
 import shutil
 import statistics
 import subprocess
@@ -20,33 +22,46 @@ BUDGETS = {
     "markdown_read_2mib": 330e6,
 }
 REGRESSION = 0.10
-# Five rounds: the median outlasts two rounds disturbed, and all five above zero happen by chance 1 time in 32.
-ROUNDS = 5
+# Fourteen rounds, seven with each side first: resampled, a stratum's median of seven still outlasts one disturbed run.
+ROUNDS = 14
+RESAMPLES = 10000
+SEED = 0
 BUILD = ["cargo", "bench", "-p", "ely-gpui-component", "--features", "test-support", "--bench", "budget"]
 USAGE = "usage: bench.py [--base DIR]"
 
 
-def order(rounds):
+def order(rounds, first="base"):
     """Each round runs base and head back to back, the one first that ran second the round before."""
-    return [("base", "head") if index % 2 == 0 else ("head", "base") for index in range(rounds)]
+    second = "head" if first == "base" else "base"
+    return [(first, second) if index % 2 == 0 else (second, first) for index in range(rounds)]
 
 
-def judge(base, head):
-    """Head's rise over base from each round's pair: the median, and the smallest as its lower bound."""
-    rises = [took / before - 1 for before, took in zip(base, head, strict=True)]
-    return statistics.median(rises), min(rises)
+def combine(strata):
+    """A second run p slower reads (1+r)(1+p) base first and (1+r)/(1+p) head first, so the strata's geometric mean is 1+r."""
+    return math.sqrt(statistics.median(strata[0]) * statistics.median(strata[1]))
 
 
-def failures(name, budget, base, head):
-    """The rule: any head run over budget, or a median rise past 10% with every round's rise above zero."""
+def judge(base, head, pairs):
+    """Head's rise over base: the position-balanced estimate, and the lower bound of its 95% interval from rounds resampled within each stratum."""
+    strata = {"base": [], "head": []}
+    for before, took, pair in zip(base, head, pairs, strict=True):
+        strata[pair[0]].append(took / before)
+    groups = [strata["base"], strata["head"]]
+    random_ = random.Random(SEED)
+    draws = sorted(combine([random_.choices(group, k=len(group)) for group in groups]) for _ in range(RESAMPLES))
+    return combine(groups) - 1, draws[int(0.025 * RESAMPLES)] - 1
+
+
+def failures(name, budget, base, head, pairs):
+    """The rule: any head run over budget, or a rise past 10% whose 95% interval lies above zero."""
     worst = max(head)
     line = f"bench: {name}: {worst / 1e6:.2f} ms at most, budget {budget / 1e6:.0f} ms"
     failed = []
     if worst > budget:
         failed.append(f"over budget: {name} {worst / 1e6:.2f} ms > {budget / 1e6:.0f} ms")
     if base is not None:
-        rise, low = judge(base, head)
-        line += f", {rise:+.1%} against base (lowest round {low:+.1%})"
+        rise, low = judge(base, head, pairs)
+        line += f", {rise:+.1%} against base (95% lower bound {low:+.1%})"
         if rise > REGRESSION and low > 0:
             failed.append(f"regression: {name} {rise:+.1%} against base")
     return line, failed
@@ -108,20 +123,21 @@ def build(tree, out):
 
 
 def compare(base_tree):
-    """Builds base then head, runs them in alternating pairs and returns each side's run means, round by round."""
+    """Builds base then head, runs them in alternating pairs and returns the pairs and each side's run means, round by round."""
     trees = {"base": base_tree.resolve(), "head": ROOT}
     suffix = ".exe" if os.name == "nt" else ""
     bins = {side: build(tree, ROOT / "target" / "bench" / f"{side}{suffix}") for side, tree in trees.items()}
     shutil.rmtree(RESULTS, ignore_errors=True)
     env = dict(os.environ, CRITERION_HOME=str(RESULTS))
-    for round_, pair in enumerate(order(ROUNDS), start=1):
+    pairs = order(ROUNDS)
+    for round_, pair in enumerate(pairs, start=1):
         for side in pair:
             print(f"bench: round {round_}: {side}", flush=True)
             run = [bins[side], "--bench", "--save-baseline", f"{side}-{round_}"]
             subprocess.run(run, cwd=trees[side], env=env, check=True)
     rounds = range(1, ROUNDS + 1)
     return {
-        name: ([mean_of(name, f"base-{n}") for n in rounds], [mean_of(name, f"head-{n}") for n in rounds])
+        name: ([mean_of(name, f"base-{n}") for n in rounds], [mean_of(name, f"head-{n}") for n in rounds], pairs)
         for name in BUDGETS
     }
 
@@ -132,7 +148,8 @@ def main(argv):
         measured = compare(base_tree)
     else:
         measured = {
-            name: (None, [read(RESULTS / name / "new" / "estimates.json")["mean"]["point_estimate"]]) for name in BUDGETS
+            name: (None, [read(RESULTS / name / "new" / "estimates.json")["mean"]["point_estimate"]], None)
+            for name in BUDGETS
         }
     failed = []
     for name, budget in BUDGETS.items():
