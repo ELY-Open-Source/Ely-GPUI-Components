@@ -200,6 +200,7 @@ Per-component lines live in `tasks/`. Tags there:
 - [x] T61 gpui · one source: the five gpui crates patch to one rev of `ELY-Open-Source/ely-gpui-pre`'s `0.3.16` branch, shared with ELYTerminal and ElyOffice; `vendor/gpui-pre*` goes
 - [x] T62 Automation · a Cindy schedule, every 12 hours, bound to the lead session: issues, PRs, replies, the `ely-gpui-pre` rev, CI
 - [ ] T63 Hosts · the Mac and Omarchy build this repository with huacnlee cargo and Rust 1.100.1
+- The owner's order, 2026-12-08: no Windows build, test or `cargo verify` on the lead's computer; they run on the remote Windows host at port 7884 (`WIN-VVDE0R06MIM`, 8 cores, 24 GB, huacnlee cargo 0.103.0-2, Rust 1.100.1 with wasm32 added that day). A developer pushes its own branch to `origin` as `cindy/<name>` (CI runs on `main` and PRs alone), and the host checks the sha out in a worktree of its own and runs the command in the desktop session. This replaces "a developer does not push" for its own branch only; the lead's merge gate runs there too.
 - [ ] T64 PR #23 and issue #22 · `ColumnShell`'s ground stays inside `ResizeBorder`'s rounded corners
 - [ ] T65 PR #26 · a form control's frame keeps focus from a focus-tracking ancestor
 - [ ] T66 PR #27 · Chat: a code block drawn elsewhere joins the drag selection
