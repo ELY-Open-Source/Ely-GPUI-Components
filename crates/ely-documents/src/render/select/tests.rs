@@ -422,7 +422,13 @@ fn a_selection_inside_code_drawn_empty_copies_nothing(cx: &mut TestAppContext) {
     drag(cx, code.origin + point(px(0.0), px(4.0)), end);
     assert_eq!(copied(cx).as_deref(), Some("let x = 1;\nlet y = 2;"));
     change(&view, cx, |body| body.look = Look::Placeholder);
-    assert_eq!(copied(cx), None, "the clipboard keeps what it held");
+    cx.write_to_clipboard(ClipboardItem::new_string("before".into()));
+    cx.simulate_keystrokes("secondary-c");
+    assert_eq!(
+        cx.read_from_clipboard(),
+        Some(ClipboardItem::new_string("before".into())),
+        "the clipboard keeps what it held"
+    );
     cx.simulate_keystrokes("secondary-a");
     assert_eq!(
         copied(cx).as_deref(),
