@@ -198,7 +198,7 @@ Per-component lines live in `tasks/`. Tags there:
 - [x] T59 Issue #18 · page transitions and shared elements; the sidebar's fold
 - [ ] T60 Acceptance · `cargo verify` on Omarchy Linux, Windows and macOS at the last commit; the table
 - [x] T61 gpui · one source: the five gpui crates patch to one rev of `ELY-Open-Source/ely-gpui-pre`'s `0.3.16` branch, shared with ELYTerminal and ElyOffice; `vendor/gpui-pre*` goes
-- [ ] T62 Automation · a Cindy schedule, every 12 hours, bound to the lead session: issues, PRs, replies, the `ely-gpui-pre` rev, CI
+- [x] T62 Automation · a Cindy schedule, every 12 hours, bound to the lead session: issues, PRs, replies, the `ely-gpui-pre` rev, CI
 - [ ] T63 Hosts · the Mac and Omarchy build this repository with huacnlee cargo and Rust 1.100.1
 - [ ] T64 PR #23 and issue #22 · `ColumnShell`'s ground stays inside `ResizeBorder`'s rounded corners
 - [ ] T65 PR #26 · a form control's frame keeps focus from a focus-tracking ancestor
@@ -226,8 +226,8 @@ Decisions the lead took for the owner, the recommended option each time:
 
 Nothing here needs the owner: the hosts' logins came with the order and are written nowhere in the repository.
 
-- [ ] T62a The schedule exists. Done when `schedule_list` on this computer shows one active entry for this repository, cron `0 0,12 * * *`, its target this session. Files: none.
-- [ ] T63a The Mac and Omarchy each hold huacnlee cargo, Rust 1.100.1 with `wasm32-unknown-unknown`, and a clean clone. Done when `cargo --version`, `rustup target list --installed --toolchain 1.100.1` and `git rev-parse HEAD` print on both, and `cargo verify` exits 0 on both at `main`'s head. Files: `tasks/acceptance.md`.
+- [x] T62a The schedule exists. Done when `schedule_list` on this computer shows one active entry for this repository, cron `0 0,12 * * *`, its target this session. Files: none. Created 2026-12-07: `Ely GPUI Components 12-hour scan`, id 0eb702d6-43af-44b1-a2ac-6644e181b89c, silent when idle.
+- [>] T63a The Mac and Omarchy each hold huacnlee cargo, Rust 1.100.1 with `wasm32-unknown-unknown`, and a clean clone. Done when `cargo --version`, `rustup target list --installed --toolchain 1.100.1` and `git rev-parse HEAD` print on both, and `cargo verify` exits 0 on both at `main`'s head. Files: `tasks/acceptance.md`. Probed 2026-12-07: both hold huacnlee cargo 0.103.0-2, Rust 1.100.1 with `wasm32-unknown-unknown`, Python 3.14 and a clean clone (the Mac's verify clone at 21c8b33e, Omarchy's at e8f26090, 15 GB free there); the two `cargo verify` runs wait for T72a's commit.
 - [ ] T64a PR #23's head merged; the fix holds on `main`'s tree; a test fails without it. Done when `cargo verify` exits 0, `git merge-base --is-ancestor <PR #23 head> HEAD` exits 0, and `cargo test -p ely-core shell` passes with the new test named in the report. After the merge: a reply on #23 and #22, #22 closed. Files: `crates/ely-core/src/shell/columns.rs`, `frame.rs`, their tests, `CHANGELOG.md`.
 - [ ] T65a PR #26's head merged; its focus tests pass. Done when `cargo verify` exits 0, the PR's head is an ancestor, `cargo test -p ely-core forms::tests::focus` passes. Then a reply on #26. Files: `crates/ely-core/src/forms/{group,input,slider,tags}.rs`, `forms/tests/`, `CHANGELOG.md`.
 - [ ] T66a PR #27's head merged; its selection tests pass. Done when `cargo verify` exits 0, the head is an ancestor, `cargo test -p ely-documents select` passes; `api/` and `CHANGELOG.md` follow a public change. Then a reply on #27. Files: `crates/ely-chat/src/code.rs`, `crates/ely-documents/src/{lib,render}.rs`, `render/select*`, `api/`, `CHANGELOG.md`.
