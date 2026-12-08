@@ -37,6 +37,7 @@ fn beyond(source: &str, rest: Range<usize>) -> Vec<Node> {
         return Vec::new();
     }
     // As pulldown-cmark splits a row, any `\|` is no pipe.
+    crate::work::step(rest.len());
     let pipes =
         (rest.start + 1..rest.end).filter(|at| bytes[*at] == b'|' && bytes[at - 1] != b'\\');
     let (mut out, mut from) = (Vec::new(), rest.start + 1);
@@ -211,6 +212,7 @@ fn merge(children: &mut Vec<Node>, sorted: Vec<Node>) {
     let old = std::mem::take(children);
     let (mut old, mut new) = (old.into_iter().peekable(), sorted.into_iter().peekable());
     while let (Some(a), Some(b)) = (old.peek(), new.peek()) {
+        crate::work::step(1);
         let next = match a.position().start <= b.position().start {
             true => old.next(),
             false => new.next(),

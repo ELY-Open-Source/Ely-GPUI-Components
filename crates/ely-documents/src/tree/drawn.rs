@@ -128,6 +128,7 @@ impl<'a> Draw<'a> {
             .map(|&node| Step::Enter(node, Within::default(), false))
             .collect();
         while let Some(step) = steps.pop() {
+            crate::work::step(1);
             let (node, within, tab) = match step {
                 Step::Enter(node, within, tab) => (node, within, tab),
                 Step::Leave { lines, tab } => {
@@ -252,6 +253,7 @@ impl<'a> Draw<'a> {
 
     /// A text node: marks note sources, the rest draws.
     fn words(&mut self, text: &str, within: Within) {
+        crate::work::step(text.len());
         let mut segment = String::new();
         for ch in text.chars() {
             if std::mem::take(&mut self.literal) {

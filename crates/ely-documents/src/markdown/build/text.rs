@@ -95,6 +95,7 @@ fn value_at(run: &Run, at: usize, piece: &mut usize) -> usize {
         *verbatim && span.start <= at && at <= span.end
     };
     while !holds(&run.pieces[*piece]) {
+        crate::work::step(1);
         *piece += 1;
     }
     let (span, from, _) = &run.pieces[*piece];

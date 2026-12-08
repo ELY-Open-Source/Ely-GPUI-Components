@@ -76,6 +76,7 @@ impl Dom {
 
 /// `html` parsed as the children of a `context` element.
 pub(crate) fn fragment(html: &str, context: &str) -> Dom {
+    crate::work::step(html.len());
     if context == "body"
         && let Some(dom) = nested(html)
     {
@@ -111,6 +112,7 @@ impl Stream {
     }
 
     pub(crate) fn feed(&mut self, html: String) {
+        crate::work::step(html.len());
         self.0.process(html.into());
     }
 
@@ -120,6 +122,7 @@ impl Stream {
         let (nodes, named) = (sink.nodes.borrow(), sink.names.borrow());
         let mut at = nodes[sink.last.get()].parent;
         while let Some(node) = at {
+            crate::work::step(1);
             if names.contains(&&*named[node].local) {
                 return true;
             }
@@ -150,6 +153,7 @@ fn nested(html: &str) -> Option<Dom> {
     let mut open: Vec<(usize, &str)> = Vec::new();
     let mut rest = &*html;
     while !rest.is_empty() {
+        crate::work::step(1 + open.len() * usize::from(rest.starts_with("<a")));
         let (parent, name) = open
             .last()
             .map_or((root, None), |(node, name)| (*node, Some(*name)));
@@ -303,6 +307,7 @@ impl Sink {
     fn detach(&self, node: usize) {
         let mut nodes = self.nodes.borrow_mut();
         if let Some(parent) = nodes[node].parent.take() {
+            crate::work::step(nodes[parent].children.len());
             nodes[parent].children.retain(|&child| child != node);
         }
     }
@@ -324,12 +329,14 @@ impl Sink {
                 self.last.set(node);
                 let mut nodes = self.nodes.borrow_mut();
                 nodes[node].parent = Some(parent);
+                crate::work::step(nodes[parent].children.len() - at);
                 nodes[parent].children.insert(at, node);
             }
             NodeOrText::AppendNode(node) => {
                 self.detach(node);
                 let mut nodes = self.nodes.borrow_mut();
                 let at = at.min(nodes[parent].children.len());
+                crate::work::step(nodes[parent].children.len() - at);
                 nodes[node].parent = Some(parent);
                 nodes[parent].children.insert(at, node);
             }
@@ -357,6 +364,7 @@ impl TreeSink for Sink {
     }
 
     fn elem_name<'a>(&'a self, target: &'a usize) -> Ref<'a, QualName> {
+        crate::work::step(1);
         Ref::map(self.names.borrow(), |names| &names[*target])
     }
 
@@ -366,6 +374,7 @@ impl TreeSink for Sink {
         attributes: Vec<Attribute>,
         flags: ElementFlags,
     ) -> usize {
+        crate::work::step(1);
         if veils(&name.local, &attributes) {
             self.veiled.set(true);
         }
@@ -379,6 +388,7 @@ impl TreeSink for Sink {
     }
 
     fn create_comment(&self, _: StrTendril) -> usize {
+        crate::work::step(1);
         self.make(Data::Other, unnamed())
     }
 
@@ -387,6 +397,7 @@ impl TreeSink for Sink {
     }
 
     fn append(&self, parent: &usize, child: NodeOrText<usize>) {
+        crate::work::step(1);
         let at = self.nodes.borrow()[*parent].children.len();
         self.insert(*parent, at, child);
     }
@@ -397,6 +408,7 @@ impl TreeSink for Sink {
         previous: &usize,
         child: NodeOrText<usize>,
     ) {
+        crate::work::step(1);
         let placed = self.nodes.borrow()[*element].parent.is_some();
         match placed {
             true => self.append_before_sibling(element, child),
@@ -411,6 +423,7 @@ impl TreeSink for Sink {
     }
 
     fn same_node(&self, x: &usize, y: &usize) -> bool {
+        crate::work::step(1);
         x == y
     }
 
@@ -421,6 +434,7 @@ impl TreeSink for Sink {
         let Some(parent) = nodes[*sibling].parent else {
             return;
         };
+        crate::work::step(1 + nodes[parent].children.len());
         let at = nodes[parent]
             .children
             .iter()
@@ -442,11 +456,13 @@ impl TreeSink for Sink {
     }
 
     fn remove_from_parent(&self, target: &usize) {
+        crate::work::step(1);
         self.detach(*target);
     }
 
     fn reparent_children(&self, node: &usize, new_parent: &usize) {
         let children = std::mem::take(&mut self.nodes.borrow_mut()[*node].children);
+        crate::work::step(1);
         for child in children {
             self.nodes.borrow_mut()[child].parent = None;
             self.append(new_parent, NodeOrText::AppendNode(child));

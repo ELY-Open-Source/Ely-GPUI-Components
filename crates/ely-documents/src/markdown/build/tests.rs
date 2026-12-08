@@ -1,25 +1,20 @@
-use super::{
-    super::{super::clock::spent, mdast::Node},
-    tree,
-};
+use super::{super::mdast::Node, tree};
 
 fn blocks(root: &Node) -> &[Node] {
     root.children().expect("the root holds blocks")
 }
 
-/// Four times the input in at most eight times the time, the best of five rounds of thread time.
+/// Four times the input in under eight times the counted steps.
 fn linear(source: impl Fn(usize) -> String) {
     let texts = [source(1 << 9), source(1 << 11)];
-    let mut best = [std::time::Duration::MAX; 2];
-    for _ in 0..5 {
-        for (text, best) in texts.iter().zip(&mut best) {
-            *best = (*best).min(spent(|| {
-                tree(text, false);
-            }));
-        }
-    }
-    let [small, large] = best;
-    assert!(large < small * 8, "{small:?} then {large:?}");
+    crate::work::linear(
+        || {
+            tree(&texts[0], false);
+        },
+        || {
+            tree(&texts[1], false);
+        },
+    );
 }
 
 #[test]
