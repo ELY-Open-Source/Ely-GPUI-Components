@@ -41,6 +41,15 @@ pub(crate) struct Drawn {
     /// The text as laid out; a seat an element has yet to fill has none.
     layout: Option<TextLayout>,
     links: Vec<(Range<usize>, String)>,
+    /// Set on a code block's seat.
+    seat: Option<Seated>,
+}
+
+/// A code block's seat: its source, and the text it held last frame.
+#[derive(Clone)]
+struct Seated {
+    source: String,
+    before: String,
 }
 
 /// A body's selection, kept across frames.
@@ -50,6 +59,8 @@ pub(crate) struct Selection {
     head: Spot,
     dragging: bool,
     texts: Vec<Drawn>,
+    /// The frame whose texts these are.
+    frame: u64,
 }
 
 impl Selection {
@@ -60,6 +71,7 @@ impl Selection {
             head: Spot::default(),
             dragging: false,
             texts: Vec::new(),
+            frame: 0,
         }
     }
 
@@ -72,23 +84,38 @@ impl Selection {
         copied(&self.texts, self.span())
     }
 
-    /// Sets the text drawn at `at`, a seat this frame reserved for an
-    /// element drawn later, such as a code block drawn elsewhere; other text
-    /// than the seat held drops the selection, as `Gather::finish` does.
-    fn fill(&mut self, at: usize, text: String, layout: TextLayout, cx: &mut Context<Self>) {
+    /// Sets the text drawn at seat `at` of `frame`, an element drawn later
+    /// than the body, such as a code block drawn elsewhere; other text than
+    /// the seat held last frame drops the selection, as `Gather::finish` does.
+    /// A seat of an earlier frame refuses.
+    fn fill(
+        &mut self,
+        (at, frame): (usize, u64),
+        text: String,
+        layout: TextLayout,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if frame != self.frame {
+            log::error!(
+                "markdown: code filled seat {at} of frame {frame} in frame {}",
+                self.frame
+            );
+            return false;
+        }
         let Some(drawn) = self.texts.get_mut(at) else {
             log::error!(
                 "markdown: code filled seat {at} of {} drawn texts",
                 self.texts.len()
             );
-            return;
+            return false;
         };
-        let other = drawn.text != text;
+        let other = drawn.seat.as_ref().is_none_or(|seat| seat.before != text);
         drawn.text = text;
         drawn.layout = Some(layout);
         if other {
             self.drop_span(cx);
         }
+        true
     }
 
     /// Lets the selection go.
@@ -149,6 +176,10 @@ fn copied(texts: &[Drawn], (from, to): (Spot, Spot)) -> Option<String> {
     }
     let mut parts = Vec::new();
     for (k, drawn) in texts.iter().enumerate().take(to.text + 1).skip(from.text) {
+        // A seat its element left unfilled this frame holds no text.
+        if drawn.layout.is_none() {
+            continue;
+        }
         let range = part(k, drawn.text.len(), (from, to));
         let led = range.start == 0 && !range.is_empty();
         let Some(text) = drawn.text.get(range) else {
@@ -177,17 +208,21 @@ pub(crate) struct Gather {
     span: (Spot, Spot),
     texts: RefCell<Vec<Drawn>>,
     lead: RefCell<String>,
+    /// The frame this drawing makes.
+    frame: u64,
 }
 
 impl Gather {
     pub(crate) fn new(state: Entity<Selection>, on_menu: OnMenu, cx: &App) -> Self {
-        let span = state.read(cx).span();
+        let selection = state.read(cx);
+        let (span, frame) = (selection.span(), selection.frame.wrapping_add(1));
         Self {
             state,
             on_menu,
             span,
             texts: RefCell::default(),
             lead: RefCell::default(),
+            frame,
         }
     }
 
@@ -197,25 +232,31 @@ impl Gather {
         span_over(self.span, k, text, cx)
     }
 
-    /// Reserves a seat for a text drawn later in the frame, such as a code
-    /// block drawn elsewhere, and hands its spot out. The seat holds last
-    /// frame's text, so a selection over it survives until the element fills.
-    pub(crate) fn seat(&self, cx: &App) -> CodeSelect {
+    /// Reserves a seat for the code `source` drawn later in the frame, such as
+    /// a code block drawn elsewhere, and hands it out. The seat holds no text
+    /// until its element fills it; a selection keeps it while its source does.
+    pub(crate) fn seat(&self, source: &str, cx: &App) -> CodeSelect {
         let at = self.texts.borrow().len();
-        let text = self
-            .state
-            .read(cx)
-            .texts
-            .get(at)
-            .map_or(String::new(), |drawn| drawn.text.clone());
+        let old = self.state.read(cx).texts.get(at);
+        let before = old
+            .filter(|old| (old.seat.as_ref()).is_some_and(|seat| seat.source == source))
+            .map_or(String::new(), |old| old.text.clone());
         self.texts.borrow_mut().push(Drawn {
             lead: self.lead.take(),
-            text,
+            text: String::new(),
             layout: None,
             links: Vec::new(),
+            seat: Some(Seated {
+                source: source.to_owned(),
+                before,
+            }),
         });
         CodeSelect {
-            seat: Some((self.state.clone(), at)),
+            seat: Some(Seat {
+                state: self.state.clone(),
+                at,
+                frame: self.frame,
+            }),
         }
     }
 
@@ -226,6 +267,7 @@ impl Gather {
             text: text.to_owned(),
             layout: Some(layout),
             links: links.to_vec(),
+            seat: None,
         });
     }
 
@@ -239,24 +281,42 @@ impl Gather {
         let texts = self.texts.into_inner();
         self.state.update(cx, |selection, cx| {
             let same = selection.texts.len() == texts.len()
-                && (selection.texts.iter().zip(&texts)).all(|(old, new)| old.text == new.text);
+                && (selection.texts.iter().zip(&texts)).all(|(old, new)| alike(old, new));
             if !same {
                 selection.drop_span(cx);
             }
             selection.texts = texts;
+            selection.frame = self.frame;
         });
         self.state
     }
 }
 
+/// Whether two frames drew the same text here: prose by its text, a seat by its source.
+fn alike(old: &Drawn, new: &Drawn) -> bool {
+    match (&old.seat, &new.seat) {
+        (None, None) => old.text == new.text,
+        (Some(old), Some(new)) => old.source == new.source,
+        _ => false,
+    }
+}
+
 /// A code block's seat in the body's pointer selection, handed to `code`.
 ///
-/// A block drawn elsewhere joins the drag like prose does: `over` colors the
-/// bytes the selection covers, and `fill` lays the drawn text in once built.
-/// A block that never fills leaves its seat empty, and the pointer misses it.
+/// A block drawn elsewhere joins the drag like prose does: `fill` lays the
+/// drawn text in and returns the selection's wash over it. A block that does
+/// not fill leaves its seat empty this frame: the pointer and a copy miss it.
 #[derive(Clone)]
 pub struct CodeSelect {
-    seat: Option<(Entity<Selection>, usize)>,
+    seat: Option<Seat>,
+}
+
+/// A seat's selection, its place among the frame's texts, and the frame.
+#[derive(Clone)]
+struct Seat {
+    state: Entity<Selection>,
+    at: usize,
+    frame: u64,
 }
 
 impl CodeSelect {
@@ -265,22 +325,27 @@ impl CodeSelect {
         Self { seat: None }
     }
 
-    /// The selection's highlight over `text` at this seat.
-    pub fn over(&self, text: &str, cx: &App) -> Vec<(Range<usize>, HighlightStyle)> {
-        match &self.seat {
-            Some((state, at)) => span_over(state.read(cx).span(), *at, text, cx),
-            None => Vec::new(),
-        }
-    }
-
-    /// Lays `text` and its `layout` in at this seat, once the text is built.
-    pub fn fill(&self, text: &str, layout: TextLayout, cx: &mut App) {
-        let Some((state, at)) = &self.seat else {
-            return;
+    /// Lays `text` and its `layout` in at this seat, as the text is built in
+    /// the frame that handed the seat out, and returns the selection's wash
+    /// over `text`, to lay under its own colors. Other text than last frame's
+    /// drops the selection first. A seat kept past its frame refuses, logged,
+    /// and washes nothing.
+    pub fn fill(
+        &self,
+        text: &str,
+        layout: TextLayout,
+        cx: &mut App,
+    ) -> Vec<(Range<usize>, HighlightStyle)> {
+        let Some(seat) = &self.seat else {
+            return Vec::new();
         };
-        state.update(cx, |selection, cx| {
-            selection.fill(*at, text.to_owned(), layout, cx)
+        let filled = seat.state.update(cx, |selection, cx| {
+            selection.fill((seat.at, seat.frame), text.to_owned(), layout, cx)
         });
+        match filled {
+            true => span_over(seat.state.read(cx).span(), seat.at, text, cx),
+            false => Vec::new(),
+        }
     }
 }
 

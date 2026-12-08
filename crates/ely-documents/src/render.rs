@@ -131,8 +131,8 @@ impl MarkdownRenderer {
 
     /// Code blocks drawn by the owner, joining the body's pointer
     /// selection: id, language, code, and the seat handed to the drawn
-    /// block, whose `over` colors the bytes the selection covers and whose
-    /// `fill` lays the drawn text in once built.
+    /// block, whose `fill` lays the drawn text in as it is built and returns
+    /// the selection's wash over it.
     pub fn selectable_code(
         mut self,
         draw: impl Fn(ElementId, Option<SharedString>, SharedString, &CodeSelect) -> AnyElement
@@ -364,7 +364,7 @@ impl Draw<'_> {
                     // The block drawn elsewhere fills its seat once its text is built.
                     let seat = self
                         .select
-                        .map_or_else(CodeSelect::detached, |select| select.seat(cx));
+                        .map_or_else(CodeSelect::detached, |select| select.seat(text, cx));
                     return draw(
                         self.key("code"),
                         language.clone().map(Into::into),

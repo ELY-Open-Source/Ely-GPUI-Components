@@ -1,8 +1,8 @@
-use std::{cell::RefCell, rc::Rc};
+use std::{cell::RefCell, ops::Range, rc::Rc};
 
 use gpui::{
-    ClipboardItem, Context, IntoElement, Modifiers, MouseButton, Render, RenderOnce,
-    TestAppContext, VisualTestContext, Window, div, point, prelude::*, px,
+    ClipboardItem, Context, HighlightStyle, IntoElement, Modifiers, MouseButton, Render,
+    RenderOnce, TestAppContext, VisualTestContext, Window, div, point, prelude::*, px,
 };
 
 use super::RightPress;
@@ -181,6 +181,7 @@ fn a_span_ending_at_an_items_start_takes_no_marker() {
         text: text.into(),
         layout: Some(gpui::TextLayout::default()),
         links: Vec::new(),
+        seat: None,
     };
     let texts = [item("• ", "first"), item("• ", "second")];
     let at = |text, at| super::Spot { text, at };
@@ -194,37 +195,66 @@ fn a_span_ending_at_an_items_start_takes_no_marker() {
     assert_eq!(span(at(0, 2), at(1, 6)).as_deref(), Some("rst\n• second"));
 }
 
+/// How the test's code block draws.
+#[derive(Clone, Copy)]
+enum Look {
+    Code,
+    Upper,
+    Placeholder,
+}
+
+/// What the drawn code saw: each fill's wash, and every seat handed out.
+#[derive(Default)]
+struct Seen {
+    washes: Vec<Vec<(Range<usize>, HighlightStyle)>>,
+    seats: Vec<super::CodeSelect>,
+}
+
 /// A code block drawn elsewhere, seated in the body's selection.
 #[derive(IntoElement)]
 struct Code {
     text: String,
     seat: super::CodeSelect,
+    seen: Rc<RefCell<Seen>>,
 }
 
 impl RenderOnce for Code {
     fn render(self, _: &mut Window, cx: &mut gpui::App) -> impl IntoElement {
-        let over = self.seat.over(&self.text, cx);
-        let drawn = gpui::StyledText::new(self.text.clone()).with_highlights(over);
-        self.seat.fill(&self.text, drawn.layout().clone(), cx);
-        div().debug_selector(|| "code".into()).child(drawn)
+        let drawn = gpui::StyledText::new(self.text.clone());
+        let wash = self.seat.fill(&self.text, drawn.layout().clone(), cx);
+        self.seen.borrow_mut().washes.push(wash.clone());
+        div()
+            .debug_selector(|| "code".into())
+            .child(drawn.with_highlights(wash))
     }
 }
 
 /// Selectable `source`, its code drawn through the `code` hand-off.
 struct Seated {
     source: &'static str,
+    look: Look,
+    seen: Rc<RefCell<Seen>>,
 }
 
 impl Render for Seated {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let (look, seen) = (self.look, self.seen.clone());
         div().w(px(400.0)).child(
             div().debug_selector(|| "body".into()).child(
                 MarkdownRenderer::new("body", self.source)
                     .selectable(|_, _, _| {})
-                    .selectable_code(|_, _, code, seat| {
-                        let text = code.trim_end_matches('\n').to_string();
-                        let seat = seat.clone();
-                        Code { text, seat }.into_any_element()
+                    .selectable_code(move |_, _, code, seat| {
+                        seen.borrow_mut().seats.push(seat.clone());
+                        let text = code.trim_end_matches('\n');
+                        let text = match look {
+                            Look::Code => text.to_owned(),
+                            Look::Upper => text.to_uppercase(),
+                            Look::Placeholder => {
+                                return div().h(px(40.0)).into_any_element();
+                            }
+                        };
+                        let (seat, seen) = (seat.clone(), seen.clone());
+                        Code { text, seat, seen }.into_any_element()
                     }),
             ),
         )
@@ -235,19 +265,38 @@ const SEATED: &str = "Before\n\n```rust\nlet x = 1;\nlet y = 2;\n```\n\nAfter\n"
 
 fn seated(cx: &mut TestAppContext) -> (gpui::Entity<Seated>, &mut VisualTestContext) {
     cx.update(Theme::init);
-    let (view, cx) = cx.add_window_view(|_, _| Seated { source: SEATED });
+    let (view, cx) = cx.add_window_view(|_, _| Seated {
+        source: SEATED,
+        look: Look::Code,
+        seen: Rc::default(),
+    });
     cx.run_until_parked();
     (view, cx)
 }
 
-fn set_source(view: &gpui::Entity<Seated>, source: &'static str, cx: &mut VisualTestContext) {
+fn change(
+    view: &gpui::Entity<Seated>,
+    cx: &mut VisualTestContext,
+    change: impl FnOnce(&mut Seated),
+) {
     cx.update(|_, app| {
         view.update(app, |body, cx| {
-            body.source = source;
+            change(body);
             cx.notify();
         })
     });
     cx.run_until_parked();
+}
+
+fn set_source(view: &gpui::Entity<Seated>, source: &'static str, cx: &mut VisualTestContext) {
+    change(view, cx, |body| body.source = source);
+}
+
+/// A drag from the body's first byte to its last.
+fn drag_all(cx: &mut VisualTestContext) {
+    let body = cx.debug_bounds("body").expect("drawn");
+    let end = point(body.right() - px(1.0), body.bottom() - px(1.0));
+    drag(cx, body.origin + point(px(0.0), px(4.0)), end);
 }
 
 #[gpui::test]
@@ -315,4 +364,47 @@ fn shorter_code_leaves_no_spot_past_its_end(cx: &mut TestAppContext) {
         Some("Before\nlet x = 1;\nAfter"),
         "a shift press reaches from the top, not from a spot past the code"
     );
+}
+
+#[gpui::test]
+fn a_seat_left_unfilled_copies_no_code(cx: &mut TestAppContext) {
+    let (view, cx) = seated(cx);
+    change(&view, cx, |body| body.look = Look::Placeholder);
+    drag_all(cx);
+    assert_eq!(copied(cx).as_deref(), Some("Before\nAfter"), "a drag");
+    cx.simulate_keystrokes("secondary-a");
+    assert_eq!(copied(cx).as_deref(), Some("Before\nAfter"), "select all");
+}
+
+#[gpui::test]
+fn a_seat_kept_past_its_frame_writes_nothing(cx: &mut TestAppContext) {
+    let (view, cx) = seated(cx);
+    let stale = cx.update(|_, app| view.read(app).seen.borrow().seats.last().cloned());
+    let stale = stale.expect("a seat handed out");
+    set_source(&view, "Before\n\nOther\n\nAfter\n", cx);
+    let wash = cx.update(|_, app| {
+        let layout = gpui::TextLayout::default();
+        stale.fill("let x = 1;\nlet y = 2;", layout, app)
+    });
+    assert_eq!(wash, Vec::new(), "a stale seat washes nothing");
+    cx.simulate_keystrokes("secondary-a");
+    assert_eq!(
+        copied(cx).as_deref(),
+        Some("Before\nOther\nAfter"),
+        "the text now at its place stays"
+    );
+}
+
+#[gpui::test]
+fn changed_code_draws_no_old_wash(cx: &mut TestAppContext) {
+    let (view, cx) = seated(cx);
+    drag_all(cx);
+    let last = |view: &gpui::Entity<Seated>, cx: &mut VisualTestContext| {
+        cx.update(|_, app| view.read(app).seen.borrow().washes.last().cloned())
+    };
+    let wash = last(&view, cx).expect("filled");
+    assert_eq!(wash.first().map(|(range, _)| range.clone()), Some(0..21));
+    change(&view, cx, |body| body.look = Look::Upper);
+    assert_eq!(last(&view, cx), Some(Vec::new()), "no wash on the new code");
+    assert_eq!(copied(cx), None, "the selection went with the old code");
 }
