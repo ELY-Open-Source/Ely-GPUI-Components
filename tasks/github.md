@@ -37,3 +37,9 @@ A PR lands by merging its head into `main`, so GitHub marks it merged; fixes fol
 - [x] G24 Push; a short reply with thanks on #7, #15, #5, #6 and #17; close #7 and #15
 - [x] G25 CI: `deny` fails on RUSTSEC-2026-0486, unsound xattr functions in rustix 1.1.5; `Cargo.lock` takes rustix 1.1.6, the fixed release
 - [x] G26 Pin: `scripts/check.sh` fails to resolve GPUI Kit 0.11.0, which pins `gpui-pre =0.3.14` (zed@f126950); Ely's three gpui pins follow, `vendor/gpui-pre-macos` is 0.3.14 with the frame link changes replayed, `Path` loses its parameter and the identity `IntoElement` impls go, with ADR 0064, the docs that name the pin and the CHANGELOG line
+
+# Scans, every 12 hours (T62)
+
+One line a run: open issues and PRs seen, what is new, crates.io's newest `gpui-pre`, the branch head against `Cargo.toml`'s rev, the last CI runs on `main`.
+
+- 2026-12-08T05:00Z · issues #22 #24 #25 and PRs #23 #26 #27 #28 open, none new, no new reply since the round of 2026-12-07 (T64 to T70 hold them); #21 closed by T68 · crates.io `gpui-pre` 0.3.16, the pin's version · `0.3.16` head `95b1ddd3`, the five revs' · CI on `main`: `c406cdef` green, `aef8cfad` and `dec98c32` red in `bench` alone, on commits that change only `TASKS.md`; T73a opened

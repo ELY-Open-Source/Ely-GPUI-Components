@@ -209,6 +209,7 @@ Per-component lines live in `tasks/`. Tags there:
 - [ ] T70 Issue #25 · `CodeEditor` soft wrap
 - [ ] T71 Gate · `cargo verify` fails when a gpui rev in `README.md` or the installation guide is not `Cargo.toml`'s
 - [ ] T72 Acceptance · this round's table; T60a's three-host run with it
+- [ ] T73 CI · `bench` fails on unchanged code: runs 47964358883 and 47965047352 on `main`, both on commits that change only `TASKS.md`
 
 ## T62–T72 detail
 
@@ -244,6 +245,8 @@ Nothing here needs the owner: the hosts' logins came with the order and are writ
 - [ ] T70b Issue #25, input over wrapped rows. Done when lib tests hold the caret's vertical and line-end moves, a press mapped to its offset, a selection across a wrap, the IME's bounds on a wrapped row and a find match's place. Depends: T70a. Files: `crates/ely-editor/src/`.
 - [ ] T70c Issue #25, the gutter, folding and the gallery. Done when lib tests hold logical line numbers beside wrapped rows and a fold over a wrapped line; a gallery story with `stories.json`; `CHANGELOG.md`; `cargo verify` exits 0. Then a reply on #25, closed. Depends: T70b. Files: `crates/ely-editor/src/`, `crates/ely-gallery/src/`, `CHANGELOG.md`.
 - [>] T71a (dev-5) The rev check. Done when a test of the check fails one rev changed in `README.md` and, apart, one changed in `frontend/src/docs/installation.md`, `cargo verify` exits 0 unchanged, and `AGENTS.md` loses no line. Files: `scripts/verify/src/`, `scripts/AGENTS.md`.
+- [ ] T73a `bench`'s regression check holds on unchanged code; dispatched first, to the next developer free (three build at once). Found by the scan of 2026-12-08: run 47965047352 measured `terminal_scrollback_10k_lines` at 0.902 ms for the base `aef8cfad` and 1.103 ms for the head `dec98c32` on one runner, +22.8%, and the two differ in `TASKS.md` alone; the base always runs first, the head second. T61a's +24% is the same two numbers, so that rise was this check's order, not the gpui source. Done when the job measures base and head so that order cannot decide (interleaved or alternating, the 10% line and the budgets unchanged), a test of `scripts/bench.py` holds it, and three `bench` runs in a row on one unchanged commit pass, shown by `gh run list`. Files: `scripts/bench.py`, `.github/workflows/ci.yml`, `scripts/AGENTS.md`.
+- Proposal, the owner's to decide, not done: `markdown_read_2mib`'s 330 ms budget is an absolute time on a shared runner. Run 47964358883 read 334.98 ms with the base on the same runner at +0.9%, on a runner twice as slow as the next (`table_scroll_100k_rows` 2.43 ms against 1.21 ms). Raising the budget or scaling it to the runner loosens a check.
 - [ ] T72a Acceptance. Done when `tasks/acceptance.md` holds this round's table against the target above: `gh pr list --state open` and `gh issue list --state open`, each number's state and reply link; the five revs against `git ls-remote`'s `0.3.16` head and `cargo search gpui-pre`; T63a's lines from the Mac and Omarchy and `cargo verify` on Windows, all at `main`'s head; and `gh run list --workflow ci.yml --commit <that head>` showing success. Depends: all above.
 
 ## T57–T60 detail
