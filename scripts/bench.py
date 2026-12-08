@@ -22,7 +22,7 @@ BUDGETS = {
     "markdown_read_2mib": 330e6,
 }
 REGRESSION = 0.10
-# Fourteen rounds, seven with each side first: resampled, a stratum's median of seven still outlasts one disturbed run.
+# Fourteen rounds, seven with each side first; scripts/test_bench.py names the disturbances they hold against.
 ROUNDS = 14
 RESAMPLES = 10000
 SEED = 0
@@ -89,10 +89,12 @@ def mean_of(path):
 
 
 def checkout(tree):
-    """The base's own git checkout; a folder inside head would build head and compare it with itself."""
-    if not tree.is_dir():
-        sys.exit(f"bench: no base at {tree}; {USAGE}")
-    found = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=tree, check=True, capture_output=True, text=True)
+    """The base's own git checkout with its own manifest; a folder inside head would build head and compare it with itself."""
+    if not (tree / "Cargo.toml").is_file():
+        sys.exit(f"bench: no Cargo.toml at {tree}; {USAGE}")
+    found = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=tree, capture_output=True, text=True)
+    if found.returncode != 0:
+        sys.exit(f"bench: {tree} is in no git checkout: {found.stderr.strip()}; {USAGE}")
     top = Path(found.stdout.strip()).resolve()
     if top != tree.resolve() or top == ROOT:
         sys.exit(f"bench: {tree} is not a checkout of its own but part of {top}; {USAGE}")
@@ -100,10 +102,10 @@ def checkout(tree):
 
 
 def executable(tree):
-    """Builds tree's bench and names its executable; a failed build shows cargo's diagnostics and exits."""
+    """Builds the bench of tree's own manifest and names its executable; a failed build shows cargo's diagnostics and exits."""
     env = dict(os.environ, CARGO_TARGET_DIR=str(ROOT / "target"))
     built = subprocess.run(
-        BUILD + ["--no-run", "--message-format=json-render-diagnostics"],
+        BUILD + ["--manifest-path", str(tree / "Cargo.toml"), "--no-run", "--message-format=json-render-diagnostics"],
         cwd=tree,
         env=env,
         capture_output=True,

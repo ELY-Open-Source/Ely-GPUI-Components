@@ -4,10 +4,12 @@ import contextlib
 import importlib.util
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 SPEC = importlib.util.spec_from_file_location("bench", Path(__file__).resolve().parent / "bench.py")
@@ -169,20 +171,31 @@ def scratch():
 
 
 class Checkout(unittest.TestCase):
-    def test_a_folder_inside_head_or_head_itself_is_refused(self):
-        for tree in (bench.ROOT / "scripts", bench.ROOT):
+    def test_a_crate_inside_head_or_head_itself_is_refused(self):
+        for tree in (bench.ROOT / "crates" / "ely-core", bench.ROOT):
             with self.assertRaises(SystemExit) as exit_:
                 bench.checkout(tree)
             self.assertIn("not a checkout of its own", str(exit_.exception.code), tree)
 
-    def test_a_missing_base_is_refused(self):
-        with self.assertRaises(SystemExit) as exit_:
-            bench.checkout(bench.ROOT / "target" / "no-such-base")
-        self.assertIn("no base at", str(exit_.exception.code))
-
-    def test_a_checkout_of_its_own_is_the_base(self):
+    def test_a_missing_base_or_one_without_a_manifest_is_refused(self):
         with scratch() as folder:
             subprocess.run(["git", "init", "-q", folder], check=True)
+            for tree in (bench.ROOT / "target" / "no-such-base", Path(folder)):
+                with self.assertRaises(SystemExit) as exit_:
+                    bench.checkout(tree)
+                self.assertIn("no Cargo.toml at", str(exit_.exception.code), tree)
+
+    def test_a_manifest_in_no_git_checkout_is_refused(self):
+        with scratch() as folder, unittest.mock.patch.dict(os.environ, GIT_CEILING_DIRECTORIES=str(Path(folder).parent)):
+            (Path(folder) / "Cargo.toml").write_text("", encoding="utf-8")
+            with self.assertRaises(SystemExit) as exit_:
+                bench.checkout(Path(folder))
+            self.assertIn("is in no git checkout", str(exit_.exception.code))
+
+    def test_a_checkout_of_its_own_with_a_manifest_is_the_base(self):
+        with scratch() as folder:
+            subprocess.run(["git", "init", "-q", folder], check=True)
+            (Path(folder) / "Cargo.toml").write_text("", encoding="utf-8")
             self.assertEqual(bench.checkout(Path(folder)), Path(folder).resolve())
 
 
