@@ -8,6 +8,7 @@ impl core::clone::Clone for ely_documents::BlockData
 impl core::clone::Clone for ely_documents::BlockEvent
 impl core::clone::Clone for ely_documents::BlockKind
 impl core::clone::Clone for ely_documents::Chapter
+impl core::clone::Clone for ely_documents::CodeSelect
 impl core::clone::Clone for ely_documents::DocPage
 impl core::clone::Clone for ely_documents::DocumentEvent
 impl core::clone::Clone for ely_documents::DocumentHeading
@@ -285,6 +286,7 @@ impl ely_documents::BlockData
 impl ely_documents::BlockEditor
 impl ely_documents::BlockKind
 impl ely_documents::Checklist
+impl ely_documents::CodeSelect
 impl ely_documents::Diagram
 impl ely_documents::DocumentViewer
 impl ely_documents::EpubReader
@@ -779,6 +781,8 @@ pub fn ely_documents::Checklist::new(impl core::convert::Into<gpui::window::Elem
 pub fn ely_documents::Checklist::on_add(self, impl core::convert::Into<gpui_shared_string::SharedString>, impl core::ops::function::Fn(&gpui_shared_string::SharedString, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
 pub fn ely_documents::Checklist::on_toggle(self, impl core::ops::function::Fn(usize, bool, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
 pub fn ely_documents::Checklist::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
+pub fn ely_documents::CodeSelect::clone(&self) -> Self
+pub fn ely_documents::CodeSelect::fill(&self, &str, gpui::elements::text::TextLayout, &mut gpui::app::App) -> alloc::vec::Vec<(core::ops::range::Range<usize>, gpui::style::HighlightStyle)>
 pub fn ely_documents::Diagram::into_any_element(self) -> gpui::element::AnyElement
 pub fn ely_documents::Diagram::into_element(self) -> Self::Element
 pub fn ely_documents::Diagram::new(impl core::convert::Into<gpui::window::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
@@ -928,6 +932,7 @@ pub fn ely_documents::MarkdownRenderer::pictures(self, alloc::rcs::rc::Rc<ely_do
 pub fn ely_documents::MarkdownRenderer::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
 pub fn ely_documents::MarkdownRenderer::sections(self, &gpui::app::entity_map::Entity<ely_core::navigation::toc::Sections>) -> Self
 pub fn ely_documents::MarkdownRenderer::selectable(self, impl core::ops::function::Fn(ely_documents::RightPress, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn ely_documents::MarkdownRenderer::selectable_code(self, impl core::ops::function::Fn(gpui::window::ElementId, core::option::Option<gpui_shared_string::SharedString>, gpui_shared_string::SharedString, &ely_documents::CodeSelect) -> gpui::element::AnyElement + 'static) -> Self
 pub fn ely_documents::MarkdownRenderer::text_size(self, ely_core::theme::tokens::TextSize) -> Self
 pub fn ely_documents::MathError::clone(&self) -> Self
 pub fn ely_documents::MathError::eq(&self, &Self) -> bool
@@ -1130,6 +1135,7 @@ pub struct ely_documents::BlockData
 pub struct ely_documents::BlockEditor
 pub struct ely_documents::Chapter
 pub struct ely_documents::Checklist
+pub struct ely_documents::CodeSelect
 pub struct ely_documents::Diagram
 pub struct ely_documents::DocPage
 pub struct ely_documents::DocumentHeading
@@ -1234,6 +1240,7 @@ pub use ely_documents::BlockEvent = ely_documents::blocks::BlockEvent
 pub use ely_documents::BlockKind = ely_documents::blocks::kind::BlockKind
 pub use ely_documents::Chapter = ely_documents::epub::Chapter
 pub use ely_documents::Checklist = ely_documents::todo::Checklist
+pub use ely_documents::CodeSelect = ely_documents::render::select::CodeSelect
 pub use ely_documents::Diagram = ely_documents::diagram::Diagram
 pub use ely_documents::DocPage = ely_documents::viewer::DocPage
 pub use ely_documents::DocumentEvent = ely_documents::document::DocumentEvent

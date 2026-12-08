@@ -32,7 +32,7 @@ mod table;
 use found::Over;
 pub(crate) use found::Washes;
 pub(crate) use point::{OnPoint, Place, Pointed, point_lines};
-pub use select::RightPress;
+pub use select::{CodeSelect, RightPress};
 use select::{Gather, OnMenu, Selection};
 use style::highlight;
 pub(crate) use table::{CellAt, OpenCell};
@@ -44,6 +44,9 @@ pub(crate) type OnLink = Rc<dyn Fn(&str, &mut Window, &mut App)>;
 /// Reveals the heading whose source starts at a byte.
 pub(crate) type OnHeading = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 type DrawCode = Rc<dyn Fn(ElementId, Option<SharedString>, SharedString) -> AnyElement>;
+/// The same, where the drawn block joins the body's selection.
+type DrawCodeSeated =
+    Rc<dyn Fn(ElementId, Option<SharedString>, SharedString, &CodeSelect) -> AnyElement>;
 
 /// Markdown drawn as a document; links go to the host.
 ///
@@ -60,6 +63,7 @@ pub struct MarkdownRenderer {
     size: TextSize,
     sections: Option<Entity<Sections>>,
     code: Option<DrawCode>,
+    code_seated: Option<DrawCodeSeated>,
     base: Option<Arc<Path>>,
     /// Drawn instead of the source when given.
     blocks: Option<Rc<[Node]>>,
@@ -77,6 +81,7 @@ impl MarkdownRenderer {
             size: TextSize::Base,
             sections: None,
             code: None,
+            code_seated: None,
             base: None,
             blocks: None,
             pictures: None,
@@ -121,6 +126,19 @@ impl MarkdownRenderer {
         draw: impl Fn(ElementId, Option<SharedString>, SharedString) -> AnyElement + 'static,
     ) -> Self {
         self.code = Some(Rc::new(draw));
+        self
+    }
+
+    /// Code blocks drawn by the owner, joining the body's pointer
+    /// selection: id, language, code, and the seat handed to the drawn
+    /// block, whose `fill` lays the drawn text in as it is built and returns
+    /// the selection's wash over it.
+    pub fn selectable_code(
+        mut self,
+        draw: impl Fn(ElementId, Option<SharedString>, SharedString, &CodeSelect) -> AnyElement
+        + 'static,
+    ) -> Self {
+        self.code_seated = Some(Rc::new(draw));
         self
     }
 
@@ -228,6 +246,7 @@ struct Draw<'a> {
     sections: &'a Option<Entity<Sections>>,
     headings: std::cell::Cell<usize>,
     code: &'a Option<DrawCode>,
+    code_seated: &'a Option<DrawCodeSeated>,
     /// The size where drawing stands; headings step up.
     body: std::cell::Cell<TextSize>,
     /// Text size against the theme's.
@@ -340,6 +359,18 @@ impl Draw<'_> {
                 if language.as_deref() == Some("mermaid") {
                     let diagram = Diagram::new(self.key("diagram"), text.clone());
                     return self.point_code(diagram.into_any_element(), None, text, *from);
+                }
+                if let Some(draw) = self.code_seated {
+                    // The block drawn elsewhere fills its seat once its text is built.
+                    let seat = self
+                        .select
+                        .map_or_else(CodeSelect::detached, |select| select.seat(text, cx));
+                    return draw(
+                        self.key("code"),
+                        language.clone().map(Into::into),
+                        text.clone().into(),
+                        &seat,
+                    );
                 }
                 if let Some(draw) = self.code {
                     return draw(
@@ -497,6 +528,7 @@ pub(crate) fn draw_nodes(
         sections: &None,
         headings: std::cell::Cell::new(0),
         code: &None,
+        code_seated: &None,
         body: std::cell::Cell::new(TextSize::Base),
         scale,
         lists: std::cell::Cell::new(0),
@@ -537,6 +569,7 @@ impl RenderOnce for MarkdownRenderer {
             sections: &self.sections,
             headings: std::cell::Cell::new(0),
             code: &self.code,
+            code_seated: &self.code_seated,
             body: std::cell::Cell::new(self.size),
             scale: 1.0,
             lists: std::cell::Cell::new(0),
