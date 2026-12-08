@@ -1,7 +1,14 @@
 #!/usr/bin/env python3
-"""Holds benches/budget.rs to its budgets; `--against NAME` also fails a regression past 10% over that baseline."""
+"""Holds benches/budget.rs to its budgets; `--base DIR` also fails a regression past 10% over the base checked out in DIR."""
 import json
+import math
+import os
+import random
+import shutil
+import statistics
+import subprocess
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -15,34 +22,144 @@ BUDGETS = {
     "markdown_read_2mib": 330e6,
 }
 REGRESSION = 0.10
+# Fourteen rounds, seven with each side first: resampled, a stratum's median of seven still outlasts one disturbed run.
+ROUNDS = 14
+RESAMPLES = 10000
+SEED = 0
+BUILD = ["cargo", "bench", "-p", "ely-gpui-component", "--features", "test-support", "--bench", "budget"]
+USAGE = "usage: bench.py [--base DIR]"
 
 
-def mean(path):
+def order(rounds, first="base"):
+    """Each round runs base and head back to back, the one first that ran second the round before."""
+    second = "head" if first == "base" else "base"
+    return [(first, second) if index % 2 == 0 else (second, first) for index in range(rounds)]
+
+
+def combine(strata):
+    """A second run p slower reads (1+r)(1+p) base first and (1+r)/(1+p) head first, so the strata's geometric mean is 1+r."""
+    return math.sqrt(statistics.median(strata[0]) * statistics.median(strata[1]))
+
+
+def judge(base, head, pairs):
+    """Head's rise over base: the position-balanced estimate, and the lower bound of its 95% interval from rounds resampled within each stratum."""
+    strata = {"base": [], "head": []}
+    for before, took, pair in zip(base, head, pairs, strict=True):
+        strata[pair[0]].append(took / before)
+    groups = [strata["base"], strata["head"]]
+    random_ = random.Random(SEED)
+    draws = sorted(combine([random_.choices(group, k=len(group)) for group in groups]) for _ in range(RESAMPLES))
+    return combine(groups) - 1, draws[int(0.025 * RESAMPLES)] - 1
+
+
+def failures(name, budget, base, head, pairs):
+    """The rule: any head run over budget, or a rise past 10% whose 95% interval lies above zero."""
+    worst = max(head)
+    line = f"bench: {name}: {worst / 1e6:.2f} ms at most, budget {budget / 1e6:.0f} ms"
+    failed = []
+    if worst > budget:
+        failed.append(f"over budget: {name} {worst / 1e6:.2f} ms > {budget / 1e6:.0f} ms")
+    if base is not None:
+        rise, low = judge(base, head, pairs)
+        line += f", {rise:+.1%} against base (95% lower bound {low:+.1%})"
+        if rise > REGRESSION and low > 0:
+            failed.append(f"regression: {name} {rise:+.1%} against base")
+    return line, failed
+
+
+def arguments(argv):
+    """The base tree, or None; anything else is refused, so no flag can skip the baseline unseen."""
+    if not argv:
+        return None
+    if len(argv) == 2 and argv[0] == "--base":
+        return Path(argv[1])
+    sys.exit(f"bench: unknown arguments {' '.join(argv)}; {USAGE}")
+
+
+def read(path):
     if not path.is_file():
         sys.exit(f"bench: no result at {path.relative_to(ROOT)}; run cargo bench first")
-    return json.loads(path.read_text(encoding="utf-8"))["mean"]
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
-def main():
-    against = sys.argv[sys.argv.index("--against") + 1] if "--against" in sys.argv else None
-    failures = []
+def mean_of(name, baseline):
+    """A run's mean time per iteration, from the samples criterion saved under baseline."""
+    sample = read(RESULTS / name / baseline / "sample.json")
+    return statistics.fmean(took / iters for took, iters in zip(sample["times"], sample["iters"], strict=True))
+
+
+def executable(tree):
+    """Builds tree's bench and names its executable; a failed build shows cargo's diagnostics and exits."""
+    env = dict(os.environ, CARGO_TARGET_DIR=str(ROOT / "target"))
+    built = subprocess.run(
+        BUILD + ["--no-run", "--message-format=json-render-diagnostics"],
+        cwd=tree,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    sys.stderr.write(built.stderr)
+    if built.returncode != 0:
+        sys.exit(f"bench: cargo could not build the bench in {tree} (exit {built.returncode})")
+    for line in built.stdout.splitlines():
+        artifact = json.loads(line) if line.startswith("{") else {}
+        if artifact.get("reason") == "compiler-artifact" and artifact["target"]["name"] == "budget":
+            if artifact.get("executable"):
+                return Path(artifact["executable"])
+    sys.exit(f"bench: cargo built no budget bench in {tree}")
+
+
+def build(tree, out):
+    """Builds tree's bench and copies it to out, so the next build cannot replace it."""
+    # Cargo keys a path crate by its place in the workspace, so both trees share fingerprints; fresh times rebuild this one.
+    files = subprocess.run(["git", "ls-files", "-z"], cwd=tree, check=True, capture_output=True).stdout
+    now = time.time()
+    for file in files.decode("utf-8").split("\0"):
+        if file and (tree / file).is_file():
+            os.utime(tree / file, (now, now))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(executable(tree), out)
+    return out
+
+
+def compare(base_tree):
+    """Builds base then head, runs them in alternating pairs and returns the pairs and each side's run means, round by round."""
+    trees = {"base": base_tree.resolve(), "head": ROOT}
+    suffix = ".exe" if os.name == "nt" else ""
+    bins = {side: build(tree, ROOT / "target" / "bench" / f"{side}{suffix}") for side, tree in trees.items()}
+    shutil.rmtree(RESULTS, ignore_errors=True)
+    env = dict(os.environ, CRITERION_HOME=str(RESULTS))
+    pairs = order(ROUNDS)
+    for round_, pair in enumerate(pairs, start=1):
+        for side in pair:
+            print(f"bench: round {round_}: {side}", flush=True)
+            run = [bins[side], "--bench", "--save-baseline", f"{side}-{round_}"]
+            subprocess.run(run, cwd=trees[side], env=env, check=True)
+    rounds = range(1, ROUNDS + 1)
+    return {
+        name: ([mean_of(name, f"base-{n}") for n in rounds], [mean_of(name, f"head-{n}") for n in rounds], pairs)
+        for name in BUDGETS
+    }
+
+
+def main(argv):
+    base_tree = arguments(argv)
+    if base_tree:
+        measured = compare(base_tree)
+    else:
+        measured = {
+            name: (None, [read(RESULTS / name / "new" / "estimates.json")["mean"]["point_estimate"]], None)
+            for name in BUDGETS
+        }
+    failed = []
     for name, budget in BUDGETS.items():
-        took = mean(RESULTS / name / "new" / "estimates.json")["point_estimate"]
-        line = f"bench: {name}: {took / 1e6:.2f} ms, budget {budget / 1e6:.0f} ms"
-        if took > budget:
-            failures.append(f"over budget: {name} {took / 1e6:.2f} ms > {budget / 1e6:.0f} ms")
-        if against:
-            if not (RESULTS / name / against).is_dir():
-                sys.exit(f"bench: {name} has no baseline {against}")
-            change = mean(RESULTS / name / "change" / "estimates.json")
-            rise, low = change["point_estimate"], change["confidence_interval"]["lower_bound"]
-            line += f", {rise:+.1%} against {against} (lower bound {low:+.1%})"
-            if rise > REGRESSION and low > 0:
-                failures.append(f"regression: {name} {rise:+.1%} against {against}")
+        line, more = failures(name, budget, *measured[name])
         print(line)
-    if failures:
-        print("\n".join(failures))
-        sys.exit(f"bench: {len(failures)} failed")
+        failed += more
+    if failed:
+        print("\n".join(failed))
+        sys.exit(f"bench: {len(failed)} failed")
 
 
-main()
+if __name__ == "__main__":
+    main(sys.argv[1:])

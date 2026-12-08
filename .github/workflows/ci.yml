@@ -176,17 +176,15 @@ jobs:
           toolchain: "1.100"
       - uses: Swatinem/rust-cache@v2
       - run: sudo apt-get update && sudo apt-get install -y libxkbcommon-x11-dev libfontconfig-dev
+      - run: python3 scripts/test_bench.py
       - shell: bash
         run: |
           rm -rf target/criterion
-          bench="cargo bench -p ely-gpui-component --features test-support --bench budget --"
           if [ -f base/benches/budget.rs ]; then
-            (cd base && CARGO_TARGET_DIR=../target $bench --save-baseline base)
-            $bench --baseline base
-            python3 scripts/bench.py --against base
+            python3 scripts/bench.py --base base
           else
             echo "bench: the base has no benches; budgets only"
-            $bench
+            cargo bench -p ely-gpui-component --features test-support --bench budget
             python3 scripts/bench.py
           fi
 
