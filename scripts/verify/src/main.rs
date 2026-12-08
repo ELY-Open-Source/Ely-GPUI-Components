@@ -1,5 +1,6 @@
 //! The gate: `cargo verify`, run at the repository's root, passes only when every check a change must pass does.
 
+mod revs;
 mod scans;
 
 use std::{
@@ -28,6 +29,8 @@ const HEAVY: [&str; 7] = [
     "notify",
     "zbus",
 ];
+/// The documents that tell an app which gpui rev to patch in.
+const REV_DOCS: [&str; 2] = ["README.md", "frontend/src/docs/installation.md"];
 const SOURCES: [&str; 9] = [
     "*.rs", "*.py", "*.sh", "*.ts", "*.tsx", "*.mjs", "*.css", "*.html", ":!vendor",
 ];
@@ -59,6 +62,7 @@ fn gate() -> Step<bool> {
     pass &= passes(python, &["scripts/platforms.py"])?;
     pass &= core_stays_light()?;
     pass &= licenses_match()?;
+    pass &= revs_match()?;
     pass &= house_scans()?;
     Ok(pass)
 }
@@ -244,6 +248,19 @@ fn licenses_match() -> Step<bool> {
         }
     }
     Ok(pass)
+}
+
+/// README's and the installation guide's gpui patch name the git and rev Cargo.toml patches in.
+fn revs_match() -> Step<bool> {
+    let ely = match revs::ely_sources(&text("Cargo.toml")?) {
+        Ok(ely) => ely,
+        Err(found) => return Ok(clean("gpui's patch in Cargo.toml:", &found)),
+    };
+    let mut found = Vec::new();
+    for path in REV_DOCS {
+        found.extend(revs::drift(path, &text(path)?, &ely));
+    }
+    Ok(clean("gpui's patch not as in Cargo.toml:", &found))
 }
 
 fn house_scans() -> Step<bool> {
