@@ -8,5 +8,6 @@ description = "Ely's gate: every check a change must pass, one command on Window
 
 [dependencies]
 regex = "1"
+toml = { version = "1", default-features = false, features = ["std", "parse", "serde"] }
 
 [workspace]

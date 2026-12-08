@@ -1,5 +1,6 @@
 //! The gate: `cargo verify`, run at the repository's root, passes only when every check a change must pass does.
 
+mod revs;
 mod scans;
 
 use std::{
@@ -249,21 +250,17 @@ fn licenses_match() -> Step<bool> {
     Ok(pass)
 }
 
-/// README's and the installation guide's gpui patch name the rev Cargo.toml patches in.
+/// README's and the installation guide's gpui patch name the git and rev Cargo.toml patches in.
 fn revs_match() -> Step<bool> {
-    let metadata = read("cargo", &["metadata", "--format-version", "1"])?;
-    let rev = match scans::patched_rev(&metadata) {
-        Ok(rev) => rev,
+    let ely = match revs::ely_sources(&text("Cargo.toml")?) {
+        Ok(ely) => ely,
         Err(found) => return Ok(clean("gpui's patch in Cargo.toml:", &found)),
     };
     let mut found = Vec::new();
     for path in REV_DOCS {
-        found.extend(scans::rev_drift(path, &text(path)?, &rev));
+        found.extend(revs::drift(path, &text(path)?, &ely));
     }
-    Ok(clean(
-        &format!("gpui's patch not at Cargo.toml's rev {rev}:"),
-        &found,
-    ))
+    Ok(clean("gpui's patch not as in Cargo.toml:", &found))
 }
 
 fn house_scans() -> Step<bool> {
