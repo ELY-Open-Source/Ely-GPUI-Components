@@ -5,7 +5,24 @@ use gpui::{
 };
 use smallvec::SmallVec;
 
-use crate::theme::{ActiveTheme, Elevation, Radius};
+use crate::{
+    primitives::{Scoped, scoped},
+    theme::{ActiveTheme, Elevation, Radius},
+};
+
+const PANE_RADIUS: Radius = Radius::Lg;
+
+/// The radius inside a floating frame's hairline, in scope while the frame's content lays out.
+#[derive(Clone)]
+struct InnerRadius(Pixels);
+
+/// The radius inside the enclosing floating `ResizeBorder`'s hairline; `None` outside one, or when it is tiled or server-drawn.
+///
+/// gpui clips to a rectangle rather than a rounded box, so a full-bleed ground inside the frame
+/// rounds by this radius, or it shows past the border's corners.
+pub(super) fn inner_radius(cx: &App) -> Option<Pixels> {
+    scoped::current::<InnerRadius>(cx).map(|radius| radius.0)
+}
 
 /// The untiled edge or corner `pos` grabs, within `inset`.
 fn resize_edge(
@@ -85,8 +102,17 @@ impl RenderOnce for ResizeBorder {
         let theme = cx.theme();
         let inset = theme.window_inset().to_pixels(window.rem_size());
         window.set_client_inset(inset);
-        let radius = theme.radius(Radius::Lg);
+        let radius = theme.radius(PANE_RADIUS);
         let floating = !tiling.is_tiled();
+        let inner =
+            InnerRadius((radius.to_pixels(window.rem_size()) - theme.hairline()).max(Pixels::ZERO));
+        let children = self.children.into_iter().map(|child| {
+            if floating {
+                Scoped::new(inner.clone(), child).into_any_element()
+            } else {
+                child
+            }
+        });
         let glass = self.glass;
         div()
             .id("resize-border")
@@ -138,7 +164,7 @@ impl RenderOnce for ResizeBorder {
                         pane.shadow(theme.elevation(Elevation::Modal))
                     })
                     .on_mouse_move(|_, _, cx| cx.stop_propagation())
-                    .children(self.children),
+                    .children(children),
             )
             .into_any_element()
     }

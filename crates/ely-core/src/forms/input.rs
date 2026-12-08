@@ -148,7 +148,10 @@ impl RenderOnce for Input {
                 colors.fg
             })
             .on_mouse_down(MouseButton::Left, move |_, window, cx| {
-                window.focus(&focus, cx)
+                if !disabled && !window.default_prevented() {
+                    window.focus(&focus, cx);
+                    window.prevent_default();
+                }
             })
             .children(self.prefix)
             .child(
