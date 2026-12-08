@@ -38,7 +38,8 @@ pub(crate) struct Drawn {
     /// A list item's marker, copied before its first text.
     lead: String,
     text: String,
-    layout: TextLayout,
+    /// The text as laid out; a seat an element has yet to fill has none.
+    layout: Option<TextLayout>,
     links: Vec<(Range<usize>, String)>,
 }
 
@@ -71,12 +72,25 @@ impl Selection {
         copied(&self.texts, self.span())
     }
 
+    /// Sets the text drawn at `at`, a seat this frame reserved for an
+    /// element drawn later, such as a code block drawn elsewhere.
+    fn fill(&mut self, at: usize, text: String, layout: TextLayout) {
+        if let Some(drawn) = self.texts.get_mut(at) {
+            drawn.text = text;
+            drawn.layout = Some(layout);
+        }
+    }
+
     /// The spot under `position`: a text beside it, or one past it.
     fn spot(&self, position: Point<Pixels>) -> Option<Spot> {
         let last = self.texts.len().checked_sub(1)?;
         let mut beside: Option<(Pixels, usize)> = None;
         for (k, drawn) in self.texts.iter().enumerate() {
-            let bounds = drawn.layout.bounds();
+            // A seat drawn later in the frame has no bounds to read yet.
+            let Some(layout) = drawn.layout.as_ref() else {
+                continue;
+            };
+            let bounds = layout.bounds();
             if position.y < bounds.top() {
                 if beside.is_none() {
                     return Some(Spot { text: k, at: 0 });
@@ -96,7 +110,7 @@ impl Selection {
             let at = self.texts[last].text.len();
             return Some(Spot { text: last, at });
         };
-        let layout = &self.texts[k].layout;
+        let layout = self.texts[k].layout.as_ref()?;
         let bounds = layout.bounds();
         let across = point(position.x.clamp(bounds.left(), bounds.right()), position.y);
         let (Ok(at) | Err(at)) = layout.index_for_position(across);
@@ -162,23 +176,29 @@ impl Gather {
     /// The selection's highlight on `text`, the next drawn.
     pub(crate) fn over(&self, text: &str, cx: &App) -> Vec<(Range<usize>, HighlightStyle)> {
         let k = self.texts.borrow().len();
-        let (from, to) = self.span;
-        let range = part(k, text.len(), self.span);
-        if from == to || k < from.text || k > to.text || range.is_empty() {
-            return Vec::new();
+        span_over(self.span, k, text, cx)
+    }
+
+    /// Reserves a seat for a text drawn later in the frame, such as a code
+    /// block drawn elsewhere, and hands its spot out. The seat holds last
+    /// frame's text, so a selection over it survives until the element fills.
+    pub(crate) fn seat(&self, cx: &App) -> CodeSelect {
+        let at = self.texts.borrow().len();
+        let text = self
+            .state
+            .read(cx)
+            .texts
+            .get(at)
+            .map_or(String::new(), |drawn| drawn.text.clone());
+        self.texts.borrow_mut().push(Drawn {
+            lead: self.lead.take(),
+            text,
+            layout: None,
+            links: Vec::new(),
+        });
+        CodeSelect {
+            seat: Some((self.state.clone(), at)),
         }
-        // Last frame's span may not fit new text.
-        let fits = range.end <= text.len()
-            && text.is_char_boundary(range.start)
-            && text.is_char_boundary(range.end);
-        if !fits {
-            return Vec::new();
-        }
-        let style = HighlightStyle {
-            background_color: Some(cx.theme().colors.selection),
-            ..Default::default()
-        };
-        vec![(range, style)]
     }
 
     /// Notes a drawn text, in order.
@@ -186,7 +206,7 @@ impl Gather {
         self.texts.borrow_mut().push(Drawn {
             lead: self.lead.take(),
             text: text.to_owned(),
-            layout,
+            layout: Some(layout),
             links: links.to_vec(),
         });
     }
@@ -212,6 +232,65 @@ impl Gather {
         });
         self.state
     }
+}
+
+/// A code block's seat in the body's pointer selection, handed to `code`.
+///
+/// A block drawn elsewhere joins the drag like prose does: `over` colors the
+/// bytes the selection covers, and `fill` lays the drawn text in once built.
+/// A block that never fills leaves its seat empty, and the pointer misses it.
+#[derive(Clone)]
+pub struct CodeSelect {
+    seat: Option<(Entity<Selection>, usize)>,
+}
+
+impl CodeSelect {
+    /// A seat outside any selection, for a body drawn without one.
+    pub(crate) fn detached() -> Self {
+        Self { seat: None }
+    }
+
+    /// The selection's highlight over `text` at this seat.
+    pub fn over(&self, text: &str, cx: &App) -> Vec<(Range<usize>, HighlightStyle)> {
+        match &self.seat {
+            Some((state, at)) => span_over(state.read(cx).span(), *at, text, cx),
+            None => Vec::new(),
+        }
+    }
+
+    /// Lays `text` and its `layout` in at this seat, once the text is built.
+    pub fn fill(&self, text: &str, layout: TextLayout, cx: &mut App) {
+        let Some((state, at)) = &self.seat else {
+            return;
+        };
+        state.update(cx, |selection, _| selection.fill(*at, text.to_owned(), layout));
+    }
+}
+
+/// The selection's highlight over `text` at seat `at`, bytes inside the span.
+fn span_over(
+    span: (Spot, Spot),
+    at: usize,
+    text: &str,
+    cx: &App,
+) -> Vec<(Range<usize>, HighlightStyle)> {
+    let (from, to) = span;
+    let range = part(at, text.len(), span);
+    if from == to || at < from.text || at > to.text || range.is_empty() {
+        return Vec::new();
+    }
+    // Last frame's span may not fit new text.
+    let fits = range.end <= text.len()
+        && text.is_char_boundary(range.start)
+        && text.is_char_boundary(range.end);
+    if !fits {
+        return Vec::new();
+    }
+    let style = HighlightStyle {
+        background_color: Some(cx.theme().colors.selection),
+        ..Default::default()
+    };
+    vec![(range, style)]
 }
 
 /// A right press on a picture, its selection kept.

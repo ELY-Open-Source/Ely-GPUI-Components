@@ -179,7 +179,7 @@ fn a_span_ending_at_an_items_start_takes_no_marker() {
     let item = |lead: &str, text: &str| super::Drawn {
         lead: lead.into(),
         text: text.into(),
-        layout: gpui::TextLayout::default(),
+        layout: Some(gpui::TextLayout::default()),
         links: Vec::new(),
     };
     let texts = [item("• ", "first"), item("• ", "second")];
