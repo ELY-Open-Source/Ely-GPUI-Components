@@ -1,2 +1,3 @@
+* text=auto eol=lf
 # Omarchy writes LF; the fixtures are its bytes.
 crates/ely-desktop/src/omarchy/themes/** eol=lf
