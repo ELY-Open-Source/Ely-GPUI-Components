@@ -1,31 +1,32 @@
 use gpui::{
     AnyElement, App, Bounds, CursorStyle, Decorations, HitboxBehavior, IntoElement, MouseButton,
     ParentElement, Pixels, Point, RenderOnce, ResizeEdge, Size, Styled, Tiling, Window, canvas,
-    div, point, prelude::*, px,
+    div, point, prelude::*,
 };
 use smallvec::SmallVec;
 
 use crate::theme::{ActiveTheme, Elevation, Radius};
 
 const PANE_RADIUS: Radius = Radius::Lg;
-const BORDER_WIDTH: Pixels = px(1.0);
 
 /// The corner radius inside `ResizeBorder`'s hairline for a floating client-drawn window; `None` when tiled or server-drawn.
 ///
 /// GPUI's `overflow_hidden()` clips to a rectangle rather than a rounded box, so full-bleed
 /// backgrounds inside `ResizeBorder` match this radius to avoid poking past the border's corners.
 pub(super) fn inner_radius(window: &Window, cx: &App) -> Option<Pixels> {
+    let theme = cx.theme();
     pane_radius(
         window.window_decorations(),
-        cx.theme().radius(PANE_RADIUS).to_pixels(window.rem_size()),
+        theme.radius(PANE_RADIUS).to_pixels(window.rem_size()),
+        theme.hairline(),
     )
 }
 
-fn pane_radius(decorations: Decorations, outer: Pixels) -> Option<Pixels> {
+fn pane_radius(decorations: Decorations, outer: Pixels, border: Pixels) -> Option<Pixels> {
     let Decorations::Client { tiling } = decorations else {
         return None;
     };
-    (!tiling.is_tiled()).then(|| (outer - BORDER_WIDTH).max(Pixels::ZERO))
+    (!tiling.is_tiled()).then(|| (outer - border).max(Pixels::ZERO))
 }
 
 /// The untiled edge or corner `pos` grabs, within `inset`.
@@ -173,12 +174,12 @@ mod tests {
 
     #[test]
     fn inner_radius_applies_only_to_floating_client_windows() {
-        assert_eq!(pane_radius(Decorations::Server, px(12.0)), None);
+        assert_eq!(pane_radius(Decorations::Server, px(12.0), px(1.0)), None);
         let floating = Decorations::Client {
             tiling: Tiling::default(),
         };
-        assert_eq!(pane_radius(floating, px(12.0)), Some(px(11.0)));
-        assert_eq!(pane_radius(floating, px(0.5)), Some(Pixels::ZERO));
+        assert_eq!(pane_radius(floating, px(12.0), px(1.0)), Some(px(11.0)));
+        assert_eq!(pane_radius(floating, px(0.5), px(1.0)), Some(Pixels::ZERO));
         let left = Decorations::Client {
             tiling: Tiling {
                 top: true,
@@ -187,13 +188,14 @@ mod tests {
                 right: false,
             },
         };
-        assert_eq!(pane_radius(left, px(12.0)), None);
+        assert_eq!(pane_radius(left, px(12.0), px(1.0)), None);
         assert_eq!(
             pane_radius(
                 Decorations::Client {
                     tiling: Tiling::tiled()
                 },
-                px(12.0)
+                px(12.0),
+                px(1.0)
             ),
             None
         );
