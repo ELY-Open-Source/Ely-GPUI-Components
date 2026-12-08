@@ -1,6 +1,7 @@
 mod choices;
 mod colors;
 mod dates;
+mod focus;
 mod other;
 // Only Unix paths take the bytes a non-UTF-8 path needs.
 #[cfg(unix)]
