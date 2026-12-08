@@ -1,5 +1,7 @@
 //! gpui's patch: the documents tell an app to build the gpui that Ely's own `Cargo.toml` builds.
 
+use std::ops::Range;
+
 use pulldown_cmark::{CodeBlockKind, Event, Parser, Tag, TagEnd};
 use toml::Table;
 
@@ -48,7 +50,7 @@ pub fn ely_sources(cargo: &str) -> Result<Vec<Source>, Vec<String>> {
 pub fn drift(path: &str, text: &str, ely: &[Source]) -> Vec<String> {
     let mut found = Vec::new();
     let mut patches = Vec::new();
-    for (line, block) in toml_blocks(text) {
+    for (line, _, block) in toml_blocks(text) {
         match block.parse::<Table>() {
             Err(error) => found.push(format!(
                 "{path}:{line}: a toml block does not parse: {error}"
@@ -74,10 +76,10 @@ pub fn drift(path: &str, text: &str, ely: &[Source]) -> Vec<String> {
     found
 }
 
-/// Each fenced code block whose info string's first word is `toml`, with the line its fence opens on, read by CommonMark.
-fn toml_blocks(text: &str) -> Vec<(usize, String)> {
+/// Each fenced code block whose info string's first word is `toml`, read by CommonMark: the line its fence opens on, where its text lies, and the text.
+fn toml_blocks(text: &str) -> Vec<(usize, Range<usize>, String)> {
     let mut blocks = Vec::new();
-    let mut open: Option<(usize, String)> = None;
+    let mut open: Option<(usize, Range<usize>, String)> = None;
     for (event, range) in Parser::new(text).into_offset_iter() {
         match event {
             Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(info)))
@@ -86,10 +88,14 @@ fn toml_blocks(text: &str) -> Vec<(usize, String)> {
                 let line = text
                     .get(..range.start)
                     .map_or(0, |before| before.matches('\n').count());
-                open = Some((line + 1, String::new()));
+                open = Some((line + 1, range.end..range.end, String::new()));
             }
             Event::Text(code) => {
-                if let Some((_, block)) = open.as_mut() {
+                if let Some((_, at, block)) = open.as_mut() {
+                    if block.is_empty() {
+                        at.start = range.start;
+                    }
+                    at.end = range.end;
                     block.push_str(&code);
                 }
             }
@@ -102,11 +108,12 @@ fn toml_blocks(text: &str) -> Vec<(usize, String)> {
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
+
+    use toml::de::DeTable;
+
     use super::*;
 
-    const README: &str = include_str!("../../../README.md");
-    const GUIDE: &str = include_str!("../../../frontend/src/docs/installation.md");
-    const CARGO: &str = include_str!("../../../Cargo.toml");
     const GIT: &str = "https://github.com/ELY-Open-Source/ely-gpui-pre.git";
     const REV: &str = "1111111111111111111111111111111111111111";
 
@@ -220,46 +227,130 @@ mod tests {
         );
     }
 
-    /// `text` passes as it is; with any one occurrence of Cargo.toml's rev moved it fails once, and the five moves name the five crates.
+    /// The repository's root, found as the gate finds it: the folder that holds `scripts/verify/Cargo.toml`.
+    fn root() -> PathBuf {
+        let here = std::env::current_dir().expect("a working directory");
+        here.ancestors()
+            .find(|dir| dir.join(crate::OWN).is_file())
+            .expect("the tests run inside the repository")
+            .to_path_buf()
+    }
+
+    /// A file of the repository as it is now, read at run time, never built in.
+    fn live(path: &str) -> String {
+        std::fs::read_to_string(root().join(path)).expect("the repository holds the file")
+    }
+
+    fn ely_live() -> Vec<Source> {
+        ely_sources(&live("Cargo.toml")).expect("Cargo.toml patches all five")
+    }
+
+    /// The document's `[patch.crates-io]` block, as the parser finds it: where its text lies, and the text.
+    fn patch_block(text: &str) -> (Range<usize>, String) {
+        let (_, at, block) = toml_blocks(text)
+            .into_iter()
+            .find(|(_, _, block)| {
+                block
+                    .parse::<Table>()
+                    .is_ok_and(|table| table.contains_key("patch"))
+            })
+            .expect("a toml block holds [patch.crates-io]");
+        assert_eq!(text.get(at.clone()), Some(block.as_str()));
+        (at, block)
+    }
+
+    /// Where in `block` the parser puts `name`'s key, or with `field`, that field's value.
+    fn span(block: &str, name: &str, field: Option<&str>) -> Range<usize> {
+        let table = DeTable::parse(block).expect("the block parses");
+        let crates = table
+            .get_ref()
+            .get("patch")
+            .and_then(|patch| patch.get_ref().as_table())
+            .and_then(|patch| patch.get("crates-io"))
+            .and_then(|crates| crates.get_ref().as_table())
+            .expect("the block holds [patch.crates-io]");
+        let (key, entry) = crates
+            .get_key_value(name)
+            .expect("the block names the crate");
+        match field {
+            None => key.span(),
+            Some(field) => entry
+                .get_ref()
+                .get(field)
+                .expect("the entry's field")
+                .span(),
+        }
+    }
+
+    /// `text` with `name`'s rev, Cargo.toml's `rev`, written as 0000000, edited inside the value the parser points at.
+    fn moved(text: &str, name: &str, rev: &str) -> String {
+        let (at, block) = patch_block(text);
+        let value = span(&block, name, Some("rev"));
+        let written = block[value.clone()].replacen(rev, "0000000", 1);
+        assert_ne!(
+            written,
+            block[value.clone()],
+            "{name}'s rev is Cargo.toml's"
+        );
+        let (start, end) = (at.start + value.start, at.start + value.end);
+        format!("{}{written}{}", &text[..start], &text[end..])
+    }
+
+    /// `text` passes as it is; with any one crate's rev moved it fails once, naming that crate.
     fn named_when_one_rev_moves(path: &str, text: &str) {
-        let ely = ely_sources(CARGO).expect("Cargo.toml patches all five");
+        let ely = ely_live();
         assert_eq!(drift(path, text, &ely), [] as [&str; 0]);
-        let rev = ely[0].1.as_str();
-        let at: Vec<usize> = text.match_indices(rev).map(|(at, _)| at).collect();
-        assert_eq!(at.len(), GPUI.len(), "{path} writes the rev once per crate");
-        let mut named = Vec::new();
-        for start in at {
-            let moved = format!("{}0000000{}", &text[..start], &text[start + rev.len()..]);
-            let found = drift(path, &moved, &ely);
+        for (name, (_, rev)) in GPUI.iter().zip(&ely) {
+            let found = drift(path, &moved(text, name, rev), &ely);
             assert_eq!(found.len(), 1, "{found:?}");
-            named.extend(
-                GPUI.iter()
-                    .copied()
-                    .filter(|name| found[0].contains(&format!(": {name} at rev 0000000 of "))),
+            assert!(
+                found[0].contains(&format!(": {name} at rev 0000000 of ")),
+                "{found:?}"
             );
         }
-        named.sort();
-        let mut five = GPUI.to_vec();
-        five.sort();
-        assert_eq!(named, five);
+    }
+
+    /// `text` with its patch block's five keys quoted, each edit at the key the parser points at.
+    fn quoted(text: &str) -> String {
+        let (at, block) = patch_block(text);
+        let mut keys: Vec<Range<usize>> =
+            GPUI.iter().map(|name| span(&block, name, None)).collect();
+        keys.sort_by_key(|key| std::cmp::Reverse(key.start));
+        let mut text = text.to_string();
+        for key in keys {
+            let spelled = (at.start + key.start)..(at.start + key.end);
+            if !text[spelled.clone()].starts_with('"') {
+                let quoted = format!("\"{}\"", &text[spelled.clone()]);
+                text.replace_range(spelled, &quoted);
+            }
+        }
+        text
     }
 
     #[test]
     fn one_rev_changed_in_the_readme_is_named() {
-        named_when_one_rev_moves("README.md", README);
+        named_when_one_rev_moves("README.md", &live("README.md"));
     }
 
     #[test]
     fn one_rev_changed_in_the_installation_guide_is_named() {
-        named_when_one_rev_moves("frontend/src/docs/installation.md", GUIDE);
+        let path = "frontend/src/docs/installation.md";
+        named_when_one_rev_moves(path, &live(path));
     }
 
     #[test]
-    fn a_quoted_key_in_a_live_document_keeps_the_test_whole() {
-        let quoted = GPUI.iter().fold(README.to_string(), |text, name| {
-            text.replace(&format!("\n{name} ="), &format!("\n\"{name}\" ="))
-        });
-        assert_ne!(quoted, README);
-        named_when_one_rev_moves("README.md", &quoted);
+    fn the_live_readme_with_its_five_keys_quoted_passes() {
+        let readme = quoted(&live("README.md"));
+        assert_eq!(quoted(&readme), readme, "every key is quoted");
+        named_when_one_rev_moves("README.md", &readme);
+    }
+
+    #[test]
+    fn a_live_document_with_the_right_rev_in_its_prose_passes() {
+        let rev = ely_live()[0].1.clone();
+        for path in crate::REV_DOCS {
+            let text = format!("Ely builds gpui at {rev}.\n\n{}", live(path));
+            named_when_one_rev_moves(path, &text);
+        }
     }
 }
