@@ -1,5 +1,7 @@
 # Tasks
 
+Goal, round of 2026-12-07 (T62–T72): a Cindy automation scans this repository's issues and PRs every 12 hours and the lead session it wakes lands or answers each one; the gpui source stays the head of `ely-gpui-pre`'s branch for crates.io's newest `gpui-pre`; CI stays green. Baseline: 5 open PRs (#21, #23, #26, #27, #28), 3 open issues (#22, #24, #25), no automation, rev 95b1ddd3 the `0.3.16` head, crates.io's newest 0.3.16, CI green at c406cdef. Target: 0 open PRs and 0 open issues but those waiting on their author, each with a reply; one active automation bound to the lead session; the rev the branch head; CI green on `main`'s head.
+
 Progress truth. Work runs top to bottom. No item is skipped.
 Each `T` item ends with a review in a herdr split pane, three rounds at most: codex (`gpt-6-astra`, effort `max`) through T24d round 2; from T24d round 3, after codex ran out of quota on 2026-09-26, a Claude session on Fable 5.1 at max effort, at the user's word; from T44a round 2, codex again, as the user asked; from T45d round 2, Claude Code on Fable 5.1 at high effort, at the user's word; from T50a, codex `gpt-6.1-sol` at `max`, at the user's word.
 
@@ -196,6 +198,45 @@ Per-component lines live in `tasks/`. Tags there:
 - [x] T59 Issue #18 · page transitions and shared elements; the sidebar's fold
 - [ ] T60 Acceptance · `cargo verify` on Omarchy Linux, Windows and macOS at the last commit; the table
 - [x] T61 gpui · one source: the five gpui crates patch to one rev of `ELY-Open-Source/ely-gpui-pre`'s `0.3.16` branch, shared with ELYTerminal and ElyOffice; `vendor/gpui-pre*` goes
+- [ ] T62 Automation · a Cindy schedule, every 12 hours, bound to the lead session: issues, PRs, replies, the `ely-gpui-pre` rev, CI
+- [ ] T63 Hosts · the Mac and Omarchy build this repository with huacnlee cargo and Rust 1.100.1
+- [ ] T64 PR #23 and issue #22 · `ColumnShell`'s ground stays inside `ResizeBorder`'s rounded corners
+- [ ] T65 PR #26 · a form control's frame keeps focus from a focus-tracking ancestor
+- [ ] T66 PR #27 · Chat: a code block drawn elsewhere joins the drag selection
+- [ ] T67 PR #28 · ely-terminal: kitty keyboard, mouse and focus reporting
+- [ ] T68 PR #21 · `elyterminal-0.1.1`, a branch from before the workspace: what `main` lacks lands, the PR is answered and closed
+- [ ] T69 Issue #24 · Windows: a blurred client-decorated window shows no empty band at its edges
+- [ ] T70 Issue #25 · `CodeEditor` soft wrap
+- [ ] T71 Gate · `cargo verify` fails when a gpui rev in `README.md` or the installation guide is not `Cargo.toml`'s
+- [ ] T72 Acceptance · this round's table; T60a's three-host run with it
+
+## T62–T72 detail
+
+Round of 2026-12-07, at the owner's word: the lead splits, dispatches, merges and records, and writes no feature code; developers are Cindy workers `dev-1` to `dev-5` (Claude Code, `claude-opus-5-5`, effort `medium`), each in its own worktree; the reviewer is `reviewer` (codex, `gpt-6.2-sol`, effort `high`), three rounds at most, by `REVIEW.md`; user-visible copy comes from `writer`. The lead runs on the Windows host `RaidenMei`; the Mac and Omarchy are the other test hosts.
+
+Decisions the lead took for the owner, the recommended option each time:
+
+- This file keeps its name. The order says to rename a `TASKS.md` with another goal; this one is the repository's ledger, named by `AGENTS.md`, and every round before appended to it. The goal stands at its top.
+- The scan runs at 00:00 and 12:00 America/New_York. The order says both "noon each day" and "every 12 hours"; the second holds the first.
+- No automation for this repository existed on any reachable computer (two were offline), so nothing was deleted; ELYTerminal's and ElyOffice's stay.
+- `AGENTS.md` at the start: nothing of the project's own repeats or contradicts 门禁 or 规则 after the merge of 2026-12-07, so it is unchanged. `cargo verify` is named there, passes on `main` (CI run 47953222806) and skips `.cindy-worktrees/`, so no gate item comes first.
+- Every item adds a `CHANGELOG.md` line. Items run side by side all the same; a developer merges `main` before its report, and the lead merges one at a time.
+- A PR lands as `tasks/github.md` says: a developer merges the PR's head into its own branch, fixes what the gate and `AGENTS.md` ask in commits after, and the lead merges that branch, so GitHub marks the PR merged.
+- T49 and T56 stay open: this round's goal does not name them.
+
+Nothing here needs the owner: the hosts' logins came with the order and are written nowhere in the repository.
+
+- [ ] T62a The schedule exists. Done when `schedule_list` on this computer shows one active entry for this repository, cron `0 0,12 * * *`, its target this session. Files: none.
+- [ ] T63a The Mac and Omarchy each hold huacnlee cargo, Rust 1.100.1 with `wasm32-unknown-unknown`, and a clean clone. Done when `cargo --version`, `rustup target list --installed --toolchain 1.100.1` and `git rev-parse HEAD` print on both, and `cargo verify` exits 0 on both at `main`'s head. Files: `tasks/acceptance.md`.
+- [ ] T64a PR #23's head merged; the fix holds on `main`'s tree; a test fails without it. Done when `cargo verify` exits 0, `git merge-base --is-ancestor <PR #23 head> HEAD` exits 0, and `cargo test -p ely-core shell` passes with the new test named in the report. After the merge: a reply on #23 and #22, #22 closed. Files: `crates/ely-core/src/shell/columns.rs`, `frame.rs`, their tests, `CHANGELOG.md`.
+- [ ] T65a PR #26's head merged; its focus tests pass. Done when `cargo verify` exits 0, the PR's head is an ancestor, `cargo test -p ely-core forms::tests::focus` passes. Then a reply on #26. Files: `crates/ely-core/src/forms/{group,input,slider,tags}.rs`, `forms/tests/`, `CHANGELOG.md`.
+- [ ] T66a PR #27's head merged; its selection tests pass. Done when `cargo verify` exits 0, the head is an ancestor, `cargo test -p ely-documents select` passes; `api/` and `CHANGELOG.md` follow a public change. Then a reply on #27. Files: `crates/ely-chat/src/code.rs`, `crates/ely-documents/src/{lib,render}.rs`, `render/select*`, `api/`, `CHANGELOG.md`.
+- [ ] T67a PR #28's head merged; keyboard, mouse and focus reports are tested. Done when `cargo verify` exits 0, the head is an ancestor, `cargo test -p ely-terminal` passes with the tests of the three reports named. Then a reply on #28. Files: `crates/ely-terminal/src/{input,keys,lib,mouse,pty,view}.rs`, `api/`, `CHANGELOG.md`.
+- [ ] T68a PR #21's 20 commits, written against `src/` before the workspace split, are listed one by one as on `main` already or missing. Done when the report holds that table with the `main` path and commit for each present one, and each missing one is either landed with a test under `cargo verify` or named with why not. Then a reply on #21 and the PR closed. Files: those the table names; none known before it. Depends: T64a (it touches `shell/columns.rs` and `frame.rs`).
+- [ ] T69a Issue #24: on Windows a `ResizeBorder::glass()` window under `WindowDecorations::Client` and `Blurred` draws its content to the window's edge. Done when a test of `ResizeBorder`'s insets fails before and passes after, `cargo verify` exits 0, and the report shows `GetWindowRect` against `GetClientRect` of the gallery on Windows if the non-client 8 px is gpui's to fix; a fix in gpui is not made here but reported, for `ely-gpui-pre`. Then a reply on #24, closed if fixed whole. Files: `crates/ely-core/src/shell/frame.rs`, `theme/tokens.rs`, tests, `CHANGELOG.md`. Depends: T64a, T68a (`frame.rs`).
+- [ ] T70a Issue #25: `CodeEditor` gains soft wrap, off by default. Done when lib tests cover a wrapped line's rows, the caret's vertical move, a press mapped to its offset, the gutter's logical numbers and a wide-character line, a gallery story shows it, `api/`, `stories.json` and `CHANGELOG.md` follow, and `cargo verify` exits 0. Then a reply on #25, closed. Files: `crates/ely-editor/src/`, `crates/ely-gallery/src/`, `api/`, `CHANGELOG.md`.
+- [ ] T71a The rev check. Done when `cargo verify` exits non-zero with one rev in `README.md` changed, a test of the check holds that, and it exits 0 unchanged; `AGENTS.md` loses no line. Files: `scripts/verify/src/`, `scripts/AGENTS.md`.
+- [ ] T72a Acceptance. Done when `tasks/acceptance.md` holds this round's table against the target above, with `cargo verify` on Windows, the Mac and Omarchy at `main`'s head and the last CI run. Depends: all above.
 
 ## T57–T60 detail
 
