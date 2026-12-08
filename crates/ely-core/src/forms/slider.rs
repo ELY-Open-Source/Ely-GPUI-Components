@@ -268,6 +268,7 @@ impl Track {
                         };
                         grab.update(cx, |grab, _| *grab = index);
                         window.focus(&focus[index], cx);
+                        window.prevent_default();
                         jump(index, next, window, cx);
                     })
             });

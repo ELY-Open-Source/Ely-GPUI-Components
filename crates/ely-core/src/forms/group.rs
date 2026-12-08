@@ -135,7 +135,10 @@ impl RenderOnce for InputGroup {
             .text_size(theme.text_size(text_size(self.size)))
             .text_color(colors.fg)
             .on_mouse_down(MouseButton::Left, move |_, window, cx| {
-                window.focus(&focus, cx)
+                if !window.default_prevented() {
+                    window.focus(&focus, cx);
+                    window.prevent_default();
+                }
             })
             .children(self.before.into_iter().map(|block| addon(block, true)))
             .child(div().flex_1().min_w_0().px(pad).child(self.state))
