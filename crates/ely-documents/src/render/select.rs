@@ -3,8 +3,8 @@
 use std::{cell::RefCell, ops::Range, rc::Rc};
 
 use gpui::{
-    App, ClipboardItem, CursorStyle, Div, Entity, FocusHandle, HighlightStyle, InteractiveElement,
-    MouseButton, Pixels, Point, Styled, TextLayout, Window, point,
+    App, ClipboardItem, Context, CursorStyle, Div, Entity, FocusHandle, HighlightStyle,
+    InteractiveElement, MouseButton, Pixels, Point, Styled, TextLayout, Window, point,
 };
 
 use crate::theme::ActiveTheme;
@@ -73,8 +73,9 @@ impl Selection {
     }
 
     /// Sets the text drawn at `at`, a seat this frame reserved for an
-    /// element drawn later, such as a code block drawn elsewhere.
-    fn fill(&mut self, at: usize, text: String, layout: TextLayout) {
+    /// element drawn later, such as a code block drawn elsewhere; other text
+    /// than the seat held drops the selection, as `Gather::finish` does.
+    fn fill(&mut self, at: usize, text: String, layout: TextLayout, cx: &mut Context<Self>) {
         let Some(drawn) = self.texts.get_mut(at) else {
             log::error!(
                 "markdown: code filled seat {at} of {} drawn texts",
@@ -82,8 +83,20 @@ impl Selection {
             );
             return;
         };
+        let other = drawn.text != text;
         drawn.text = text;
         drawn.layout = Some(layout);
+        if other {
+            self.drop_span(cx);
+        }
+    }
+
+    /// Lets the selection go.
+    fn drop_span(&mut self, cx: &mut Context<Self>) {
+        self.anchor = Spot::default();
+        self.head = Spot::default();
+        self.dragging = false;
+        cx.notify();
     }
 
     /// The spot under `position`: a text beside it, or one past it.
@@ -228,10 +241,7 @@ impl Gather {
             let same = selection.texts.len() == texts.len()
                 && (selection.texts.iter().zip(&texts)).all(|(old, new)| old.text == new.text);
             if !same {
-                selection.anchor = Spot::default();
-                selection.head = Spot::default();
-                selection.dragging = false;
-                cx.notify();
+                selection.drop_span(cx);
             }
             selection.texts = texts;
         });
@@ -268,8 +278,8 @@ impl CodeSelect {
         let Some((state, at)) = &self.seat else {
             return;
         };
-        state.update(cx, |selection, _| {
-            selection.fill(*at, text.to_owned(), layout)
+        state.update(cx, |selection, cx| {
+            selection.fill(*at, text.to_owned(), layout, cx)
         });
     }
 }

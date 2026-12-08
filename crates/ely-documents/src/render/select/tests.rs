@@ -231,12 +231,28 @@ impl Render for Seated {
     }
 }
 
+const SEATED: &str = "Before\n\n```rust\nlet x = 1;\nlet y = 2;\n```\n\nAfter\n";
+
+fn seated(cx: &mut TestAppContext) -> (gpui::Entity<Seated>, &mut VisualTestContext) {
+    cx.update(Theme::init);
+    let (view, cx) = cx.add_window_view(|_, _| Seated { source: SEATED });
+    cx.run_until_parked();
+    (view, cx)
+}
+
+fn set_source(view: &gpui::Entity<Seated>, source: &'static str, cx: &mut VisualTestContext) {
+    cx.update(|_, app| {
+        view.update(app, |body, cx| {
+            body.source = source;
+            cx.notify();
+        })
+    });
+    cx.run_until_parked();
+}
+
 #[gpui::test]
 fn a_drag_from_prose_across_drawn_code_copies_the_code(cx: &mut TestAppContext) {
-    cx.update(Theme::init);
-    let source = "Before\n\n```rust\nlet x = 1;\nlet y = 2;\n```\n\nAfter\n";
-    let (_, cx) = cx.add_window_view(|_, _| Seated { source });
-    cx.run_until_parked();
+    let (_, cx) = seated(cx);
     let body = cx.debug_bounds("body").expect("drawn");
     let code = cx.debug_bounds("code").expect("code drawn");
     let start = body.origin + point(px(0.0), px(4.0));
@@ -259,5 +275,44 @@ fn a_drag_from_prose_across_drawn_code_copies_the_code(cx: &mut TestAppContext) 
         copied(cx).as_deref(),
         Some("Before\nlet x = 1;\nlet y = 2;\nAfter"),
         "across the code to the prose past it"
+    );
+}
+
+#[gpui::test]
+fn other_code_as_long_drops_the_selection(cx: &mut TestAppContext) {
+    let (view, cx) = seated(cx);
+    let body = cx.debug_bounds("body").expect("drawn");
+    let code = cx.debug_bounds("code").expect("code drawn");
+    let end = point(code.right() - px(1.0), code.bottom() - px(4.0));
+    drag(cx, body.origin + point(px(0.0), px(4.0)), end);
+    set_source(
+        &view,
+        "Before\n\n```rust\nlet a = 9;\nlet b = 8;\n```\n\nAfter\n",
+        cx,
+    );
+    assert_eq!(copied(cx), None, "nothing of the new code");
+}
+
+#[gpui::test]
+fn shorter_code_leaves_no_spot_past_its_end(cx: &mut TestAppContext) {
+    let (view, cx) = seated(cx);
+    let body = cx.debug_bounds("body").expect("drawn");
+    let code = cx.debug_bounds("code").expect("code drawn");
+    let end = point(code.right() - px(1.0), code.bottom() - px(4.0));
+    drag(cx, end, body.origin + point(px(0.0), px(4.0)));
+    assert_eq!(
+        copied(cx).as_deref(),
+        Some("Before\nlet x = 1;\nlet y = 2;")
+    );
+    set_source(&view, "Before\n\n```rust\nlet x = 1;\n```\n\nAfter\n", cx);
+    assert_eq!(copied(cx), None, "the old span fits no new code");
+    let body = cx.debug_bounds("body").expect("drawn");
+    let past = point(body.right() - px(1.0), body.bottom() - px(1.0));
+    cx.simulate_click(past, Modifiers::shift());
+    cx.run_until_parked();
+    assert_eq!(
+        copied(cx).as_deref(),
+        Some("Before\nlet x = 1;\nAfter"),
+        "a shift press reaches from the top, not from a spot past the code"
     );
 }
