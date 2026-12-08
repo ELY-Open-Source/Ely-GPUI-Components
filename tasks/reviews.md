@@ -512,3 +512,7 @@
 ## T68a, 2026-12-07 (reviewer: codex gpt-6.2-sol, high)
 
 Round 1, FAIL at dec98c32: two rows of the lead's shortened table lacked main commits and paths (the three merges in one line; 4f6e80ff). The reviewer found nothing to port. Round 2, PASS: the developer's own rows hold them.
+
+## T74a, 2026-12-08 (reviewer: codex gpt-6.2-sol, high)
+
+Round 1, FAIL at b05f7b1e: `holder` counted once per call, the autolink trim's parenthesis recount and a per-cell reparse of every definition sat outside the counter; the clock list missed `ely-desktop`'s tray and watcher deadlines. Round 2, FAIL at 181ec1b1: the lint left out `Parser::new_with_broken_link_callback`; the list counted seven places as seven tests. Round 3, PASS at a6d35168: the third constructor refused, eleven tests named, and each round-1 regression put back on Omarchy failed its test (16048001 then 256192001 steps; 33697848 then 537444408; 12527848 then 205402928).
