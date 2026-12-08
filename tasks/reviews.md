@@ -516,3 +516,7 @@ Round 1, FAIL at dec98c32: two rows of the lead's shortened table lacked main co
 ## T74a, 2026-12-08 (reviewer: codex gpt-6.2-sol, high)
 
 Round 1, FAIL at b05f7b1e: `holder` counted once per call, the autolink trim's parenthesis recount and a per-cell reparse of every definition sat outside the counter; the clock list missed `ely-desktop`'s tray and watcher deadlines. Round 2, FAIL at 181ec1b1: the lint left out `Parser::new_with_broken_link_callback`; the list counted seven places as seven tests. Round 3, PASS at a6d35168: the third constructor refused, eleven tests named, and each round-1 regression put back on Omarchy failed its test (16048001 then 256192001 steps; 33697848 then 537444408; 12527848 then 205402928).
+
+## T77a, 2026-12-08 (reviewer: codex gpt-6.2-sol, high)
+
+Round 1, PASS on the working tree over 5c8e02f9: `Cargo.lock` and `scripts/verify/Cargo.lock`, the two tracked locks, hold serde, serde_core and serde_derive at 1.0.230; a parsed comparison shows their versions and checksums are the only fields changed; `cargo deny check` ok; `cargo verify` exit 0.
