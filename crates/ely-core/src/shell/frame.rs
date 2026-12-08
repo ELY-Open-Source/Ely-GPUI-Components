@@ -5,28 +5,23 @@ use gpui::{
 };
 use smallvec::SmallVec;
 
-use crate::theme::{ActiveTheme, Elevation, Radius};
+use crate::{
+    primitives::{Scoped, scoped},
+    theme::{ActiveTheme, Elevation, Radius},
+};
 
 const PANE_RADIUS: Radius = Radius::Lg;
 
-/// The corner radius inside `ResizeBorder`'s hairline for a floating client-drawn window; `None` when tiled or server-drawn.
-///
-/// GPUI's `overflow_hidden()` clips to a rectangle rather than a rounded box, so full-bleed
-/// backgrounds inside `ResizeBorder` match this radius to avoid poking past the border's corners.
-pub(super) fn inner_radius(window: &Window, cx: &App) -> Option<Pixels> {
-    let theme = cx.theme();
-    pane_radius(
-        window.window_decorations(),
-        theme.radius(PANE_RADIUS).to_pixels(window.rem_size()),
-        theme.hairline(),
-    )
-}
+/// The radius inside a floating frame's hairline, in scope while the frame's content lays out.
+#[derive(Clone)]
+struct InnerRadius(Pixels);
 
-fn pane_radius(decorations: Decorations, outer: Pixels, border: Pixels) -> Option<Pixels> {
-    let Decorations::Client { tiling } = decorations else {
-        return None;
-    };
-    (!tiling.is_tiled()).then(|| (outer - border).max(Pixels::ZERO))
+/// The radius inside the enclosing floating `ResizeBorder`'s hairline; `None` outside one, or when it is tiled or server-drawn.
+///
+/// gpui clips to a rectangle rather than a rounded box, so a full-bleed ground inside the frame
+/// rounds by this radius, or it shows past the border's corners.
+pub(super) fn inner_radius(cx: &App) -> Option<Pixels> {
+    scoped::current::<InnerRadius>(cx).map(|radius| radius.0)
 }
 
 /// The untiled edge or corner `pos` grabs, within `inset`.
@@ -109,6 +104,15 @@ impl RenderOnce for ResizeBorder {
         window.set_client_inset(inset);
         let radius = theme.radius(PANE_RADIUS);
         let floating = !tiling.is_tiled();
+        let inner =
+            InnerRadius((radius.to_pixels(window.rem_size()) - theme.hairline()).max(Pixels::ZERO));
+        let children = self.children.into_iter().map(|child| {
+            if floating {
+                Scoped::new(inner.clone(), child).into_any_element()
+            } else {
+                child
+            }
+        });
         let glass = self.glass;
         div()
             .id("resize-border")
@@ -160,7 +164,7 @@ impl RenderOnce for ResizeBorder {
                         pane.shadow(theme.elevation(Elevation::Modal))
                     })
                     .on_mouse_move(|_, _, cx| cx.stop_propagation())
-                    .children(self.children),
+                    .children(children),
             )
             .into_any_element()
     }
@@ -168,38 +172,9 @@ impl RenderOnce for ResizeBorder {
 
 #[cfg(test)]
 mod tests {
-    use gpui::{Decorations, Pixels, ResizeEdge, Tiling, point, px, size};
+    use gpui::{ResizeEdge, Tiling, point, px, size};
 
-    use super::{pane_radius, resize_edge};
-
-    #[test]
-    fn inner_radius_applies_only_to_floating_client_windows() {
-        assert_eq!(pane_radius(Decorations::Server, px(12.0), px(1.0)), None);
-        let floating = Decorations::Client {
-            tiling: Tiling::default(),
-        };
-        assert_eq!(pane_radius(floating, px(12.0), px(1.0)), Some(px(11.0)));
-        assert_eq!(pane_radius(floating, px(0.5), px(1.0)), Some(Pixels::ZERO));
-        let left = Decorations::Client {
-            tiling: Tiling {
-                top: true,
-                left: true,
-                bottom: true,
-                right: false,
-            },
-        };
-        assert_eq!(pane_radius(left, px(12.0), px(1.0)), None);
-        assert_eq!(
-            pane_radius(
-                Decorations::Client {
-                    tiling: Tiling::tiled()
-                },
-                px(12.0),
-                px(1.0)
-            ),
-            None
-        );
-    }
+    use super::resize_edge;
 
     #[test]
     fn corners_win_over_edges_and_the_middle_is_free() {

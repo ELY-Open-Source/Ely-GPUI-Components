@@ -13,6 +13,7 @@ mod layer;
 mod measure;
 mod pressable;
 mod retired;
+pub(crate) mod scoped;
 mod severity;
 mod tooltip;
 
@@ -41,5 +42,6 @@ pub use layer::{Raised, raise};
 pub use measure::{IntersectionObserver, Measure};
 pub use pressable::Pressable;
 pub use retired::Retired;
+pub(crate) use scoped::Scoped;
 pub use severity::Severity;
 pub use tooltip::{HelpTooltip, Tooltip, TooltipTrigger};

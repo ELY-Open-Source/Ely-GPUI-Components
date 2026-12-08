@@ -318,11 +318,7 @@ impl RenderOnce for ColumnShell {
         } else {
             theme.colors.bg
         };
-        let radius = self
-            .platform
-            .is_none()
-            .then(|| inner_radius(window, cx))
-            .flatten();
+        let radius = inner_radius(cx);
         div()
             .flex()
             .h_full()
