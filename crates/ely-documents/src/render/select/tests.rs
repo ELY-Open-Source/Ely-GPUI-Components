@@ -382,12 +382,15 @@ fn a_seat_kept_past_its_frame_writes_nothing(cx: &mut TestAppContext) {
     let stale = cx.update(|_, app| view.read(app).seen.borrow().seats.last().cloned());
     let stale = stale.expect("a seat handed out");
     set_source(&view, "Before\n\nOther\n\nAfter\n", cx);
+    let body = cx.debug_bounds("body").expect("drawn");
+    cx.simulate_click(body.origin + point(px(2.0), px(4.0)), Modifiers::none());
+    cx.simulate_keystrokes("secondary-a");
+    // No frame comes between the stale fill and the copy.
     let wash = cx.update(|_, app| {
         let layout = gpui::TextLayout::default();
         stale.fill("let x = 1;\nlet y = 2;", layout, app)
     });
     assert_eq!(wash, Vec::new(), "a stale seat washes nothing");
-    cx.simulate_keystrokes("secondary-a");
     assert_eq!(
         copied(cx).as_deref(),
         Some("Before\nOther\nAfter"),
