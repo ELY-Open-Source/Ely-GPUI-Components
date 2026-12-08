@@ -1,5 +1,6 @@
 //! gpui's patch: the documents tell an app to build the gpui that Ely's own `Cargo.toml` builds.
 
+use pulldown_cmark::{CodeBlockKind, Event, Parser, Tag, TagEnd};
 use toml::Table;
 
 /// gpui's five crates, each patched to one rev of ely-gpui-pre.
@@ -73,20 +74,27 @@ pub fn drift(path: &str, text: &str, ely: &[Source]) -> Vec<String> {
     found
 }
 
-/// Each fenced toml block in Markdown, with the line its fence opens on.
+/// Each fenced code block whose info string's first word is `toml`, with the line its fence opens on, read by CommonMark.
 fn toml_blocks(text: &str) -> Vec<(usize, String)> {
     let mut blocks = Vec::new();
-    let mut open: Option<(usize, Vec<&str>)> = None;
-    for (index, line) in text.lines().enumerate() {
-        let fence = line.trim_end();
-        match open.as_mut() {
-            Some((at, lines)) if fence == "```" => {
-                blocks.push((*at, lines.join("\n")));
-                open = None;
+    let mut open: Option<(usize, String)> = None;
+    for (event, range) in Parser::new(text).into_offset_iter() {
+        match event {
+            Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(info)))
+                if info.split_whitespace().next() == Some("toml") =>
+            {
+                let line = text
+                    .get(..range.start)
+                    .map_or(0, |before| before.matches('\n').count());
+                open = Some((line + 1, String::new()));
             }
-            Some((_, lines)) => lines.push(line),
-            None if fence == "```toml" => open = Some((index + 1, Vec::new())),
-            None => {}
+            Event::Text(code) => {
+                if let Some((_, block)) = open.as_mut() {
+                    block.push_str(&code);
+                }
+            }
+            Event::End(TagEnd::CodeBlock) => blocks.extend(open.take()),
+            _ => {}
         }
     }
     blocks
@@ -107,6 +115,14 @@ mod tests {
         GPUI.iter().map(|name| line(name) + "\n").collect()
     }
 
+    /// The five entries at `REV`, `odd` written at `rev` instead.
+    fn at(odd: &str, rev: &str) -> String {
+        entries(|name| {
+            let rev = if name == odd { rev } else { REV };
+            format!("{name} = {{ git = \"{GIT}\", rev = \"{rev}\" }}")
+        })
+    }
+
     fn manifest(body: &str) -> String {
         format!("[package]\nname = \"a\"\n\n[patch.crates-io]\n{body}")
     }
@@ -116,8 +132,11 @@ mod tests {
     }
 
     fn ely() -> Vec<Source> {
-        let body = entries(|name| format!("{name} = {{ git = \"{GIT}\", rev = \"{REV}\" }}"));
-        ely_sources(&manifest(&body)).expect("five sources")
+        ely_sources(&manifest(&at("", REV))).expect("five sources")
+    }
+
+    fn wrong(line: usize, name: &str) -> String {
+        format!("a.md:{line}: {name} at rev 0 of {GIT}; Cargo.toml has rev {REV} of {GIT}")
     }
 
     #[test]
@@ -128,24 +147,47 @@ mod tests {
 
     #[test]
     fn a_wrong_rev_with_the_right_one_in_a_comment_fails() {
-        let body = entries(|name| match name {
-            "gpui-pre-macos" => {
-                format!("{name} = {{ git = \"{GIT}\", rev = \"0\" }} # rev = \"{REV}\"")
-            }
-            _ => format!("{name} = {{ git = \"{GIT}\", rev = \"{REV}\" }}"),
-        });
+        let body = at("gpui-pre-macos", "0").replace(
+            "rev = \"0\" }",
+            &format!("rev = \"0\" }} # rev = \"{REV}\""),
+        );
         assert_eq!(
             drift("a.md", &document(&body), &ely()),
-            [format!(
-                "a.md:3: gpui-pre-macos at rev 0 of {GIT}; Cargo.toml has rev {REV} of {GIT}"
-            )]
+            [wrong(3, "gpui-pre-macos")]
         );
     }
 
     #[test]
-    fn an_entry_without_spaces_passes() {
-        let body = entries(|name| format!("{name}={{git=\"{GIT}\",rev=\"{REV}\"}}"));
-        assert_eq!(drift("a.md", &document(&body), &ely()), [] as [&str; 0]);
+    fn an_entry_without_spaces_or_with_a_quoted_key_passes() {
+        let bare = entries(|name| format!("{name}={{git=\"{GIT}\",rev=\"{REV}\"}}"));
+        let quoted = entries(|name| format!("\"{name}\" = {{ git = \"{GIT}\", rev = \"{REV}\" }}"));
+        for body in [bare, quoted] {
+            assert_eq!(drift("a.md", &document(&body), &ely()), [] as [&str; 0]);
+        }
+    }
+
+    #[test]
+    fn a_fence_with_a_space_before_toml_is_read() {
+        let text = format!(
+            "# Use\n\n``` toml\n[patch.crates-io]\n{}```\n",
+            at("gpui-pre-linux", "0")
+        );
+        assert_eq!(drift("a.md", &text, &ely()), [wrong(3, "gpui-pre-linux")]);
+        let text = format!(
+            "# Use\n\n``` toml title\n[patch.crates-io]\n{}```\n",
+            at("", REV)
+        );
+        assert_eq!(drift("a.md", &text, &ely()), [] as [&str; 0]);
+    }
+
+    #[test]
+    fn a_second_tilde_block_with_a_wrong_rev_fails() {
+        let text = format!(
+            "{}\n~~~toml\n[patch.crates-io]\n{}~~~\n",
+            document(&at("", REV)),
+            at("gpui-pre", "0")
+        );
+        assert_eq!(drift("a.md", &text, &ely()), [wrong(12, "gpui-pre")]);
     }
 
     #[test]
@@ -159,7 +201,7 @@ mod tests {
             ["a.md:3: no git and rev for gpui-pre-d3d11"]
         );
         assert_eq!(
-            drift("a.md", "no toml here\n", &ely()),
+            drift("a.md", "no toml here\n```rust\nlet a = 1;\n```\n", &ely()),
             ["a.md: no toml block holds [patch.crates-io]"]
         );
     }
@@ -178,27 +220,28 @@ mod tests {
         );
     }
 
-    /// A copy of `text` passes as it is and fails, naming gpui-pre-macos, with that rev moved.
+    /// `text` passes as it is; with any one occurrence of Cargo.toml's rev moved it fails once, and the five moves name the five crates.
     fn named_when_one_rev_moves(path: &str, text: &str) {
         let ely = ely_sources(CARGO).expect("Cargo.toml patches all five");
         assert_eq!(drift(path, text, &ely), [] as [&str; 0]);
-        let rev = &ely[2].1;
-        let moved: String = text
-            .lines()
-            .map(
-                |line| match line.trim_start().starts_with("gpui-pre-macos") {
-                    true => line.replace(rev.as_str(), "0000000") + "\n",
-                    false => line.to_string() + "\n",
-                },
-            )
-            .collect();
-        assert_ne!(moved.trim_end(), text.trim_end(), "{path} names the rev");
-        let found = drift(path, &moved, &ely);
-        assert_eq!(found.len(), 1, "{found:?}");
-        assert!(
-            found[0].contains(": gpui-pre-macos at rev 0000000 of "),
-            "{found:?}"
-        );
+        let rev = ely[0].1.as_str();
+        let at: Vec<usize> = text.match_indices(rev).map(|(at, _)| at).collect();
+        assert_eq!(at.len(), GPUI.len(), "{path} writes the rev once per crate");
+        let mut named = Vec::new();
+        for start in at {
+            let moved = format!("{}0000000{}", &text[..start], &text[start + rev.len()..]);
+            let found = drift(path, &moved, &ely);
+            assert_eq!(found.len(), 1, "{found:?}");
+            named.extend(
+                GPUI.iter()
+                    .copied()
+                    .filter(|name| found[0].contains(&format!(": {name} at rev 0000000 of "))),
+            );
+        }
+        named.sort();
+        let mut five = GPUI.to_vec();
+        five.sort();
+        assert_eq!(named, five);
     }
 
     #[test]
@@ -209,5 +252,14 @@ mod tests {
     #[test]
     fn one_rev_changed_in_the_installation_guide_is_named() {
         named_when_one_rev_moves("frontend/src/docs/installation.md", GUIDE);
+    }
+
+    #[test]
+    fn a_quoted_key_in_a_live_document_keeps_the_test_whole() {
+        let quoted = GPUI.iter().fold(README.to_string(), |text, name| {
+            text.replace(&format!("\n{name} ="), &format!("\n\"{name}\" ="))
+        });
+        assert_ne!(quoted, README);
+        named_when_one_rev_moves("README.md", &quoted);
     }
 }
