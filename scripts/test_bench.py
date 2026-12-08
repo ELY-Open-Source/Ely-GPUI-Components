@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""Holds scripts/bench.py to its rule: the order, drift, position, the 10% line, the budgets, its arguments and a failed build."""
+"""Holds scripts/bench.py to its rule: the order, drift, position, the 10% line, the budgets, its arguments, the base, the runs and a failed build."""
 import contextlib
 import importlib.util
 import io
+import json
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -157,6 +160,78 @@ class Arguments(unittest.TestCase):
             with self.assertRaises(SystemExit) as exit_:
                 bench.arguments(argv)
             self.assertIn("unknown arguments", str(exit_.exception.code), argv)
+
+
+def scratch():
+    """A folder under target/, which git ignores, so the tests write nothing outside the project."""
+    (bench.ROOT / "target").mkdir(exist_ok=True)
+    return tempfile.TemporaryDirectory(dir=bench.ROOT / "target")
+
+
+class Checkout(unittest.TestCase):
+    def test_a_folder_inside_head_or_head_itself_is_refused(self):
+        for tree in (bench.ROOT / "scripts", bench.ROOT):
+            with self.assertRaises(SystemExit) as exit_:
+                bench.checkout(tree)
+            self.assertIn("not a checkout of its own", str(exit_.exception.code), tree)
+
+    def test_a_missing_base_is_refused(self):
+        with self.assertRaises(SystemExit) as exit_:
+            bench.checkout(bench.ROOT / "target" / "no-such-base")
+        self.assertIn("no base at", str(exit_.exception.code))
+
+    def test_a_checkout_of_its_own_is_the_base(self):
+        with scratch() as folder:
+            subprocess.run(["git", "init", "-q", folder], check=True)
+            self.assertEqual(bench.checkout(Path(folder)), Path(folder).resolve())
+
+
+class Compare(unittest.TestCase):
+    """compare's launches, with the builds and the bench executables replaced by a recorder."""
+
+    def launch(self, skip=None):
+        launches = []
+
+        def run(argv, cwd, env, check):
+            side = Path(argv[0]).stem
+            launches.append(side)
+            if (side, len(launches)) == skip:
+                return
+            for name in bench.BUDGETS:
+                folder = Path(env["CRITERION_HOME"]) / name / "new"
+                folder.mkdir(parents=True)
+                took = 1000 * len(launches) * (2 if side == "head" else 1)
+                (folder / "sample.json").write_text(json.dumps({"times": [took], "iters": [1]}), encoding="utf-8")
+
+        saved = bench.RESULTS, bench.build, bench.checkout, bench.subprocess.run
+        with scratch() as folder:
+            bench.RESULTS = Path(folder) / "criterion"
+            bench.build = lambda tree, out: out
+            bench.checkout = lambda tree: tree
+            bench.subprocess.run = run
+            try:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    return launches, bench.compare(Path(folder))
+            finally:
+                bench.RESULTS, bench.build, bench.checkout, bench.subprocess.run = saved
+
+    def test_the_runs_launch_in_the_order_and_each_round_reads_its_own_pair(self):
+        launches, measured = self.launch()
+        pairs = bench.order(bench.ROUNDS)
+        self.assertEqual(launches, [side for pair in pairs for side in pair])
+        for name in bench.BUDGETS:
+            base, head, got = measured[name]
+            self.assertEqual(got, pairs)
+            for index, pair in enumerate(pairs):
+                at = 2 * index + 1
+                spots = {pair[0]: at, pair[1]: at + 1}
+                self.assertEqual(base[index], 1000 * spots["base"], (name, index))
+                self.assertEqual(head[index], 2000 * spots["head"], (name, index))
+
+    def test_a_run_that_saved_nothing_fails_though_an_earlier_run_saved_its_samples(self):
+        with self.assertRaises(SystemExit) as exit_:
+            self.launch(skip=("head", 3))
+        self.assertIn("no result at", str(exit_.exception.code))
 
 
 class Build(unittest.TestCase):

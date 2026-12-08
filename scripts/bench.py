@@ -78,14 +78,25 @@ def arguments(argv):
 
 def read(path):
     if not path.is_file():
-        sys.exit(f"bench: no result at {path.relative_to(ROOT)}; run cargo bench first")
+        sys.exit(f"bench: no result at {path}; run cargo bench first")
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def mean_of(name, baseline):
-    """A run's mean time per iteration, from the samples criterion saved under baseline."""
-    sample = read(RESULTS / name / baseline / "sample.json")
+def mean_of(path):
+    """A run's mean time per iteration, from the samples criterion saved at path."""
+    sample = read(path)
     return statistics.fmean(took / iters for took, iters in zip(sample["times"], sample["iters"], strict=True))
+
+
+def checkout(tree):
+    """The base's own git checkout; a folder inside head would build head and compare it with itself."""
+    if not tree.is_dir():
+        sys.exit(f"bench: no base at {tree}; {USAGE}")
+    found = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=tree, check=True, capture_output=True, text=True)
+    top = Path(found.stdout.strip()).resolve()
+    if top != tree.resolve() or top == ROOT:
+        sys.exit(f"bench: {tree} is not a checkout of its own but part of {top}; {USAGE}")
+    return top
 
 
 def executable(tree):
@@ -124,22 +135,23 @@ def build(tree, out):
 
 def compare(base_tree):
     """Builds base then head, runs them in alternating pairs and returns the pairs and each side's run means, round by round."""
-    trees = {"base": base_tree.resolve(), "head": ROOT}
+    trees = {"base": checkout(base_tree), "head": ROOT}
     suffix = ".exe" if os.name == "nt" else ""
     bins = {side: build(tree, ROOT / "target" / "bench" / f"{side}{suffix}") for side, tree in trees.items()}
-    shutil.rmtree(RESULTS, ignore_errors=True)
-    env = dict(os.environ, CRITERION_HOME=str(RESULTS))
+    if RESULTS.exists():
+        shutil.rmtree(RESULTS)
     pairs = order(ROUNDS)
+    means = {name: {"base": [], "head": []} for name in BUDGETS}
     for round_, pair in enumerate(pairs, start=1):
         for side in pair:
             print(f"bench: round {round_}: {side}", flush=True)
-            run = [bins[side], "--bench", "--save-baseline", f"{side}-{round_}"]
-            subprocess.run(run, cwd=trees[side], env=env, check=True)
-    rounds = range(1, ROUNDS + 1)
-    return {
-        name: ([mean_of(name, f"base-{n}") for n in rounds], [mean_of(name, f"head-{n}") for n in rounds], pairs)
-        for name in BUDGETS
-    }
+            # Each run writes into a folder of its own, so a sample it failed to write cannot be an earlier run's.
+            home = RESULTS / f"{side}-{round_}"
+            home.mkdir(parents=True)
+            subprocess.run([bins[side], "--bench"], cwd=trees[side], env=dict(os.environ, CRITERION_HOME=str(home)), check=True)
+            for name in BUDGETS:
+                means[name][side].append(mean_of(home / name / "new" / "sample.json"))
+    return {name: (sides["base"], sides["head"], pairs) for name, sides in means.items()}
 
 
 def main(argv):
