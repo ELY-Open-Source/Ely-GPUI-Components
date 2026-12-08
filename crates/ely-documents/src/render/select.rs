@@ -3,8 +3,8 @@
 use std::{cell::RefCell, ops::Range, rc::Rc};
 
 use gpui::{
-    App, ClipboardItem, Context, CursorStyle, Div, Entity, FocusHandle, HighlightStyle,
-    InteractiveElement, MouseButton, Pixels, Point, Styled, TextLayout, Window, point,
+    App, ClipboardItem, CursorStyle, Div, Entity, FocusHandle, HighlightStyle, InteractiveElement,
+    MouseButton, Pixels, Point, Styled, TextLayout, Window, point,
 };
 
 use crate::theme::ActiveTheme;
@@ -61,6 +61,8 @@ pub(crate) struct Selection {
     texts: Vec<Drawn>,
     /// The frame whose texts these are.
     frame: u64,
+    /// The span went while a frame drew, so what it drew shows the old one.
+    redraw: bool,
 }
 
 impl Selection {
@@ -72,6 +74,7 @@ impl Selection {
             dragging: false,
             texts: Vec::new(),
             frame: 0,
+            redraw: false,
         }
     }
 
@@ -88,13 +91,7 @@ impl Selection {
     /// than the body, such as a code block drawn elsewhere; other text than
     /// the seat held last frame drops the selection, as `Gather::finish` does.
     /// A seat of an earlier frame refuses.
-    fn fill(
-        &mut self,
-        (at, frame): (usize, u64),
-        text: String,
-        layout: TextLayout,
-        cx: &mut Context<Self>,
-    ) -> bool {
+    fn fill(&mut self, (at, frame): (usize, u64), text: String, layout: TextLayout) -> bool {
         if frame != self.frame {
             log::error!(
                 "markdown: code filled seat {at} of frame {frame} in frame {}",
@@ -113,17 +110,29 @@ impl Selection {
         drawn.text = text;
         drawn.layout = Some(layout);
         if other {
-            self.drop_span(cx);
+            self.drop_span();
         }
         true
     }
 
-    /// Lets the selection go.
-    fn drop_span(&mut self, cx: &mut Context<Self>) {
+    /// Lets the selection go while a frame draws; if it held text, the frame's end asks for another.
+    fn drop_span(&mut self) {
+        self.redraw |= self.anchor != self.head;
         self.anchor = Spot::default();
         self.head = Spot::default();
         self.dragging = false;
-        cx.notify();
+    }
+
+    /// The frame's end, every seat filled or left empty: a span that copies
+    /// nothing goes, and a span gone while the frame drew asks for one more
+    /// frame, so nothing drawn keeps the old wash.
+    fn settle(&mut self, window: &Window) {
+        if self.anchor != self.head && self.selected().is_none() {
+            self.drop_span();
+        }
+        if std::mem::take(&mut self.redraw) {
+            window.request_animation_frame();
+        }
     }
 
     /// The spot under `position`: a text beside it, or one past it.
@@ -169,7 +178,7 @@ impl Selection {
     }
 }
 
-/// `texts` inside the span; a marker leads text taken from its start.
+/// `texts` inside the span; a marker leads text taken from its start. None when it would copy nothing.
 fn copied(texts: &[Drawn], (from, to): (Spot, Spot)) -> Option<String> {
     if from == to {
         return None;
@@ -191,7 +200,8 @@ fn copied(texts: &[Drawn], (from, to): (Spot, Spot)) -> Option<String> {
             false => text.to_owned(),
         });
     }
-    Some(parts.join("\n"))
+    let text = parts.join("\n");
+    (!text.is_empty()).then_some(text)
 }
 
 /// Text `k`'s bytes inside the span.
@@ -279,11 +289,11 @@ impl Gather {
     /// Keeps this frame's texts; other texts drop the selection.
     pub(crate) fn finish(self, cx: &mut App) -> Entity<Selection> {
         let texts = self.texts.into_inner();
-        self.state.update(cx, |selection, cx| {
+        self.state.update(cx, |selection, _| {
             let same = selection.texts.len() == texts.len()
                 && (selection.texts.iter().zip(&texts)).all(|(old, new)| alike(old, new));
             if !same {
-                selection.drop_span(cx);
+                selection.drop_span();
             }
             selection.texts = texts;
             selection.frame = self.frame;
@@ -339,8 +349,8 @@ impl CodeSelect {
         let Some(seat) = &self.seat else {
             return Vec::new();
         };
-        let filled = seat.state.update(cx, |selection, cx| {
-            selection.fill((seat.at, seat.frame), text.to_owned(), layout, cx)
+        let filled = seat.state.update(cx, |selection, _| {
+            selection.fill((seat.at, seat.frame), text.to_owned(), layout)
         });
         match filled {
             true => span_over(seat.state.read(cx).span(), seat.at, text, cx),
@@ -404,7 +414,11 @@ pub(crate) fn selectable(body: Div, state: Entity<Selection>, on_menu: OnMenu, c
         state.clone(),
         state.clone(),
     );
+    let settle = state.clone();
     body.track_focus(&focus)
+        .on_children_prepainted(move |_, window, cx| {
+            settle.update(cx, |selection, _| selection.settle(window));
+        })
         .cursor(CursorStyle::IBeam)
         .on_mouse_down(MouseButton::Left, move |event, window, cx| {
             down.update(cx, |selection, cx| {

@@ -203,11 +203,12 @@ enum Look {
     Placeholder,
 }
 
-/// What the drawn code saw: each fill's wash, and every seat handed out.
+/// What the drawn code saw: each fill's wash, every seat handed out, and the frames drawn.
 #[derive(Default)]
 struct Seen {
     washes: Vec<Vec<(Range<usize>, HighlightStyle)>>,
     seats: Vec<super::CodeSelect>,
+    frames: usize,
 }
 
 /// A code block drawn elsewhere, seated in the body's selection.
@@ -238,6 +239,7 @@ struct Seated {
 
 impl Render for Seated {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        self.seen.borrow_mut().frames += 1;
         let (look, seen) = (self.look, self.seen.clone());
         div().w(px(400.0)).child(
             div().debug_selector(|| "body".into()).child(
@@ -410,4 +412,48 @@ fn changed_code_draws_no_old_wash(cx: &mut TestAppContext) {
     change(&view, cx, |body| body.look = Look::Upper);
     assert_eq!(last(&view, cx), Some(Vec::new()), "no wash on the new code");
     assert_eq!(copied(cx), None, "the selection went with the old code");
+}
+
+#[gpui::test]
+fn a_selection_inside_code_drawn_empty_copies_nothing(cx: &mut TestAppContext) {
+    let (view, cx) = seated(cx);
+    let code = cx.debug_bounds("code").expect("code drawn");
+    let end = point(code.right() - px(1.0), code.bottom() - px(4.0));
+    drag(cx, code.origin + point(px(0.0), px(4.0)), end);
+    assert_eq!(copied(cx).as_deref(), Some("let x = 1;\nlet y = 2;"));
+    change(&view, cx, |body| body.look = Look::Placeholder);
+    assert_eq!(copied(cx), None, "the clipboard keeps what it held");
+    cx.simulate_keystrokes("secondary-a");
+    assert_eq!(
+        copied(cx).as_deref(),
+        Some("Before\nAfter"),
+        "the prose still copies"
+    );
+}
+
+#[gpui::test]
+fn a_selection_dropped_while_drawing_draws_once_more(cx: &mut TestAppContext) {
+    let (view, cx) = seated(cx);
+    drag_all(cx);
+    let frames = |view: &gpui::Entity<Seated>, cx: &mut VisualTestContext| {
+        cx.update(|_, app| view.read(app).seen.borrow().frames)
+    };
+    cx.update(|window, app| window.simulate_next_frame(app));
+    cx.run_until_parked();
+    let before = frames(&view, cx);
+    change(&view, cx, |body| body.look = Look::Upper);
+    assert_eq!(
+        frames(&view, cx),
+        before + 1,
+        "the frame that changed the code"
+    );
+    let asked = cx.update(|window, app| window.simulate_next_frame(app));
+    cx.run_until_parked();
+    assert_eq!(asked, 1, "that frame asked for another");
+    assert_eq!(
+        frames(&view, cx),
+        before + 2,
+        "one more frame, no input, drawn without the old span"
+    );
+    assert_eq!(copied(cx), None);
 }
