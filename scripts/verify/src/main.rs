@@ -28,6 +28,8 @@ const HEAVY: [&str; 7] = [
     "notify",
     "zbus",
 ];
+/// The documents that tell an app which gpui rev to patch in.
+const REV_DOCS: [&str; 2] = ["README.md", "frontend/src/docs/installation.md"];
 const SOURCES: [&str; 9] = [
     "*.rs", "*.py", "*.sh", "*.ts", "*.tsx", "*.mjs", "*.css", "*.html", ":!vendor",
 ];
@@ -59,6 +61,7 @@ fn gate() -> Step<bool> {
     pass &= passes(python, &["scripts/platforms.py"])?;
     pass &= core_stays_light()?;
     pass &= licenses_match()?;
+    pass &= revs_match()?;
     pass &= house_scans()?;
     Ok(pass)
 }
@@ -244,6 +247,23 @@ fn licenses_match() -> Step<bool> {
         }
     }
     Ok(pass)
+}
+
+/// README's and the installation guide's gpui patch name the rev Cargo.toml patches in.
+fn revs_match() -> Step<bool> {
+    let metadata = read("cargo", &["metadata", "--format-version", "1"])?;
+    let rev = match scans::patched_rev(&metadata) {
+        Ok(rev) => rev,
+        Err(found) => return Ok(clean("gpui's patch in Cargo.toml:", &found)),
+    };
+    let mut found = Vec::new();
+    for path in REV_DOCS {
+        found.extend(scans::rev_drift(path, &text(path)?, &rev));
+    }
+    Ok(clean(
+        &format!("gpui's patch not at Cargo.toml's rev {rev}:"),
+        &found,
+    ))
 }
 
 fn house_scans() -> Step<bool> {

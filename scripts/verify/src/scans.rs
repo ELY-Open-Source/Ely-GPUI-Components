@@ -1,6 +1,6 @@
 //! The house rules read from text: each scan takes a file's path and contents and names the lines that break a rule.
 
-use std::sync::LazyLock;
+use std::{collections::BTreeSet, sync::LazyLock};
 
 use regex::{Regex, bytes};
 
@@ -11,6 +11,14 @@ pub const WARN_LINES: usize = 800;
 /// The root AGENTS.md's size cap, in bytes.
 pub const AGENTS_BYTES: usize = 10240;
 const RULE_CHARS: usize = 300;
+/// gpui's five crates, each patched to one rev of ely-gpui-pre.
+pub const GPUI: [&str; 5] = [
+    "gpui-pre",
+    "gpui-pre-windows",
+    "gpui-pre-macos",
+    "gpui-pre-linux",
+    "gpui-pre-d3d11",
+];
 
 fn regex(pattern: &str) -> Regex {
     Regex::new(pattern).expect("a scan's pattern is a constant")
@@ -25,6 +33,10 @@ static NOW: LazyLock<Regex> =
     LazyLock::new(|| regex(r"(Timestamp|Zoned|SystemTime)::now([^_[:alnum:]]|$)"));
 static NOW_ALLOWED: LazyLock<Regex> =
     LazyLock::new(|| regex(r"/tests/|tests\.rs:|typography/format\.rs:|:[0-9]+:[[:space:]]*//"));
+static RESOLVED: LazyLock<Regex> =
+    LazyLock::new(|| regex(r"/ely-gpui-pre\.git\?rev=([0-9a-f]+)#([a-z0-9-]+)@"));
+static WRITTEN: LazyLock<Regex> =
+    LazyLock::new(|| regex(r#"^([a-z0-9-]+)\s*=.*/ely-gpui-pre\.git".*\brev\s*=\s*"([^"]*)""#));
 static INSTANT: LazyLock<bytes::Regex> = LazyLock::new(|| {
     bytes::Regex::new(r"(?-u)(^|[^_[:alnum:]])time::(Instant|\{[^}]*Instant)")
         .expect("a scan's pattern is a constant")
@@ -124,6 +136,54 @@ pub fn std_instants(path: &str, contents: &[u8]) -> Vec<String> {
         .collect()
 }
 
+/// The one rev `cargo metadata` resolves gpui's five crates to, or what breaks that.
+pub fn patched_rev(metadata: &str) -> Result<String, Vec<String>> {
+    let pairs: BTreeSet<(&str, &str)> = RESOLVED
+        .captures_iter(metadata)
+        .map(|found| {
+            (
+                found.get(2).map_or("", |m| m.as_str()),
+                found.get(1).map_or("", |m| m.as_str()),
+            )
+        })
+        .collect();
+    let mut found: Vec<String> = GPUI
+        .iter()
+        .filter(|name| !pairs.iter().any(|(crate_, _)| crate_ == *name))
+        .map(|name| {
+            format!("Cargo.toml: no [patch.crates-io] entry takes {name} from ely-gpui-pre")
+        })
+        .collect();
+    let revs: BTreeSet<&str> = pairs.iter().map(|(_, rev)| *rev).collect();
+    if revs.len() > 1 {
+        found.push(format!("Cargo.toml: gpui at several revs: {revs:?}"));
+    }
+    match (found.is_empty(), revs.first()) {
+        (true, Some(rev)) => Ok(rev.to_string()),
+        _ => Err(found),
+    }
+}
+
+/// A document's gpui `[patch.crates-io]` lines at another rev than `rev`, and the five crates it leaves out.
+pub fn rev_drift(path: &str, text: &str, rev: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut named = BTreeSet::new();
+    for (index, line) in text.lines().enumerate() {
+        let Some(entry) = WRITTEN.captures(line) else {
+            continue;
+        };
+        let (name, written) = (&entry[1], &entry[2]);
+        named.insert(name.to_string());
+        if written != rev {
+            found.push(format!("{path}:{}: {name} at {written}", index + 1));
+        }
+    }
+    for name in GPUI.iter().filter(|name| !named.contains(**name)) {
+        found.push(format!("{path}: no [patch.crates-io] line for {name}"));
+    }
+    found
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -213,6 +273,95 @@ mod tests {
         assert_eq!(
             holding("a.rs", "one\ndeferred(two)\n", "deferred("),
             ["a.rs:2:deferred(two)"]
+        );
+    }
+
+    const REV: &str = "95b1ddd314480b73d5e002a3918aef30c941d9cd";
+    const README: &str = include_str!("../../../README.md");
+    const GUIDE: &str = include_str!("../../../frontend/src/docs/installation.md");
+    const CARGO: &str = include_str!("../../../Cargo.toml");
+
+    /// The rev the first gpui patch line in `text` names.
+    fn rev_of(text: &str) -> String {
+        WRITTEN
+            .captures(
+                text.lines()
+                    .find(|line| WRITTEN.is_match(line))
+                    .unwrap_or(""),
+            )
+            .map(|entry| entry[2].to_string())
+            .expect("the document holds a gpui patch line")
+    }
+
+    /// A copy of `text` with gpui-pre-macos's rev changed passes unchanged and fails changed.
+    fn named_when_one_rev_moves(path: &str, text: &str) {
+        let rev = rev_of(CARGO);
+        assert_eq!(rev_drift(path, text, &rev), [] as [&str; 0]);
+        let line = text
+            .lines()
+            .position(|line| line.starts_with("gpui-pre-macos "))
+            .expect("the document patches gpui-pre-macos");
+        let changed: Vec<String> = text
+            .lines()
+            .enumerate()
+            .map(|(at, text)| match at == line {
+                true => text.replace(&rev, "0000000"),
+                false => text.to_string(),
+            })
+            .collect();
+        assert_eq!(
+            rev_drift(path, &changed.join("\n"), &rev),
+            [format!("{path}:{}: gpui-pre-macos at 0000000", line + 1)]
+        );
+    }
+
+    #[test]
+    fn one_rev_changed_in_the_readme_is_named() {
+        named_when_one_rev_moves("README.md", README);
+    }
+
+    #[test]
+    fn one_rev_changed_in_the_installation_guide_is_named() {
+        named_when_one_rev_moves("frontend/src/docs/installation.md", GUIDE);
+    }
+
+    #[test]
+    fn a_document_missing_one_of_the_five_is_named() {
+        let rev = rev_of(CARGO);
+        let text: String = README
+            .lines()
+            .filter(|line| !line.starts_with("gpui-pre-d3d11 "))
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert_eq!(
+            rev_drift("README.md", &text, &rev),
+            ["README.md: no [patch.crates-io] line for gpui-pre-d3d11"]
+        );
+    }
+
+    #[test]
+    fn cargo_metadata_gives_one_rev_for_all_five() {
+        let id = |name: &str, rev: &str| {
+            format!(
+                "\"git+https://github.com/ELY-Open-Source/ely-gpui-pre.git?rev={rev}#{name}@0.3.16\""
+            )
+        };
+        let all: String = GPUI.iter().map(|name| id(name, REV)).collect();
+        assert_eq!(patched_rev(&format!("{all}{all}")), Ok(REV.to_string()));
+        let four: String = GPUI[..4].iter().map(|name| id(name, REV)).collect();
+        assert_eq!(
+            patched_rev(&four),
+            Err(vec![
+                "Cargo.toml: no [patch.crates-io] entry takes gpui-pre-d3d11 from ely-gpui-pre"
+                    .to_string()
+            ])
+        );
+        let split = format!("{four}{}", id("gpui-pre-d3d11", "fff"));
+        assert_eq!(
+            patched_rev(&split),
+            Err(vec![format!(
+                "Cargo.toml: gpui at several revs: {{\"{REV}\", \"fff\"}}"
+            )])
         );
     }
 }
