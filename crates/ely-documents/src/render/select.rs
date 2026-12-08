@@ -75,10 +75,15 @@ impl Selection {
     /// Sets the text drawn at `at`, a seat this frame reserved for an
     /// element drawn later, such as a code block drawn elsewhere.
     fn fill(&mut self, at: usize, text: String, layout: TextLayout) {
-        if let Some(drawn) = self.texts.get_mut(at) {
-            drawn.text = text;
-            drawn.layout = Some(layout);
-        }
+        let Some(drawn) = self.texts.get_mut(at) else {
+            log::error!(
+                "markdown: code filled seat {at} of {} drawn texts",
+                self.texts.len()
+            );
+            return;
+        };
+        drawn.text = text;
+        drawn.layout = Some(layout);
     }
 
     /// The spot under `position`: a text beside it, or one past it.
@@ -263,7 +268,9 @@ impl CodeSelect {
         let Some((state, at)) = &self.seat else {
             return;
         };
-        state.update(cx, |selection, _| selection.fill(*at, text.to_owned(), layout));
+        state.update(cx, |selection, _| {
+            selection.fill(*at, text.to_owned(), layout)
+        });
     }
 }
 

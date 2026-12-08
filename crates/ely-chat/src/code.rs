@@ -98,16 +98,13 @@ impl RenderOnce for CodeBlock {
         let fold = fold_at(&code, FOLD_AFTER).filter(|_| !opened);
         let hidden = fold.map(|at| code[at..].lines().count() - 1);
         let shown = fold.map_or(code.as_str(), |at| &code[..at]).to_string();
-        // The selection's highlight lays under the syntax's, so a drag
-        // colors code bytes as it does prose; a folded block selects by
-        // the lines it shows.
+        // The selection's wash lies under the syntax colors; a folded block selects what it shows.
         let over = self
             .select
             .as_ref()
             .map_or(Vec::new(), |select| select.over(&shown, cx));
         let styles = stack(code_colors(&shown, cx).into_iter().chain(over).collect());
-        // The laid-out text joins the body's selection, so a drag over the
-        // block lands on its bytes and a copy carries them.
+        // The laid-out text joins the body's selection, so a copy carries its bytes.
         let drawn = StyledText::new(shown.clone()).with_highlights(styles);
         if let Some(select) = &self.select {
             select.fill(&shown, drawn.layout().clone(), cx);

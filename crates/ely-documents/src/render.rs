@@ -136,7 +136,7 @@ impl MarkdownRenderer {
     pub fn selectable_code(
         mut self,
         draw: impl Fn(ElementId, Option<SharedString>, SharedString, &CodeSelect) -> AnyElement
-            + 'static,
+        + 'static,
     ) -> Self {
         self.code_seated = Some(Rc::new(draw));
         self
@@ -361,8 +361,7 @@ impl Draw<'_> {
                     return self.point_code(diagram.into_any_element(), None, text, *from);
                 }
                 if let Some(draw) = self.code_seated {
-                    // The block drawn elsewhere takes a seat in the
-                    // selection and fills it once its text is built.
+                    // The block drawn elsewhere fills its seat once its text is built.
                     let seat = self
                         .select
                         .map_or_else(CodeSelect::detached, |select| select.seat(cx));

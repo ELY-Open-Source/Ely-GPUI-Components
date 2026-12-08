@@ -1,8 +1,8 @@
 use std::{cell::RefCell, rc::Rc};
 
 use gpui::{
-    ClipboardItem, Context, IntoElement, Modifiers, MouseButton, Render, TestAppContext,
-    VisualTestContext, Window, div, point, prelude::*, px,
+    ClipboardItem, Context, IntoElement, Modifiers, MouseButton, Render, RenderOnce,
+    TestAppContext, VisualTestContext, Window, div, point, prelude::*, px,
 };
 
 use super::RightPress;
@@ -192,4 +192,72 @@ fn a_span_ending_at_an_items_start_takes_no_marker() {
     );
     assert_eq!(span(at(0, 0), at(1, 3)).as_deref(), Some("• first\n• sec"));
     assert_eq!(span(at(0, 2), at(1, 6)).as_deref(), Some("rst\n• second"));
+}
+
+/// A code block drawn elsewhere, seated in the body's selection.
+#[derive(IntoElement)]
+struct Code {
+    text: String,
+    seat: super::CodeSelect,
+}
+
+impl RenderOnce for Code {
+    fn render(self, _: &mut Window, cx: &mut gpui::App) -> impl IntoElement {
+        let over = self.seat.over(&self.text, cx);
+        let drawn = gpui::StyledText::new(self.text.clone()).with_highlights(over);
+        self.seat.fill(&self.text, drawn.layout().clone(), cx);
+        div().debug_selector(|| "code".into()).child(drawn)
+    }
+}
+
+/// Selectable `source`, its code drawn through the `code` hand-off.
+struct Seated {
+    source: &'static str,
+}
+
+impl Render for Seated {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().w(px(400.0)).child(
+            div().debug_selector(|| "body".into()).child(
+                MarkdownRenderer::new("body", self.source)
+                    .selectable(|_, _, _| {})
+                    .selectable_code(|_, _, code, seat| {
+                        let text = code.trim_end_matches('\n').to_string();
+                        let seat = seat.clone();
+                        Code { text, seat }.into_any_element()
+                    }),
+            ),
+        )
+    }
+}
+
+#[gpui::test]
+fn a_drag_from_prose_across_drawn_code_copies_the_code(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    let source = "Before\n\n```rust\nlet x = 1;\nlet y = 2;\n```\n\nAfter\n";
+    let (_, cx) = cx.add_window_view(|_, _| Seated { source });
+    cx.run_until_parked();
+    let body = cx.debug_bounds("body").expect("drawn");
+    let code = cx.debug_bounds("code").expect("code drawn");
+    let start = body.origin + point(px(0.0), px(4.0));
+    drag(
+        cx,
+        start,
+        point(code.right() - px(1.0), code.bottom() - px(4.0)),
+    );
+    assert_eq!(
+        copied(cx).as_deref(),
+        Some("Before\nlet x = 1;\nlet y = 2;"),
+        "the drag ends on the code's last byte"
+    );
+    drag(
+        cx,
+        start,
+        point(body.right() - px(1.0), body.bottom() - px(1.0)),
+    );
+    assert_eq!(
+        copied(cx).as_deref(),
+        Some("Before\nlet x = 1;\nlet y = 2;\nAfter"),
+        "across the code to the prose past it"
+    );
 }
