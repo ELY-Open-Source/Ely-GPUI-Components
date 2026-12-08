@@ -195,7 +195,7 @@ Per-component lines live in `tasks/`. Tags there:
 - [x] T58 Showcase · Colab Playground in the catalog, live on elygpui.com
 - [x] T59 Issue #18 · page transitions and shared elements; the sidebar's fold
 - [ ] T60 Acceptance · `cargo verify` on Omarchy Linux, Windows and macOS at the last commit; the table
-- [ ] T61 gpui · one source: the five gpui crates patch to one rev of `ELY-Open-Source/ely-gpui-pre`'s `0.3.16` branch, shared with ELYTerminal and ElyOffice; `vendor/gpui-pre*` goes
+- [x] T61 gpui · one source: the five gpui crates patch to one rev of `ELY-Open-Source/ely-gpui-pre`'s `0.3.16` branch, shared with ELYTerminal and ElyOffice; `vendor/gpui-pre*` goes
 
 ## T57–T60 detail
 
@@ -227,12 +227,14 @@ It began against the `0.3.15` branch and stopped the same day: GPUI Kit 0.13.0 p
 
 The branch was rewritten twice while it was reviewed in ELYTerminal and settled at 95b1ddd314480b73d5e002a3918aef30c941d9cd, to move only forward from there; it gained a fifth crate, `gpui-pre-d3d11`, where upstream 0.3.16 moved the Windows renderer and ElyOffice's Basic Render Driver patch with it, and the owner chose five entries over four, as the two applications patch. The lead's check, made at e1251682 and holding at 95b1ddd, where `gpui-pre/src/window.rs` and `gpui-pre-windows/src/events.rs` are the same files: its first commit holds `gpui-pre` and `gpui-pre-windows` as `vendor/` took them (51e84fab); the layer hit order is there line for line; the Windows pointer exit is merged with ELYTerminal's still-move filter (`move_moved_nothing`), which lets a move pass by only when `vendor/`'s test did and the device pixel is also the last one, so every move `vendor/` passed still passes, a re-entry at the pixel it left among them, and `MouseExited` carries the last client position.
 
-- [ ] T61a `Cargo.toml` patches `gpui-pre`, `gpui-pre-windows`, `gpui-pre-macos`, `gpui-pre-linux` and `gpui-pre-d3d11` to one full rev of the `0.3.16` branch; the `=0.3.16` pins stay; `vendor/gpui-pre` and `vendor/gpui-pre-windows` go, `vendor/pulldown-cmark` stays; `AGENTS.md`, `deny.toml` (that one git source), an ADR, CHANGELOG, README, docs, scripts and CI follow, in the same commit. Done when:
+- [x] T61a `Cargo.toml` patches `gpui-pre`, `gpui-pre-windows`, `gpui-pre-macos`, `gpui-pre-linux` and `gpui-pre-d3d11` to one full rev of the `0.3.16` branch; the `=0.3.16` pins stay; `vendor/gpui-pre` and `vendor/gpui-pre-windows` go, `vendor/pulldown-cmark` stays; `AGENTS.md`, `deny.toml` (that one git source), an ADR, CHANGELOG, README, docs, scripts and CI follow, in the same commit. Done when:
   - `grep -c 'ely-gpui-pre.git' Cargo.toml` prints 5, and the five revs are one, 95b1ddd314480b73d5e002a3918aef30c941d9cd;
   - `ls vendor` names no `gpui-pre*`;
   - `git diff lead/gate -- Cargo.lock` shows the five packages' source changed and no package's version;
   - `git grep -n 'vendor/gpui-pre'` finds nothing outside `tasks/`, `TASKS.md`, `docs/adr/` and `CHANGELOG.md`'s released entries;
   - `cargo verify` passes on Windows; on `main`, CI is green on Linux, Windows and macOS.
+
+Landed on `main` at 21f58596, the rev 95b1ddd314480b73d5e002a3918aef30c941d9cd. CI run 47929293960: 14 of 15 jobs green, the gate, `pixels` and `msrv` on Linux, Windows and macOS among them; `bench` red, twice: `terminal_scrollback_10k_lines` 1.10 ms against the base's 0.88 ms, +24%, budget 16 ms. It showed on GitHub's Linux runner alone: Omarchy, the three binaries pinned to one core for five rounds, gave 0.86 to 0.96 ms before the switch and 0.81 to 0.94 ms after, Windows no rise either, and none of the ten commits `ely-gpui-pre` lays on gpui itself adds work to a frame. The cause is not found. The owner accepted the result on 2026-12-07 as that runner's measurement; the check stands unchanged, and the next push measures against 21f58596.
 
 ## T00 detail
 
