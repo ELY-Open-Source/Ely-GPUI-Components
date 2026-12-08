@@ -42,8 +42,5 @@ web-time.workspace = true
 [target.'cfg(target_family = "wasm")'.dependencies]
 similar = { version = "3.2", default-features = false, features = ["wasm32_web_time"] }
 
-[target.'cfg(unix)'.dev-dependencies]
-rustix = { version = "1", default-features = false, features = ["time"] }
-
 [lints]
 workspace = true

@@ -6,6 +6,7 @@ use std::ops::Range;
 pub(super) fn find(source: &str, stretch: Range<usize>) -> Vec<(Range<usize>, String)> {
     let (mut out, mut at, mut quiet) = (Vec::new(), stretch.start, stretch.start);
     while at < stretch.end {
+        crate::work::step(1);
         let found = www(source, at, stretch.end, &mut quiet)
             .or_else(|| url(source, at, stretch.end))
             .or_else(|| email(source, at, stretch.end));
@@ -71,6 +72,7 @@ fn domain(source: &str, at: usize, end: usize) -> Result<usize, usize> {
     let stop = source[at..end]
         .find(|ch: char| !(ch.is_alphanumeric() || matches!(ch, '-' | '_' | '.')))
         .map_or(end, |ix| at + ix);
+    crate::work::step(stop - at);
     let name = source[at..stop].trim_end_matches(['.', '_']);
     let last = name.rfind('.');
     let second = last.and_then(|ix| name[..ix].rfind('.'));
@@ -93,7 +95,9 @@ fn linked(source: &str, start: usize, from: usize, end: usize) -> usize {
     // Only `)` leaves while trimming; `(` stays counted.
     let opened = source[start..path].matches('(').count();
     let mut closed = source[start..path].matches(')').count();
+    crate::work::step(2 * (path - start));
     loop {
+        crate::work::step(1);
         let link = &source[start..stop];
         let Some(last) = link.chars().next_back() else {
             return stop;
@@ -144,6 +148,7 @@ fn email(source: &str, at: usize, end: usize) -> Option<(Range<usize>, String)> 
     while stop < end && local(bytes[stop]) {
         stop += 1;
     }
+    crate::work::step(stop - local_from);
     if stop == local_from || bytes.get(stop) != Some(&b'@') {
         return None;
     }
@@ -156,6 +161,7 @@ fn email(source: &str, at: usize, end: usize) -> Option<(Range<usize>, String)> 
         dots += usize::from(bytes[host] == b'.' && next.is_some_and(u8::is_ascii_alphanumeric));
         host += 1;
     }
+    crate::work::step(host - stop - 1);
     while host > stop + 1 && bytes[host - 1] == b'.' {
         host -= 1;
     }

@@ -80,6 +80,7 @@ pub(crate) fn edge(span: &str, mark: Mark) -> usize {
 
 /// Every node under `node`, itself first, in source order.
 pub(crate) fn walk<'a>(node: &'a mdast::Node, out: &mut Vec<&'a mdast::Node>) {
+    crate::work::step(1);
     out.push(node);
     for child in node.children().into_iter().flatten() {
         walk(child, out);

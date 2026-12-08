@@ -8,8 +8,6 @@ use ely_core::{
 use ely_editor as editor;
 
 mod blocks;
-#[cfg(test)]
-mod clock;
 mod contents;
 mod counts;
 mod diagram;
@@ -37,6 +35,7 @@ mod todo;
 mod toolbar;
 mod tree;
 mod viewer;
+mod work;
 
 use gpui::App;
 

@@ -54,6 +54,7 @@ pub(super) fn html_block_text(written: &str, source: &str, span: Range<usize>) -
         out.html.push_str(&guarded(text));
     };
     while let Some(at) = rest.find('<') {
+        crate::work::step(1 + at);
         words(&mut out, rest, &rest[..at]);
         rest = &rest[at..];
         let opens =
@@ -68,6 +69,7 @@ pub(super) fn html_block_text(written: &str, source: &str, span: Range<usize>) -
             Some(comment) => comment.find("-->").map(|close| close + 7),
             None => html::tag_end(rest),
         };
+        crate::work::step(end.unwrap_or(rest.len()));
         let (markup, after) = rest.split_at(end.unwrap_or(rest.len()));
         out.raw(markup);
         rest = after;
@@ -379,13 +381,8 @@ mod tests {
                 "</td></tr></table>".repeat(n)
             )
         };
-        let time = |n| crate::clock::spent(|| drop(parse(&source(n))));
-        let (mut small, mut large) = (std::time::Duration::MAX, std::time::Duration::MAX);
-        for _ in 0..5 {
-            small = small.min(time(1 << 8));
-            large = large.min(time(1 << 10));
-        }
-        assert!(large < small * 8, "{small:?} then {large:?}");
+        let (small, large) = (source(1 << 8), source(1 << 10));
+        crate::work::linear(|| drop(parse(&small)), || drop(parse(&large)));
     }
 
     #[test]
@@ -405,19 +402,16 @@ mod tests {
                 "<div/>".repeat(n),
             ]
         };
-        let time = |n| {
-            crate::clock::spent(|| {
-                for source in sources(n) {
-                    parse(&format!(
-                        "<div>
-{source}"
-                    ));
+        let run = |n| {
+            let sources = sources(n).map(|source| format!("<div>\n{source}"));
+            move || {
+                for source in &sources {
+                    parse(source);
                 }
-            })
+            }
         };
-        let (small, large) = (time(1 << 14), time(1 << 16));
-        // Four times the input, at most eight the time.
-        assert!(large < small * 8, "{small:?} then {large:?}");
+        // Four times the input, under eight times the steps.
+        crate::work::linear(run(1 << 14), run(1 << 16));
     }
 
     #[test]

@@ -63,6 +63,7 @@ pub(super) fn clear(
         .collect();
     autolinks.sort_by_key(|link| link.start);
     let mut inside: Vec<Vec<Range<usize>>> = vec![Vec::new(); blocks.len()];
+    crate::work::step(nodes.len());
     for hole in (nodes.iter()).flat_map(|node| meta(node, text, &autolinks)) {
         if let Some(at) = holder(&blocks, &hole).filter(|_| !hole.is_empty()) {
             inside[at].push(hole);

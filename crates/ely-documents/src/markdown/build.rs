@@ -48,6 +48,7 @@ fn read(source: &str, frontmatter: bool) -> Node {
         false => Cow::Borrowed(text),
     };
     let flow = flow::rewrite(&parsed, options());
+    crate::work::step(flow.text.len());
     let parser = Parser::new_ext(&flow.text, options()).into_offset_iter();
     let definitions: Vec<Node> = (parser.reference_definitions().iter())
         .map(|(label, definition)| {
@@ -151,6 +152,7 @@ impl Builder<'_> {
     }
 
     fn event(&mut self, event: Event, range: Range<usize>) {
+        crate::work::step(1);
         let span = self.flow.span(&range);
         if let Kind::Image { depth, .. } = self.top_kind()
             && !(*depth == 0 && matches!(event, Event::End(_)))

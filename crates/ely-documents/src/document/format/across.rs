@@ -36,6 +36,7 @@ pub(super) fn holding<'a>(
     Range { start: s, end: e }: Range<usize>,
     format: InlineFormat,
 ) -> Option<&'a Node> {
+    crate::work::step(nodes.len());
     let holds = |node: &Node| {
         let whole = span(node);
         let inside = match s == e {
@@ -87,6 +88,7 @@ pub(super) fn each(
         let count = (nodes[ix + 1..].iter())
             .take_while(|kid| whole.start <= span(kid).start && span(kid).end <= whole.end)
             .count();
+        crate::work::step(count + 1);
         let kids = &nodes[ix + 1..ix + 1 + count];
         // Where it toggles, and whether it has the format.
         let (picked, has) = match format {
