@@ -1,4 +1,5 @@
 mod border;
+mod frame;
 mod status;
 mod title;
 mod zoom;
