@@ -56,6 +56,9 @@ async fn shoot_all(
         .filter(|(ix, _)| only.is_none_or(|only| only == *ix));
     let gallery = window.update(cx, |_, window, _| number(window))??;
     window.update(cx, |_, window, _| take_posted_moves(window))??;
+    window.update(cx, |gallery, _, cx| gallery.log_moves(cx))?;
+    // The logger listens from a drawn frame, so the first park's move is logged too.
+    script::shown(window.into(), cx).await?;
     // The system may trim or round a window it places; two captures must share one size.
     let given = window.update(cx, |_, window, _| window.viewport_size())?;
     if given != asked {
@@ -80,6 +83,7 @@ async fn shoot_all(
                 gallery.select(ix, cx);
                 gallery.fresh(cx);
                 gallery.choose(choice, window, cx);
+                gallery.mark();
             })?;
             let rest = script::park(window, cx)?;
             cx.background_executor().timer(SETTLE).await;
@@ -125,6 +129,14 @@ async fn shoot_all(
                     }
                     snapshot(gallery, file)
                 };
+                let (pointer, cursor) = window.update(cx, |_, window, _| {
+                    (window.mouse_position(), system_cursor(window))
+                })?;
+                log::info!(
+                    "capture: {} with gpui's pointer at {pointer:?}, the system cursor at {:?}",
+                    path.display(),
+                    cursor?
+                );
                 steady(window.into(), &path, rested, cx).await?;
                 log::info!("capture: wrote {}", path.display());
                 // Read again: content that lands late may still grow the page.
@@ -436,6 +448,56 @@ pub fn point_cursor(window: &Window, at: gpui::Point<gpui::Pixels>) -> Result<()
             spot.y
         )
     })
+}
+
+/// Where the system cursor sits in the window's points, for a capture's record.
+#[cfg(target_os = "macos")]
+pub fn system_cursor(window: &Window) -> Result<Option<gpui::Point<Pixels>>> {
+    use cocoa::appkit::NSWindow;
+
+    // SAFETY: gpui's live NSWindow; the call only reads the cursor.
+    let at = unsafe { native(window)?.mouseLocationOutsideOfEventStream() };
+    let height = f64::from(window.viewport_size().height);
+    Ok(Some(gpui::point(
+        px(at.x as f32),
+        px((height - at.y) as f32),
+    )))
+}
+
+/// Where the system cursor sits in the window's points, for a capture's record.
+#[cfg(target_os = "windows")]
+pub fn system_cursor(window: &Window) -> Result<Option<gpui::Point<Pixels>>> {
+    use windows_sys::Win32::{
+        Foundation::{HWND, POINT},
+        Graphics::Gdi::ScreenToClient,
+        UI::WindowsAndMessaging::GetCursorPos,
+    };
+
+    let hwnd = number(window)? as usize as HWND;
+    let mut spot = POINT { x: 0, y: 0 };
+    // SAFETY: `spot` is a valid POINT to write; the call reads nothing else.
+    if unsafe { GetCursorPos(&mut spot) } == 0 {
+        bail!("the system cursor could not be read");
+    }
+    // SAFETY: `spot` is a valid POINT to rewrite; the handle came from the window itself.
+    if unsafe { ScreenToClient(hwnd, &mut spot) } == 0 {
+        bail!(
+            "the cursor at {}, {} has no place in the window",
+            spot.x,
+            spot.y
+        );
+    }
+    let scale = window.scale_factor();
+    Ok(Some(gpui::point(
+        px(spot.x as f32 / scale),
+        px(spot.y as f32 / scale),
+    )))
+}
+
+/// X11's cursor is not read: the capture moves gpui's pointer alone there.
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+pub fn system_cursor(_: &Window) -> Result<Option<gpui::Point<Pixels>>> {
+    Ok(None)
 }
 
 /// Moves the system cursor to `at` in the window: Windows sends a window a move at the real cursor when what lies under it changes.

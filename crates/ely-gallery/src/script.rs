@@ -35,6 +35,7 @@ pub fn park(window: WindowHandle<Gallery>, cx: &mut AsyncApp) -> Result<Bounds<P
         .update(|cx| Probes::get(crate::shell::REST, cx))
         .context("the pointer's rest, the sidebar's title or a story's top band, never rendered")?;
     let at = rest.center();
+    let before = window.update(cx, |_, window, _| window.mouse_position())?;
     // gpui keeps wherever the OS last saw the cursor, which a runner leaves anywhere.
     #[cfg(target_os = "macos")]
     {
@@ -55,6 +56,10 @@ pub fn park(window: WindowHandle<Gallery>, cx: &mut AsyncApp) -> Result<Bounds<P
         );
         anyhow::Ok(())
     })??;
+    let cursor = window.update(cx, |_, window, _| crate::capture::system_cursor(window))??;
+    log::info!(
+        "capture: park at {at:?} in {rest:?}; gpui's pointer was at {before:?}, the system cursor is at {cursor:?}"
+    );
     Ok(rest)
 }
 

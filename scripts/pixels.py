@@ -99,6 +99,9 @@ def main():
                 shutil.copyfile(base / name, out / name.replace(".png", ".base.png"))
             elif share > 0:
                 picture(head / name, mask, out / name)
+                # Base's own picture names the side and tells a colour from a shift.
+                if share > THRESHOLD:
+                    shutil.copyfile(base / name, out / name.replace(".png", ".base.png"))
         if share > 0:
             rows.append((share, name, note))
         if share > THRESHOLD:
@@ -107,7 +110,7 @@ def main():
     lines = [
         f"## Pixels: {len(names)} shots, {len(rows)} changed, {len(failed)} past {THRESHOLD:.2%}",
         "",
-        f"A pixel counts when a channel moves more than {TOLERANCE}, unless the capture saw it move while it waited; changed pixels show red in the report's pictures. A shot only one side has is kept as it is; a shot of a new size, or mostly moving, is kept as head's `NAME.png` beside base's `NAME.base.png`.",
+        f"A pixel counts when a channel moves more than {TOLERANCE}, unless the capture saw it move while it waited; changed pixels show red in the report's pictures. A shot only one side has is kept as it is; a shot of a new size, or mostly moving, is kept as head's `NAME.png` beside base's `NAME.base.png`, and a failing shot's picture has base's `NAME.base.png` beside it.",
         "",
     ]
     if rows:

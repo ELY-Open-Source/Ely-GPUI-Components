@@ -6,9 +6,9 @@ use ely_gpui_component::{
     theme::{ActiveTheme, ControlSize, Mode, Radius, TextSize, Theme},
 };
 use gpui::{
-    AnyElement, App, Context, FocusHandle, FontWeight, InteractiveElement, IntoElement,
-    ParentElement, Pixels, Render, ScrollHandle, SharedString, StatefulInteractiveElement, Styled,
-    Subscription, Window, div, point, prelude::*, px,
+    AnyElement, App, Context, DispatchPhase, FocusHandle, FontWeight, InteractiveElement,
+    IntoElement, MouseMoveEvent, ParentElement, Pixels, Render, ScrollHandle, SharedString,
+    StatefulInteractiveElement, Styled, Subscription, Window, canvas, div, point, prelude::*, px,
 };
 
 use crate::{Start, pages, probe::probe, ui::Story};
@@ -37,6 +37,10 @@ pub struct Gallery {
     scroll: ScrollHandle,
     /// Narrow check width, if any.
     narrow: Option<Pixels>,
+    /// Set by a capture: every pointer move the window takes is logged.
+    logs_moves: bool,
+    /// Whether the next render logs itself, so a capture's moves order against it.
+    marked: bool,
     _appearance: Subscription,
 }
 
@@ -58,6 +62,8 @@ impl Gallery {
             focus,
             scroll: ScrollHandle::new(),
             narrow: start.narrow.map(px),
+            logs_moves: false,
+            marked: false,
             _appearance: appearance,
         }
     }
@@ -74,6 +80,19 @@ impl Gallery {
     pub fn fresh(&mut self, cx: &mut Context<Self>) {
         self.pass += 1;
         cx.notify();
+    }
+
+    /// Logs every pointer move the window takes from now on, for a capture's record.
+    #[cfg(not(target_family = "wasm"))]
+    pub fn log_moves(&mut self, cx: &mut Context<Self>) {
+        self.logs_moves = true;
+        cx.notify();
+    }
+
+    /// Logs the next render.
+    #[cfg(not(target_family = "wasm"))]
+    pub fn mark(&mut self) {
+        self.marked = true;
     }
 
     /// Hands focus back to the window's root scope.
@@ -255,6 +274,26 @@ impl Gallery {
             .text_color(theme.colors.fg)
             .font_family(theme.font_family.clone())
             .text_size(theme.text_size(TextSize::Base))
+            .when(self.logs_moves, |root| {
+                root.child(
+                    canvas(
+                        |_, _, _| (),
+                        |_, _, window, _| {
+                            window.on_mouse_event(|event: &MouseMoveEvent, phase, window, _| {
+                                if phase == DispatchPhase::Capture {
+                                    log::info!(
+                                        "capture: a move to {:?}, window active {}",
+                                        event.position,
+                                        window.is_window_active()
+                                    );
+                                }
+                            })
+                        },
+                    )
+                    .absolute()
+                    .size_0(),
+                )
+            })
     }
 
     /// The page's demos, the story's alone, or why not.
@@ -289,6 +328,9 @@ impl Gallery {
 impl Render for Gallery {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let page = &pages::ALL[self.page];
+        if std::mem::take(&mut self.marked) {
+            log::info!("capture: render of {}", page.slug);
+        }
         let body = match self.body(page, window, cx) {
             Ok(body) => body,
             Err(failure) => {
