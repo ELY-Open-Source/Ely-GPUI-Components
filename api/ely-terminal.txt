@@ -189,6 +189,7 @@ pub fn ely_terminal::Terminal::replace_and_mark_text_in_range(&mut self, core::o
 pub fn ely_terminal::Terminal::replace_text_in_range(&mut self, core::option::Option<core::ops::range::Range<usize>>, &str, &mut gpui::window::Window, &mut gpui::app::context::Context<'_, Self>)
 pub fn ely_terminal::Terminal::replay(&[u8], usize, usize, &mut gpui::app::context::Context<'_, Self>) -> Self
 pub fn ely_terminal::Terminal::selected_text_range(&mut self, bool, &mut gpui::window::Window, &mut gpui::app::context::Context<'_, Self>) -> core::option::Option<gpui::platform::UTF16Selection>
+pub fn ely_terminal::Terminal::shutdown(&mut self)
 pub fn ely_terminal::Terminal::spawn(ely_terminal::Launch, &mut gpui::app::context::Context<'_, Self>) -> anyhow::Result<Self>
 pub fn ely_terminal::Terminal::step(&mut self, bool, &mut gpui::app::context::Context<'_, Self>)
 pub fn ely_terminal::Terminal::text(&self) -> alloc::string::String
