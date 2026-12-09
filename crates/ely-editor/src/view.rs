@@ -10,7 +10,8 @@ use gpui::{
 use super::{
     decor::ReadOnlyBanner,
     keys::{CONTEXT, listen},
-    layout::{Row, around, hidden, rows},
+    layout::{Row, Shown, around, hidden, rows},
+    measure::wraps,
     state::{CodeEditor, EditorEvent},
     syntax::{self, Bracket, brackets, folds},
 };
@@ -254,6 +255,17 @@ impl CodeEditor {
         self.centered = None;
     }
 
+    /// Wraps long lines at the view's width when on; off, they run past its edge.
+    pub fn set_soft_wrap(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.options.wrap = on;
+        cx.notify();
+    }
+
+    /// Where wrapped text stops: the rows' width less the gutter, the text's inset and a caret's room.
+    pub(crate) fn wrap_width(&self, advance: Pixels) -> Pixels {
+        self.width - advance * (self.gutter_columns() + 2) as f32
+    }
+
     /// Keeps the caret's line mid-view.
     pub fn set_typewriter(&mut self, on: bool, cx: &mut Context<Self>) {
         self.options.typewriter = on;
@@ -298,8 +310,25 @@ impl Render for CodeEditor {
             true => (self.metrics.height / 2.0 / line).ceil() as usize,
             false => 0,
         };
+        let width = self.wrap_width(advance);
+        let mut wrapper = (self.options.wrap && width > Pixels::ZERO).then(|| {
+            window
+                .text_system()
+                .line_wrapper(font(mono_family.clone()), pixels)
+        });
         let mut shown = vec![Row::Room; self.pad];
-        shown.extend(rows(&self.buffer, &hide, &self.marks));
+        shown.extend(rows(
+            &self.buffer,
+            &hide,
+            &self.marks,
+            |line| match wrapper.as_mut() {
+                Some(wrapper) => {
+                    let line = Shown::new(self.row_text(line), self.notes(line, cx), Vec::new());
+                    wraps(&line.text, width, wrapper)
+                }
+                None => Vec::new(),
+            },
+        ));
         shown.extend(std::iter::repeat_n(Row::Room, self.pad));
         self.frame = Frame {
             rows: shown,
@@ -363,7 +392,14 @@ impl Render for CodeEditor {
                     move |bounds, window, cx| {
                         // The list's text style, so its wheel line.
                         let wheel = window.line_height();
-                        let resized = top.update(cx, |editor, _| {
+                        let resized = top.update(cx, |editor, cx| {
+                            // A new width wraps again.
+                            if editor.width != bounds.size.width {
+                                editor.width = bounds.size.width;
+                                if editor.options.wrap {
+                                    cx.notify();
+                                }
+                            }
                             editor.metrics.wheel = wheel;
                             editor.metrics.top = bounds.origin.y;
                             let resized = editor.metrics.height != bounds.size.height;

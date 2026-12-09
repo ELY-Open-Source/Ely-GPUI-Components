@@ -2,6 +2,7 @@ mod bars;
 mod chinese;
 mod stale;
 mod wide;
+mod wrap;
 
 use std::{cell::Cell, rc::Rc, time::Duration};
 
@@ -245,7 +246,8 @@ impl CodeEditor {
             &super::syntax::folds(&self.buffer),
             &self.folded,
         );
-        super::layout::rows(&self.buffer, &hide, &self.marks).contains(&Row::Line(line))
+        super::layout::rows(&self.buffer, &hide, &self.marks, |_| Vec::new())
+            .contains(&Row::Line(line))
     }
 }
 

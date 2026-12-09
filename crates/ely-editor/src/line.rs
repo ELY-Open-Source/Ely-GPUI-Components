@@ -9,7 +9,7 @@ use gpui::{
 use super::{
     cursor::Selection,
     gutter::Cell,
-    layout::{Shown, stack},
+    layout::{Shown, cut, stack},
     measure::Measured,
     state::{CodeEditor, CursorShape},
 };
@@ -121,8 +121,8 @@ impl CodeEditor {
         (0..indent).step_by(self.options.tab).collect()
     }
 
-    /// Dots for spaces, arrows for tabs; other characters hidden.
-    fn whitespace(&self, line: usize, cx: &Context<Self>) -> StyledText {
+    /// Dots for spaces, arrows for tabs, other characters hidden, over the shown `columns`.
+    fn whitespace(&self, line: usize, columns: Range<usize>, cx: &Context<Self>) -> StyledText {
         let text = self.row_text(line);
         let notes = self.notes(line, cx);
         let hidden = HighlightStyle {
@@ -148,14 +148,17 @@ impl CodeEditor {
             }
         }
         hide.retain(|(range, _)| !range.is_empty());
+        let (out, hide) = cut(&out, &hide, columns);
         StyledText::new(out).with_highlights(hide)
     }
 
+    /// Row `row` of `line`: the shown columns from `piece`'s start to its end, or to the line's end.
     pub(crate) fn line_row(
         &self,
         base: Stateful<gpui::Div>,
         row: usize,
         line: usize,
+        piece: (usize, Option<usize>),
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -172,8 +175,12 @@ impl CodeEditor {
             advance,
             window,
         );
-        // Text where laid out; rulers and guides on grid.
-        let x = |column: usize| advance + measured.x(column);
+        let count = shown.text.chars().count();
+        let piece = piece.0..piece.1.unwrap_or(count);
+        let (first, last) = (piece.start == 0, piece.end == count);
+        let shift = measured.x(piece.start);
+        // Text where laid out from the piece's start; rulers and guides on grid.
+        let x = |column: usize| advance + measured.x(column) - shift;
         let grid = |column: usize| advance * (column + 1) as f32;
         let focused = self.focus.is_focused(window);
         let primary = self.primary();
@@ -196,6 +203,8 @@ impl CodeEditor {
             } else {
                 column_of(span.end)
             };
+            let start = start.max(piece.start);
+            let end = if last { end } else { end.min(piece.end) };
             (end > start).then(|| {
                 div()
                     .absolute()
@@ -220,7 +229,7 @@ impl CodeEditor {
             })
             .map(|(header, _)| self.buffer.indent(*header))
             .next_back();
-        let guides = if self.options.guides {
+        let guides = if self.options.guides && first {
             self.guides(line)
         } else {
             Default::default()
@@ -255,8 +264,9 @@ impl CodeEditor {
             .iter()
             .filter(|selection| self.buffer.line_of(selection.head) == line)
             .filter(|_| focused && self.caret_on)
-            .map(|selection| {
-                let column = column_of(selection.head);
+            .map(|selection| column_of(selection.head))
+            .filter(|column| piece.contains(column) || (last && *column == piece.end))
+            .map(|column| {
                 let (left, wide) = (x(column), x(column + 1) - x(column));
                 let caret = theme.caret_width().to_pixels(window.rem_size());
                 let mark = div().absolute().left(left);
@@ -283,15 +293,15 @@ impl CodeEditor {
                 .line_height(height)
                 .whitespace_nowrap()
                 .text_color(colors.fg_subtle.opacity(0.6))
-                .child(self.whitespace(line, cx))
+                .child(self.whitespace(line, piece.clone(), cx))
         });
-        let folded = self.folded.contains(&line).then(|| {
+        let folded = (last && self.folded.contains(&line)).then(|| {
             let entity = cx.entity();
             div()
                 .id(("unfold", line))
                 .absolute()
                 .top_0()
-                .left(x(shown.text.chars().count() + 1))
+                .left(x(count + 1))
                 .h(height)
                 .flex()
                 .items_center()
@@ -337,9 +347,10 @@ impl CodeEditor {
                     .line_height(height)
                     .whitespace_nowrap()
                     .text_color(colors.syntax.variable)
-                    .child(
-                        StyledText::new(shown.text.clone()).with_highlights(shown.styles.clone()),
-                    ),
+                    .child({
+                        let (text, styles) = cut(&shown.text, &shown.styles, piece.clone());
+                        StyledText::new(text).with_highlights(styles)
+                    }),
             )
             .children(dots)
             .children(folded)
@@ -378,7 +389,8 @@ impl CodeEditor {
                     editor.drag(line, event, window, cx)
                 }),
             );
-        base.child(self.gutter(Cell::Line(line), row, cx))
+        let cell = if first { Cell::Line(line) } else { Cell::Blank };
+        base.child(self.gutter(cell, row, cx))
             .child(code)
             .into_any_element()
     }

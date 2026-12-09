@@ -11,6 +11,8 @@ pub(crate) const CHAT_ROWS: usize = 3;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Row {
     Line(usize),
+    /// More of a wrapped line: the line, then the shown column it starts at.
+    Wrap(usize, usize),
     /// A code lens, by its place among the lenses.
     Lens(usize),
     /// A removed line of a diff hunk: the hunk, then the line within it.
@@ -38,8 +40,13 @@ pub(crate) fn hidden(
     out
 }
 
-/// The rows in order: lenses and removed lines above their line, ghost lines and the chat below it, nothing a fold hides.
-pub(crate) fn rows(buffer: &Buffer, hidden: &[bool], marks: &Marks) -> Vec<Row> {
+/// The rows in order: lenses and removed lines above their line, its wrapped rest, ghost lines and the chat below it, nothing a fold hides.
+pub(crate) fn rows(
+    buffer: &Buffer,
+    hidden: &[bool],
+    marks: &Marks,
+    mut wraps: impl FnMut(usize) -> Vec<usize>,
+) -> Vec<Row> {
     let ghost = marks.ghost.as_ref().map(|ghost| {
         let extra = ghost.text.split('\n').count() - 1;
         (buffer.line_of(ghost.offset), extra)
@@ -63,6 +70,7 @@ pub(crate) fn rows(buffer: &Buffer, hidden: &[bool], marks: &Marks) -> Vec<Row> 
             out.extend((0..hunk.removed.len()).map(|at| Row::Removed(ix, at)));
         }
         out.push(Row::Line(line));
+        out.extend(wraps(line).into_iter().map(|start| Row::Wrap(line, start)));
         if let Some((at, extra)) = ghost
             && at == line
         {
@@ -109,6 +117,28 @@ pub fn stack(spans: Vec<(Range<usize>, HighlightStyle)>) -> Vec<(Range<usize>, H
                 .map(|style| (start..end, style))
         })
         .collect()
+}
+
+/// The text and styles of `columns` of a drawn line, styles counted from the cut.
+pub(crate) fn cut(
+    text: &str,
+    styles: &[(Range<usize>, HighlightStyle)],
+    columns: Range<usize>,
+) -> (SharedString, Vec<(Range<usize>, HighlightStyle)>) {
+    let byte = |column: usize| {
+        text.char_indices()
+            .nth(column)
+            .map_or(text.len(), |(at, _)| at)
+    };
+    let (start, end) = (byte(columns.start), byte(columns.end));
+    let styles = styles
+        .iter()
+        .filter_map(|(range, style)| {
+            let kept = range.start.max(start)..range.end.min(end);
+            (kept.start < kept.end).then(|| (kept.start - start..kept.end - start, *style))
+        })
+        .collect();
+    (text[start..end].to_string().into(), styles)
 }
 
 /// A line as drawn: its text with notes set in, their styles, and where each note went.
@@ -221,18 +251,31 @@ mod tests {
             ..Marks::default()
         };
         let hide = hidden(5, &[(0, 2)], &BTreeSet::from([0]));
+        let wraps = |line: usize| if line == 3 { vec![1, 2] } else { Vec::new() };
         assert_eq!(
-            rows(&buffer, &hide, &marks),
+            rows(&buffer, &hide, &marks, wraps),
             [
                 Row::Line(0),
                 Row::Ghost(1),
                 Row::Lens(0),
                 Row::Line(3),
+                Row::Wrap(3, 1),
+                Row::Wrap(3, 2),
                 Row::Removed(0, 0),
                 Row::Line(4)
             ]
         );
         assert_eq!(around(&[(0, 4), (1, 2)], 2, 3), [0, 1]);
+    }
+
+    #[test]
+    fn a_cut_keeps_its_columns_and_the_styles_over_them() {
+        let red = HighlightStyle::from(gpui::hsla(0.0, 1.0, 0.5, 1.0));
+        let (text, styles) = cut("ab测cd", &[(1..5, red), (5..7, red)], 2..4);
+        assert_eq!(text.as_ref(), "测c");
+        assert_eq!(styles, [(0..3, red), (3..4, red)]);
+        let (whole, kept) = cut("ab", &[(0..2, red)], 0..2);
+        assert_eq!((whole.as_ref(), kept), ("ab", vec![(0..2, red)]));
     }
 
     #[test]

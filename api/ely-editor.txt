@@ -569,6 +569,7 @@ pub fn ely_editor::CodeEditor::set_inlay_hints(&mut self, alloc::vec::Vec<ely_ed
 pub fn ely_editor::CodeEditor::set_line_numbers(&mut self, ely_editor::LineNumbers, &mut gpui::app::context::Context<'_, Self>)
 pub fn ely_editor::CodeEditor::set_read_only(&mut self, bool, &mut gpui::app::context::Context<'_, Self>)
 pub fn ely_editor::CodeEditor::set_scale(&mut self, f32, &mut gpui::app::context::Context<'_, Self>)
+pub fn ely_editor::CodeEditor::set_soft_wrap(&mut self, bool, &mut gpui::app::context::Context<'_, Self>)
 pub fn ely_editor::CodeEditor::set_text(&mut self, impl core::convert::Into<alloc::string::String>, &mut gpui::app::context::Context<'_, Self>)
 pub fn ely_editor::CodeEditor::set_typewriter(&mut self, bool, &mut gpui::app::context::Context<'_, Self>)
 pub fn ely_editor::CodeEditor::show_whitespace(self) -> Self

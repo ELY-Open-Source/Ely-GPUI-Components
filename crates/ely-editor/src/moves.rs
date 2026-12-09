@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use gpui::{Context, ScrollStrategy};
 
 use super::{
@@ -159,10 +161,19 @@ impl CodeEditor {
     fn row_of(&self, offset: usize) -> usize {
         let line = self.buffer.line_of(offset);
         let hide = hidden(self.buffer.lines(), &folds(&self.buffer), &self.folded);
-        rows(&self.buffer, &hide, &self.marks)
-            .iter()
-            .rposition(|row| matches!(row, Row::Line(shown) if *shown <= line))
-            .unwrap_or(0)
+        // Lines wrap as the last frame drew them.
+        let mut wrapped: HashMap<usize, Vec<usize>> = HashMap::new();
+        for row in &self.frame.rows {
+            if let Row::Wrap(line, start) = row {
+                wrapped.entry(*line).or_default().push(*start);
+            }
+        }
+        rows(&self.buffer, &hide, &self.marks, |line| {
+            wrapped.remove(&line).unwrap_or_default()
+        })
+        .iter()
+        .rposition(|row| matches!(row, Row::Line(shown) if *shown <= line))
+        .unwrap_or(0)
             + self.pad
     }
 

@@ -77,6 +77,8 @@ pub(crate) struct Options {
     pub focus_line: bool,
     /// The caret's line stays mid-view.
     pub typewriter: bool,
+    /// Long lines go on in further rows at the view's width.
+    pub wrap: bool,
 }
 
 /// What the owner lays over the code.
@@ -166,6 +168,8 @@ pub struct CodeEditor {
     focused: bool,
     pub(crate) chat_field: gpui::Entity<TextInput>,
     pub(crate) frame: Frame,
+    /// The rows' width when last painted, gutter included.
+    pub(crate) width: Pixels,
     blink_epoch: u64,
     _blink: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
@@ -241,6 +245,7 @@ impl CodeEditor {
                 scale: 1.0,
                 focus_line: false,
                 typewriter: false,
+                wrap: false,
             },
             marks: Marks::default(),
             marked: None,
@@ -253,6 +258,7 @@ impl CodeEditor {
             focused: false,
             chat_field,
             frame: Frame::default(),
+            width: Pixels::ZERO,
             blink_epoch: 0,
             _blink: None,
             _subscriptions: subscriptions,

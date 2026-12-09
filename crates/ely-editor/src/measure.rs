@@ -2,7 +2,10 @@
 
 use std::sync::Arc;
 
-use gpui::{Hsla, LineLayout, Pixels, SharedString, TextRun, Window, font};
+use gpui::{
+    Hsla, IndentAdjustment, LineFragment, LineLayout, LineWrapper, Pixels, SharedString, TextRun,
+    Window, font,
+};
 
 use super::layout::Shown;
 
@@ -83,4 +86,13 @@ impl Measured {
             .expect("the line end is always a stop");
         self.text[..at].chars().count()
     }
+}
+
+/// The shown columns each further row of `text` starts at, wrapped by gpui at `width`.
+pub(crate) fn wraps(text: &str, width: Pixels, wrapper: &mut LineWrapper) -> Vec<usize> {
+    let fragments = [LineFragment::text(text)];
+    wrapper
+        .wrap_line(&fragments, width, IndentAdjustment::NoIndent)
+        .map(|boundary| text[..boundary.ix].chars().count())
+        .collect()
 }

@@ -28,10 +28,21 @@ impl CodeEditor {
             _ => base,
         };
         match self.frame.rows[ix] {
-            Row::Line(line) if self.options.focus_line && line != caret => {
-                self.line_row(base.opacity(FADED), ix, line, window, cx)
+            Row::Line(line) | Row::Wrap(line, _) => {
+                let start = match self.frame.rows[ix] {
+                    Row::Wrap(_, start) => start,
+                    _ => 0,
+                };
+                let end = match self.frame.rows.get(ix + 1) {
+                    Some(Row::Wrap(next, end)) if *next == line => Some(*end),
+                    _ => None,
+                };
+                let base = match self.options.focus_line && line != caret {
+                    true => base.opacity(FADED),
+                    false => base,
+                };
+                self.line_row(base, ix, line, (start, end), window, cx)
             }
-            Row::Line(line) => self.line_row(base, ix, line, window, cx),
             Row::Lens(at) => self.lens_row(base, ix, at, cx),
             Row::Removed(hunk, at) => self.removed_row(base, ix, hunk, at, cx),
             Row::Ghost(at) => self.ghost_row(base, ix, at, cx),
