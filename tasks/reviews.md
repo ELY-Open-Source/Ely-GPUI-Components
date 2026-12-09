@@ -592,3 +592,7 @@ The item stays open: the fix waits on the owner. Reviewed: the finding, the note
 
 - Round 1, 354a7656: FAIL. The literal counts were text matches, not `Keystroke` literals that would name a field; the item still scoped the fix to Linux and did not tell source reading from a live keypress. Fixed in 345a4864.
 - Round 2, 345a4864: PASS.
+
+## T72a, 2026-12-09 (reviewer: codex gpt-6.2-sol, high)
+
+Round 1, FAIL on the working tree over 80f1f658: host runs at 323f5f7c against CI at 80f1f658 under an exact-head criterion; Omarchy's wasm32 evidence missing; `tasks/github.md` left out of the changed files; stale CI text; 323f5f7c's cancelled jobs misdescribed; #25 overstated; the T66a, T66b, T67 and T69b debt stale or misassigned. Round 2, FAIL on the working tree: the host clause named 354a7656, not 323f5f7c; T69b listed one of five open checks. Advisor (b): the text was written from memory, not from the records. Round 3, FAIL on the working tree: the table said verify reads `tasks/*.md` only for a warning, but `stories.py` and `stability.py` read `tasks/ch*.md`, `tasks/stability.md` and `tasks/signoffs/`. Pushed by the three-round rule.

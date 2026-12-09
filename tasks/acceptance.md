@@ -37,13 +37,13 @@ Count: 25 met, one met in part (O-02, on Linux zbus through gpui's Linux backend
 
 # Acceptance: the round of 2026-12-08 (T72a)
 
-Checked 2026-12-09 at `main`'s head `323f5f7c`. The commits after it change `TASKS.md` and `tasks/acceptance.md` alone; CI counts on the pushed head. The target is `TASKS.md`'s T76 detail: the 12-hour scan, every open issue and PR answered, merged or closed, `ely-gpui-pre` at its branch head, CI green.
+Checked 2026-12-09. `cargo verify` ran on the three hosts at `323f5f7c`. `git diff --name-only 323f5f7c 80f1f658` names `TASKS.md`, `tasks/acceptance.md` and `tasks/github.md`, and the commit carrying this table touches those files alone, so T72a's restated done line counts that run (a table cannot hold its own head's run). Sound for these three files: verify reads them only for a line-count warning that cannot fail it (`scripts/verify/src/main.rs:298-311`); its checks that can fail read other files under `tasks/` (`tasks/ch*.md`, `tasks/stability.md`, `tasks/signoffs/`). CI's three `gate` jobs run `cargo verify` at the head itself. CI counts on the head. The target is `TASKS.md`'s T76 detail: the 12-hour scan, every open issue and PR answered, merged or closed, `ely-gpui-pre` at its branch head, CI green.
 
 | Item | Evidence | Status |
 | --- | --- | --- |
 | Scan | Schedule `64945f9d`, cron `0 0,12 * * *`, active; its prompt's step 2 re-reads items waiting on an author every scan (`schedule_get`); run `af489d3a` finished success at 05:00Z; `tasks/github.md` holds its line; no other entry for this repository on the reachable computers (T62b) | Met |
 | #24 | Open issue; the fix is `ely-gpui-pre` 0a828137 (T69a to T69c); reply https://github.com/ELY-Open-Source/Ely-GPUI-Components/issues/24#issuecomment-7543664349; waits on the author's Windows 10 data (T69b's [!] gaps) | Open, waiting on the author |
-| #25 | Closed; soft wrap shipped (T70a [!], T70b [!], T70c); reply https://github.com/ELY-Open-Source/Ely-GPUI-Components/issues/25#issuecomment-7551846086 | Met, with [!] items |
+| #25 | Closed; soft wrap on `main`, unreleased (T70a [!], T70b [!], T70c); reply https://github.com/ELY-Open-Source/Ely-GPUI-Components/issues/25#issuecomment-7551846086 | Met, with [!] items |
 | #27 | Merged; reply https://github.com/ELY-Open-Source/Ely-GPUI-Components/pull/27#issuecomment-7537005762; T66a and T66b [!] | Met, with [!] items |
 | #28 | Merged; reply https://github.com/ELY-Open-Source/Ely-GPUI-Components/pull/28#issuecomment-7546123836; T67a [!], T67d waits on the owner | Met, with [!] items |
 | #30 | Merged (T73a); reply https://github.com/ELY-Open-Source/Ely-GPUI-Components/pull/30#issuecomment-7534251224 | Met |
@@ -52,22 +52,24 @@ Checked 2026-12-09 at `main`'s head `323f5f7c`. The commits after it change `TAS
 | #33 | Merged (T81); reply https://github.com/ELY-Open-Source/Ely-GPUI-Components/pull/33#issuecomment-7555103140 | Met |
 | #34 | Merged (T82); reply https://github.com/ELY-Open-Source/Ely-GPUI-Components/pull/34#issuecomment-7555103712 | Met |
 | `ely-gpui-pre` | The five `[patch.crates-io]` revs are `0a828137`, `git ls-remote`'s `0.3.16` head; `cargo search gpui-pre` gives 0.3.16, the pin. ElyOffice pins `0a828137`; ELYTerminal pins `0a828137` since its 2cf76316 (2026-12-09T17:07Z), ELYTerminal#152 closed | Met, all three share `0a828137` |
-| Mac (6632) | huacnlee cargo 0.103.0-2, rustc 1.100.1 with `wasm32-unknown-unknown` (re-added 2026-12-09), clean clone at `323f5f7c` equal to `origin/main`; `cargo verify` exit 0, the gallery drew both shots | Met |
-| Omarchy (6689) | huacnlee cargo 0.103.0-2, rustc 1.100.1, clean clone at `323f5f7c` equal to `origin/main`; `cargo verify` under `xvfb-run`, as CI runs it, exit 0, the gallery drew both shots | Met |
+| Mac (6632) | huacnlee cargo 0.103.0-2, rustc 1.100.1 with `wasm32-unknown-unknown` (re-added 2026-12-09), `cargo verify` at `323f5f7c` exit 0, the gallery drew both shots; the clone fast-forwarded to `80f1f658`, clean, equal to `origin/main` | Met |
+| Omarchy (6689) | huacnlee cargo 0.103.0-2, rustc 1.100.1 with `wasm32-unknown-unknown`; `cargo verify` at `323f5f7c` under `xvfb-run`, as CI runs it, exit 0, the gallery drew both shots; the clone fast-forwarded to `80f1f658`, clean, equal to `origin/main` | Met |
 | Windows | `cargo verify` on the remote Windows host (7884) at `323f5f7c`, exit 0 at 16:16:56Z, the gallery drew both shots | Met |
-| CI | Run 48351864557 on `a447c75e`, attempt 1: every job passed but `pixels (macos-latest)` and `msrv (macos-latest)`, cancelled, GitHub's macOS runner not acquired; attempt 2 reruns those two. Run 48340607349 on `323f5f7c`: `gate` on Linux and Windows, `api`, `semver`, `deny`, `msrv` on three, `bench` and `site` pass; `gate (macos-latest)` and `pixels (macos-latest)` cancelled, GitHub's runner not acquired. No run on `main` is green: `7ee6239b`, `f41b3980`, `40130186`, `b4cb53d9`, `c418fb47` and `e63fbbf0` failed. Known causes: T75a (`pixels (macos-latest)`, 信息不足), T78 (`bench`'s budget), T83 (`html_block`'s clock ceiling). A green run is one sample while those stand | Not met |
+| CI | `main`'s head `80f1f658` (the commits after `323f5f7c` change `TASKS.md`, `tasks/acceptance.md` and `tasks/github.md` alone): run 48366167411 success at attempt 2, every job; attempt 1 passed all but `gate (macos-latest)`, cancelled, GitHub's macOS runner not acquired. `a447c75e`: run 48351864557 success at attempt 3, the same cancellations rerun. Before them no run on `main` was green since `8fe74e9e`: `bench` (T78), `html_block`'s ceiling (T83), T70c's meant editor shots, and the macOS cancellations. One green run is one sample while T75a (信息不足), T78 and T83 stand | Met, one sample |
 
 Deviation: `cargo verify` ran on the lead's Windows for T70c, T75c, T80 to T82 and T67d, against the owner's order to use the remote host 7884. The head's run on 7884 covers those commits.
 
-The lead's open debt, first: T75a, `pixels (macos-latest)` moving 0.067% with no component code between two commits; cause unknown (信息不足); it keeps CI from green.
+The lead's open debt, first: T75a, `pixels (macos-latest)` moving 0.067% with no component code between two commits; cause unknown (信息不足); one green run on the head does not close it, and #31 stays open with it.
 
-[!] items, each past three review rounds:
+[!] items, each past three review rounds, copied from their records:
 
-- T66a: `CodeSelect::prepainted`'s rustdoc (`render/select.rs:415`) says any call outside the text's prepaint leaves no bounds; the trigger is accepting a layout before it has bounds.
-- T66b: `settle` (`render/select.rs:129`) leaves the seat's generation open until `Gather::finish`; a seat held past its frame can replace the drawn text or return the old wash.
-- T67, T67a: with `CSI > 3 u` a held Backspace, Tab or Enter sends one byte, since `keys.rs:269` returns the legacy byte on Press alone; kitty sends it on repeat too.
-- T69b: the resize guard reads the requested `is_resizable`, not the frame; a blurred PopUp without a titlebar gets the sizing frame subtracted from its bounds.
-- T70a: `Measured` lays a line out with the family's default style, not the inherited one; the wrap cache keys on text alone, so a note's font change keeps stale breaks.
-- T70b: wrap rows come from the last drawn frame; `select`'s reveal and the IME's bounds after an edit before the next draw read stale rows.
+- T66a (`TASKS.md:266`, `tasks/reviews.md:526`): round 3 FAIL at f99faacd: a code block under a hidden div keeps a layout with no bounds, so a press panics and Copy takes hidden code; a seat cloned past its frame stays writable until the next gather. T66b holds both.
+- T66b (`TASKS.md:269`, `tasks/reviews.md:530`): round 3 FAIL over c383ce9c: the refill path is closed for visible and hidden bodies; `prepainted`'s rustdoc names the wrong trigger for the panic (a layout accepted before it has bounds).
+- T67, T67a (`TASKS.md:271`): round 3 FAIL at 4b679de7: with `CSI > 3 u` a held Backspace, Tab or Enter sends one byte. T67e (`TASKS.md:276`) fixed it on `main`, round 1 PASS at 5d83c244.
+- T69b (`TASKS.md:281`, `:285`): the round-3 blocker, the popup guard, is fixed by T69c at `ely-gpui-pre` 0a828137 (`TASKS.md:286`). Still unresolved: the snapped before-and-after measurement and capture, a real edge drag, the fullscreen toggle, the backdrop flip while fullscreen or maximized on a real window (no input driver here), and Windows 10 (no host).
+- T70a (`TASKS.md:294`): round 3 FAIL on 7b6cafea: `Measured` lays the line out with the family's default weight and style while the drawn text inherits the window's style; the wrap cache keys on shown text and the matched pair, so a note whose font changes with the same words keeps stale breaks.
+- T70b (`TASKS.md:298`): round 3 FAIL on c2609586: rows come from the last drawn frame; after `set_text` or an edit before the next draw, `select`'s reveal and the IME's bounds read stale wrap starts.
+
+Restated: T72a's done line now takes host runs at a commit from which only `TASKS.md` and `tasks/` change to the head; changed 2026-12-09 after review round 1, since the old line could not be met.
 
 Waiting on the owner: T67d (a public field on gpui's input API, breaking `Keystroke` literals in three projects); T78 and T83 (fixed ceilings, which a model only proposes to loosen); the proposal on `markdown_read_2mib`'s 330 ms budget; the proposal on `ely-verify`'s missing `license` field.
