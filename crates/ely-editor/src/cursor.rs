@@ -34,7 +34,7 @@ impl Selection {
     }
 
     /// Moves the head, keeping the anchor when `extend`, or collapsing onto the head.
-    fn to(self, head: usize, extend: bool) -> Self {
+    pub(crate) fn to(self, head: usize, extend: bool) -> Self {
         Self {
             anchor: if extend { self.anchor } else { head },
             head,

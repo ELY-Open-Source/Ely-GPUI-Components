@@ -466,7 +466,7 @@ impl CodeEditor {
         }
         self.set_selections(chosen, cx);
         self.scroll
-            .scroll_to_item(self.primary_row(), ScrollStrategy::Center);
+            .scroll_to_item(self.primary_row(cx), ScrollStrategy::Center);
     }
 
     /// Replaces ranges of the text at once, as one undo step; read-only text refuses.

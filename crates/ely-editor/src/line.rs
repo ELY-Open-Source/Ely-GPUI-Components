@@ -229,6 +229,7 @@ impl CodeEditor {
             let end = if last { end } else { end.min(piece.end) };
             (end > start).then(|| {
                 div()
+                    .debug_selector(move || format!("editor-wash-{row}"))
                     .absolute()
                     .top_0()
                     .left(x(start))
@@ -345,6 +346,7 @@ impl CodeEditor {
             .any(|hunk| (hunk.line..hunk.line + hunk.added).contains(&line));
         let entity = cx.entity();
         let left = x(piece.start);
+        let cap = (piece.start, (!last).then_some(piece.end));
         let code = div()
             .id(("code", row))
             .relative()
@@ -390,18 +392,18 @@ impl CodeEditor {
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |editor, event: &MouseDownEvent, window, cx| {
-                    editor.press(line, event, window, cx)
+                    editor.press(line, cap, event, window, cx)
                 }),
             )
             .on_mouse_down(
                 MouseButton::Right,
                 cx.listener(move |editor, event: &MouseDownEvent, window, cx| {
-                    editor.secondary_press(line, event, window, cx)
+                    editor.secondary_press(line, cap, event, window, cx)
                 }),
             )
             .on_mouse_move(
                 cx.listener(move |editor, event: &MouseMoveEvent, window, cx| {
-                    editor.drag(line, event, window, cx)
+                    editor.drag(line, cap, event, window, cx)
                 }),
             );
         let cell = if first { Cell::Line(line) } else { Cell::Blank };
@@ -414,12 +416,13 @@ impl CodeEditor {
     pub(crate) fn press(
         &mut self,
         line: usize,
+        piece: (usize, Option<usize>),
         event: &MouseDownEvent,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         window.focus(&self.focus, cx);
-        let Some(at) = self.offset_in(line, event.position.x, window, cx) else {
+        let Some(at) = self.offset_in(line, piece, event.position.x, window, cx) else {
             return;
         };
         let chosen = match event.click_count {
@@ -463,12 +466,13 @@ impl CodeEditor {
     pub(crate) fn secondary_press(
         &mut self,
         line: usize,
+        piece: (usize, Option<usize>),
         event: &MouseDownEvent,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         window.focus(&self.focus, cx);
-        let Some(at) = self.offset_in(line, event.position.x, window, cx) else {
+        let Some(at) = self.offset_in(line, piece, event.position.x, window, cx) else {
             return;
         };
         let held = (self.selections.iter()).any(|selection| {
@@ -484,6 +488,7 @@ impl CodeEditor {
     pub(crate) fn drag(
         &mut self,
         line: usize,
+        piece: (usize, Option<usize>),
         event: &MouseMoveEvent,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -491,7 +496,7 @@ impl CodeEditor {
         if !self.dragging || !event.dragging() {
             return;
         }
-        let Some(at) = self.offset_in(line, event.position.x, window, cx) else {
+        let Some(at) = self.offset_in(line, piece, event.position.x, window, cx) else {
             return;
         };
         let mut all = self.selections.clone();

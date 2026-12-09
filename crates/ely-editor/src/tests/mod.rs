@@ -3,6 +3,7 @@ mod chinese;
 mod stale;
 mod wide;
 mod wrap;
+mod wrap_input;
 
 use std::{cell::Cell, rc::Rc, time::Duration};
 

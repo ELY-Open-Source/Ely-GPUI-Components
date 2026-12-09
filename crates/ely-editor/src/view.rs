@@ -372,7 +372,7 @@ impl Render for CodeEditor {
         self.metrics.line = line;
         self.metrics.size = pixels;
         // Typewriter: the caret's row centers as it moves.
-        let centered = (self.primary_row(), self.metrics.height, line);
+        let centered = (self.primary_row(cx), self.metrics.height, line);
         if self.options.typewriter && self.centered != Some(centered) {
             self.scroll
                 .scroll_to_item_strict(centered.0, ScrollStrategy::Center);

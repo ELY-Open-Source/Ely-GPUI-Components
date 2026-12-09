@@ -1,10 +1,10 @@
 use std::collections::HashMap;
 
-use gpui::{Context, ScrollStrategy};
+use gpui::{App, Context, ScrollStrategy};
 
 use super::{
     cursor::{Motion, Selection, merged, moved},
-    layout::{Row, hidden, rows},
+    layout::{Row, Shown, hidden, rows},
     state::CodeEditor,
     syntax::folds,
 };
@@ -14,10 +14,17 @@ impl CodeEditor {
     pub(crate) fn motion(&mut self, motion: Motion, extend: bool, cx: &mut Context<Self>) {
         let hide = hidden(self.buffer.lines(), &folds(&self.buffer), &self.folded);
         let vertical = matches!(motion, Motion::Up | Motion::Down | Motion::Page(_));
+        let edge = matches!(motion, Motion::LineStart | Motion::LineEnd);
         let moved: Vec<Selection> = self
             .selections
             .iter()
             .map(|selection| {
+                if self.options.wrap
+                    && (vertical || edge)
+                    && let Some(next) = self.row_motion(*selection, motion, extend, cx)
+                {
+                    return next;
+                }
                 let mut next = moved(&self.buffer, *selection, motion, extend);
                 while vertical && hide[self.buffer.line_of(next.head)] {
                     let again = moved(&self.buffer, next, motion, extend);
@@ -153,12 +160,91 @@ impl CodeEditor {
     }
 
     /// The row the primary cursor draws on, or the fold header above it when a fold hides it.
-    pub(crate) fn primary_row(&self) -> usize {
-        self.row_of(self.primary().head)
+    pub(crate) fn primary_row(&self, cx: &App) -> usize {
+        self.row_of(self.primary().head, cx)
+    }
+
+    /// Row `ix`'s line and the shown columns it starts and, when its line wraps on, ends at.
+    pub(crate) fn piece(&self, ix: usize) -> Option<(usize, usize, Option<usize>)> {
+        let (line, start) = match self.frame.rows.get(ix)? {
+            Row::Line(line) => (*line, 0),
+            Row::Wrap(line, start) => (*line, *start),
+            _ => return None,
+        };
+        let end = match self.frame.rows.get(ix + 1) {
+            Some(Row::Wrap(next, end)) if *next == line => Some(*end),
+            _ => None,
+        };
+        Some((line, start, end))
+    }
+
+    /// The shown column `offset` draws at on its line, notes counted.
+    pub(crate) fn shown_column(&self, offset: usize, cx: &App) -> usize {
+        let line = self.buffer.line_of(offset);
+        let text = self.row_text(line);
+        let shown = Shown::new(text, self.notes(line, cx), Vec::new());
+        shown.column(text, self.buffer.point(offset).1.min(text.len()))
+    }
+
+    /// The offset at shown `column` of row `ix`, kept within the row; a row that wraps ends before its boundary, which the next row draws.
+    fn row_offset(&self, ix: usize, column: usize, cx: &App) -> Option<usize> {
+        let (line, start, end) = self.piece(ix)?;
+        let text = self.row_text(line);
+        let shown = Shown::new(text, self.notes(line, cx), Vec::new());
+        let last = end.map_or(shown.text.chars().count(), |end| end - 1);
+        let column = column.max(start).min(last);
+        Some(self.buffer.offset(line, shown.back(text, column)))
+    }
+
+    /// Up, down, a page or a line edge over the rows wrapped lines draw; none where lines decide.
+    fn row_motion(
+        &self,
+        selection: Selection,
+        motion: Motion,
+        extend: bool,
+        cx: &App,
+    ) -> Option<Selection> {
+        let line = self.buffer.line_of(selection.head);
+        let column = self.shown_column(selection.head, cx);
+        let here = row_in(&self.frame.rows, line, column)?;
+        let (_, start, end) = self.piece(here)?;
+        let steps = match motion {
+            Motion::Up => -1,
+            Motion::Down => 1,
+            Motion::Page(lines) => lines,
+            // A further row's start, then the line's; a wrapping row's end, then the line's.
+            Motion::LineStart if start > 0 && column > start => {
+                return Some(selection.to(self.row_offset(here, start, cx)?, extend));
+            }
+            Motion::LineEnd => {
+                let end = end.filter(|end| column + 1 < *end)?;
+                return Some(selection.to(self.row_offset(here, end - 1, cx)?, extend));
+            }
+            _ => return None,
+        };
+        let texts: Vec<usize> = (0..self.frame.rows.len())
+            .filter(|ix| self.piece(*ix).is_some())
+            .collect();
+        let from = texts.iter().position(|ix| *ix == here)? as isize;
+        let goal = selection.goal.unwrap_or(column - start);
+        let offset = match usize::try_from(from + steps) {
+            Err(_) => 0,
+            Ok(target) => match texts.get(target) {
+                Some(ix) => {
+                    let (_, start, _) = self.piece(*ix)?;
+                    self.row_offset(*ix, start + goal, cx)?
+                }
+                None => self.buffer.len(),
+            },
+        };
+        Some(Selection {
+            goal: Some(goal),
+            ..selection.to(offset, extend)
+        })
     }
 
     /// The row `offset` draws on, or the fold header above it when a fold hides it.
-    fn row_of(&self, offset: usize) -> usize {
+    fn row_of(&self, offset: usize, cx: &App) -> usize {
         let line = self.buffer.line_of(offset);
         let hide = hidden(self.buffer.lines(), &folds(&self.buffer), &self.folded);
         // Lines wrap as the last frame drew them.
@@ -168,12 +254,15 @@ impl CodeEditor {
                 wrapped.entry(*line).or_default().push(*start);
             }
         }
-        rows(&self.buffer, &hide, &self.marks, |line| {
+        let all = rows(&self.buffer, &hide, &self.marks, |line| {
             wrapped.remove(&line).unwrap_or_default()
-        })
-        .iter()
-        .rposition(|row| matches!(row, Row::Line(shown) if *shown <= line))
-        .unwrap_or(0)
+        });
+        row_in(&all, line, self.shown_column(offset, cx))
+            .or_else(|| {
+                all.iter()
+                    .rposition(|row| matches!(row, Row::Line(shown) if *shown <= line))
+            })
+            .unwrap_or(0)
             + self.pad
     }
 
@@ -184,7 +273,7 @@ impl CodeEditor {
         } else {
             ScrollStrategy::Top
         };
-        self.scroll.scroll_to_item(self.primary_row(), strategy);
+        self.scroll.scroll_to_item(self.primary_row(cx), strategy);
         cx.notify();
     }
 
@@ -192,7 +281,16 @@ impl CodeEditor {
     pub fn center_on(&mut self, offset: usize, cx: &mut Context<Self>) {
         let offset = offset.min(self.buffer.len());
         self.scroll
-            .scroll_to_item_strict(self.row_of(offset), ScrollStrategy::Center);
+            .scroll_to_item_strict(self.row_of(offset, cx), ScrollStrategy::Center);
         cx.notify();
     }
+}
+
+/// The row of `line` that holds shown `column`: its last row starting at or before it.
+pub(crate) fn row_in(rows: &[Row], line: usize, column: usize) -> Option<usize> {
+    rows.iter().rposition(|row| match row {
+        Row::Line(at) => *at == line,
+        Row::Wrap(at, start) => *at == line && *start <= column,
+        _ => false,
+    })
 }

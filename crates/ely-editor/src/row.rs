@@ -28,14 +28,9 @@ impl CodeEditor {
             _ => base,
         };
         match self.frame.rows[ix] {
-            Row::Line(line) | Row::Wrap(line, _) => {
-                let start = match self.frame.rows[ix] {
-                    Row::Wrap(_, start) => start,
-                    _ => 0,
-                };
-                let end = match self.frame.rows.get(ix + 1) {
-                    Some(Row::Wrap(next, end)) if *next == line => Some(*end),
-                    _ => None,
+            Row::Line(_) | Row::Wrap(..) => {
+                let Some((line, start, end)) = self.piece(ix) else {
+                    return base.into_any_element();
                 };
                 let base = match self.options.focus_line && line != caret {
                     true => base.opacity(FADED),

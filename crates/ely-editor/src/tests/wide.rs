@@ -20,7 +20,7 @@ fn a_wide_character_moves_the_caret_by_its_width(cx: &mut TestAppContext) {
     assert!(off.abs() < gpui::px(0.01), "{start:?} {wide:?} {narrow:?}");
     let at = editor.update_in(cx, |editor, window, cx| {
         let left = editor.metrics.left;
-        editor.offset_in(0, left + (wide - start) * 0.9, window, cx)
+        editor.offset_in(0, (0, None), left + (wide - start) * 0.9, window, cx)
     });
     assert_eq!(at, Some("😄".len()), "a press near its end lands after it");
 }
@@ -39,7 +39,13 @@ fn a_press_on_the_last_character_takes_its_nearer_edge(cx: &mut TestAppContext) 
                 };
                 let (start, from, to) = (x(0), x(last), x(text.encode_utf16().count()));
                 let left = editor.metrics.left;
-                editor.offset_in(0, left + from - start + (to - from) * share, window, cx)
+                editor.offset_in(
+                    0,
+                    (0, None),
+                    left + from - start + (to - from) * share,
+                    window,
+                    cx,
+                )
             })
         };
         assert_eq!(at(0.1, cx), Some(last), "{text}: near its start");
