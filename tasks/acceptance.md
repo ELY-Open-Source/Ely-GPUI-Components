@@ -34,3 +34,27 @@ Checked 2026-10-26 at `d77a171`. Each row names the acceptance test from OPTIMIZ
 | O-28 | README has the section; its links work | "How it is built" in README; `scripts/links.py` checks every relative link in the gate | F3 | Met |
 
 Count: 25 met, one met in part (O-02, on Linux zbus through gpui's Linux backend), two open: O-07 on erweixin/RaTeX#179 and fancy-regex#291, O-27 on the owner's sign-off.
+
+# Acceptance: the round of 2026-12-08 (T72a)
+
+Checked 2026-12-09 at `main`'s head `323f5f7c`. The target is `TASKS.md`'s T76 detail: the 12-hour scan, every open issue and PR answered, merged or closed, `ely-gpui-pre` at its branch head, CI green.
+
+| Item | Evidence | Status |
+| --- | --- | --- |
+| Scan | Schedule `64945f9d`, cron `0 0,12 * * *`, active; run `af489d3a` finished success at 05:00Z; `tasks/github.md` holds its line; no other entry for this repository on the reachable computers (T62b) | Met |
+| #24 | Open issue; the fix is `ely-gpui-pre` 0a828137 (T69a to T69c); reply https://github.com/ELY-Open-Source/Ely-GPUI-Components/issues/24#issuecomment-7543664349; waits on the author's Windows 10 data (T69b's [!] gaps) | Open, waiting on the author |
+| #25 | Closed; soft wrap shipped (T70a, T70b [!], T70c); reply https://github.com/ELY-Open-Source/Ely-GPUI-Components/issues/25#issuecomment-7551846086 | Met |
+| #27 | Merged; reply https://github.com/ELY-Open-Source/Ely-GPUI-Components/pull/27#issuecomment-7537005762; T66a and T66b [!] | Met, with [!] items |
+| #28 | Merged; reply https://github.com/ELY-Open-Source/Ely-GPUI-Components/pull/28#issuecomment-7546123836; T67a [!], T67d waits on the owner | Met, with [!] items |
+| #30 | Merged (T73a); reply https://github.com/ELY-Open-Source/Ely-GPUI-Components/pull/30#issuecomment-7534251224 | Met |
+| #31 | Open draft, the lead's own T75a diagnostic; no author to answer | Open (T75a, 信息不足) |
+| #32 | Merged (T80); reply https://github.com/ELY-Open-Source/Ely-GPUI-Components/pull/32#issuecomment-7555102603 | Met |
+| #33 | Merged (T81); reply https://github.com/ELY-Open-Source/Ely-GPUI-Components/pull/33#issuecomment-7555103140 | Met |
+| #34 | Merged (T82); reply https://github.com/ELY-Open-Source/Ely-GPUI-Components/pull/34#issuecomment-7555103712 | Met |
+| `ely-gpui-pre` | The five `[patch.crates-io]` revs are `0a828137`, `git ls-remote`'s `0.3.16` head; `cargo search gpui-pre` gives 0.3.16, the pin. ElyOffice pins `0a828137`; ELYTerminal pins `744f50fa`, told in ELYTerminal#152, open | Met here; ELYTerminal lags |
+| Mac (6632) | huacnlee cargo 0.103.0-2, rustc 1.100.1 with `wasm32-unknown-unknown` (re-added 2026-12-09), clean clone at `323f5f7c` equal to `origin/main`; `cargo verify` exit 0, the gallery drew both shots | Met |
+| Omarchy (6689) | huacnlee cargo 0.103.0-2, rustc 1.100.1, clean clone at `323f5f7c` equal to `origin/main`; `cargo verify` under `xvfb-run`, as CI runs it, exit 0, the gallery drew both shots | Met |
+| Windows | `cargo verify` on the remote Windows host (7884) at `323f5f7c`, exit 0 at 16:16:56Z, the gallery drew both shots | Met |
+| CI on `323f5f7c` | Run 48340607349: `gate` on Linux and Windows, `api`, `semver`, `deny`, `msrv` on three, `bench` and `site` pass; `gate (macos-latest)` and `pixels (macos-latest)` were cancelled, GitHub's runner not acquired | Pending a rerun |
+
+Waiting on the owner: T67d (gpui's input API), T78 and T83 (fixed ceilings a model only proposes to loosen).
