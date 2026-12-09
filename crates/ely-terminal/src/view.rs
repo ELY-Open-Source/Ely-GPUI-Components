@@ -136,13 +136,7 @@ impl Terminal {
         title: SharedString,
         cx: &mut Context<Self>,
     ) -> Self {
-        let Session {
-            term,
-            pty,
-            mut events,
-            #[cfg(all(test, target_os = "linux"))]
-            child,
-        } = session;
+        let mut events = session.events;
         let task = cx.spawn(async move |this, cx| {
             while let Some(first) = events.next().await {
                 let mut batch = vec![first];
@@ -158,8 +152,8 @@ impl Terminal {
             }
         });
         Self {
-            term,
-            pty,
+            term: session.term,
+            pty: session.pty,
             focus: cx.focus_handle().tab_stop(true),
             title,
             exited: None,
@@ -176,7 +170,7 @@ impl Terminal {
             #[cfg(test)]
             sent: Vec::new(),
             #[cfg(all(test, target_os = "linux"))]
-            child,
+            child: session.child,
             focus_in: None,
             focus_out: None,
             bell: None,
