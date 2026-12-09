@@ -2,7 +2,7 @@ use ely_gpui_component::misc::{IframeEmbed, WebSource, WebView};
 use gpui::{App, IntoElement, ParentElement, Styled, div, px};
 
 use crate::probe::probe;
-use crate::ui::{blocked, section};
+use crate::ui::{blocked, live, section};
 
 const PAGE: &str = r#"<!doctype html>
 <meta charset="utf-8">
@@ -34,18 +34,7 @@ pub fn render(cx: &App) -> impl IntoElement + use<> {
                     .child(WebView::new("web", WebSource::Html(PAGE.into()))),
             )),
         )
-        .child(
-            section(
-                "IframeEmbed / EmbedCard",
-                "A page from another address in a frame of its own, with Open in browser. EmbedCard is chat::LinkPreviewCard, shown on the AI Chat page.",
-                cx,
-            )
-            .child(div().w(px(480.0)).child(IframeEmbed::new(
-                "iframe",
-                "https://example.com",
-                16.0 / 9.0,
-            ))),
-        )
+        .child(iframe(cx))
         .child(
             section(
                 "PrintButton · ShareSheet",
@@ -57,4 +46,21 @@ pub fn render(cx: &App) -> impl IntoElement + use<> {
                 cx,
             )),
         )
+}
+
+/// A page from the network, so a still capture draws its header alone.
+fn iframe(cx: &App) -> impl IntoElement + use<> {
+    let section = section(
+        "IframeEmbed / EmbedCard",
+        "A page from another address in a frame of its own, with Open in browser. EmbedCard is chat::LinkPreviewCard, shown on the AI Chat page.",
+        cx,
+    );
+    if !live("IframeEmbed / EmbedCard", cx) {
+        return section;
+    }
+    section.child(div().w(px(480.0)).child(IframeEmbed::new(
+        "iframe",
+        "https://example.com",
+        16.0 / 9.0,
+    )))
 }
