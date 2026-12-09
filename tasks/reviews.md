@@ -556,3 +556,9 @@ Round 1, PASS at 5d83c244: under flags 3 an unmodified Enter, Tab and Backspace 
 ## T79, 2026-12-09
 
 - Round 1, 3596a15e: PASS. `api/ely-terminal.txt:177` is the signature `scripts/api.py` printed on run 48268170456, at its place; `git diff --unified=0 2d6fb87b 3596a15e -- api/` adds that line alone; the TASKS line names `input.rs:375`. Linux proof: `api` on run 48272478733.
+
+## T70a, 2026-12-09
+
+- Round 1, df61a1ff: FAIL. A further row drew its cut text from column 0, so its origin went negative; the wrap counted characters from the line's start at each boundary, quadratic, and wrapped every line again each frame. Fixed in fdbfaed8.
+- Round 2, fdbfaed8: FAIL. Each piece was shaped on its own while carets and washes came from the whole line; DirectWrite's tab stops count from each layout's start, so "abc	Z" wrapped before the tab put Z's caret three columns off. Advisor (b): one layout per line, option A. Fixed in 7b6cafea.
+- Round 3, 7b6cafea: FAIL, so `[!]`. `Measured` builds its font from the family alone while the drawn `StyledText` inherits the window's text style, so an italic parent shapes wider than the layout that set breaks, clips and carets (`measure.rs:25`, `line.rs:364`). The wrap cache keys on shown text and the matched pair, so a note that changes font, an inlay replaced by ghost text of the same words, keeps stale breaks (`view.rs:350`).
