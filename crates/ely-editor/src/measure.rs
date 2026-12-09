@@ -91,8 +91,14 @@ impl Measured {
 /// The shown columns each further row of `text` starts at, wrapped by gpui at `width`.
 pub(crate) fn wraps(text: &str, width: Pixels, wrapper: &mut LineWrapper) -> Vec<usize> {
     let fragments = [LineFragment::text(text)];
+    // Boundaries rise, so each counts on from the one before: every byte once.
+    let (mut byte, mut column) = (0, 0);
     wrapper
         .wrap_line(&fragments, width, IndentAdjustment::NoIndent)
-        .map(|boundary| text[..boundary.ix].chars().count())
+        .map(|boundary| {
+            column += text[byte..boundary.ix].chars().count();
+            byte = boundary.ix;
+            column
+        })
         .collect()
 }

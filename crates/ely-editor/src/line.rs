@@ -288,7 +288,7 @@ impl CodeEditor {
             div()
                 .absolute()
                 .top_0()
-                .left(x(0))
+                .left(x(piece.start))
                 .h(height)
                 .line_height(height)
                 .whitespace_nowrap()
@@ -326,7 +326,8 @@ impl CodeEditor {
             .iter()
             .any(|hunk| (hunk.line..hunk.line + hunk.added).contains(&line));
         let entity = cx.entity();
-        let left = x(0);
+        // The piece is cut, so its text starts at the piece's own column.
+        let left = x(piece.start);
         let code = div()
             .id(("code", row))
             .relative()
@@ -340,6 +341,7 @@ impl CodeEditor {
             .children(rulers)
             .child(
                 div()
+                    .debug_selector(move || format!("editor-text-{row}"))
                     .absolute()
                     .top_0()
                     .left(left)

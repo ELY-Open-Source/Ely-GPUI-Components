@@ -81,3 +81,39 @@ fn off_keeps_a_long_line_on_its_one_row(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(rows(&editor, cx), [Row::Line(0)], "off again, one row");
 }
+
+#[gpui::test]
+fn each_row_of_a_wrapped_line_draws_from_the_text_edge(cx: &mut TestAppContext) {
+    let (editor, cx) = editor(&"测".repeat(1200), cx);
+    editor.update(cx, |editor, cx| editor.set_soft_wrap(true, cx));
+    cx.run_until_parked();
+    let count = editor.update(cx, |editor, _| editor.frame.rows.len());
+    assert!(count > 2, "the line takes {count} rows");
+    let left = |row: usize, cx: &mut VisualTestContext| {
+        let selector: &'static str = Box::leak(format!("editor-text-{row}").into_boxed_str());
+        cx.debug_bounds(selector).expect("a drawn row").origin.x
+    };
+    let first = left(0, cx);
+    for row in 1..count {
+        assert_eq!(left(row, cx), first, "row {row} starts where row 0 does");
+    }
+}
+
+#[gpui::test]
+fn a_new_text_wraps_afresh(cx: &mut TestAppContext) {
+    let (editor, cx) = editor(&"word ".repeat(100), cx);
+    editor.update(cx, |editor, cx| editor.set_soft_wrap(true, cx));
+    cx.run_until_parked();
+    let before = edges(&editor, cx);
+    editor.update(cx, |editor, cx| editor.set_text("ab ".repeat(200), cx));
+    cx.run_until_parked();
+    let after = edges(&editor, cx);
+    assert_ne!(before, after, "the kept wrap went with its text");
+    assert!(
+        after[1..after.len() - 1].iter().all(|at| at % 3 == 0),
+        "{after:?}"
+    );
+    editor.update(cx, |editor, cx| editor.set_text("short", cx));
+    cx.run_until_parked();
+    assert_eq!(edges(&editor, cx), [0, 5], "a short line keeps one row");
+}

@@ -1,10 +1,10 @@
-use std::ops::Range;
+use std::{collections::HashMap, mem, ops::Range};
 
 use gpui::{
     AnyElement, Bounds, Context, ElementInputHandler, InteractiveElement, IntoElement, MouseButton,
     MouseDownEvent, MouseMoveEvent, ParentElement, Pixels, Render, Role, ScrollHandle,
-    ScrollStrategy, StatefulInteractiveElement, Styled, StyledText, Window, canvas, div, fill,
-    font, point, size, uniform_list,
+    ScrollStrategy, SharedString, StatefulInteractiveElement, Styled, StyledText, Window, canvas,
+    div, fill, font, point, size, uniform_list,
 };
 
 use super::{
@@ -34,6 +34,10 @@ pub(crate) struct Frame {
     pub stamp: u64,
     /// The minimap's box, from its last paint.
     pub minimap: Bounds<Pixels>,
+    /// Each wrapped line's shown text and where its further rows start, at `wrap_key`.
+    pub wrapped: HashMap<usize, (SharedString, Vec<usize>)>,
+    /// The wrap width, font size and family `wrapped` was laid out at.
+    pub wrap_key: (Pixels, Pixels, SharedString),
 }
 
 /// Lines of code a row's height holds, as leading.
@@ -316,19 +320,26 @@ impl Render for CodeEditor {
                 .text_system()
                 .line_wrapper(font(mono_family.clone()), pixels)
         });
+        // A line wraps again only when its shown text or the key changed.
+        let wrap_key = (width, pixels, mono_family.clone());
+        let mut earlier = mem::take(&mut self.frame.wrapped);
+        if self.frame.wrap_key != wrap_key {
+            earlier.clear();
+        }
+        let mut wrapped = HashMap::new();
         let mut shown = vec![Row::Room; self.pad];
-        shown.extend(rows(
-            &self.buffer,
-            &hide,
-            &self.marks,
-            |line| match wrapper.as_mut() {
-                Some(wrapper) => {
-                    let line = Shown::new(self.row_text(line), self.notes(line, cx), Vec::new());
-                    wraps(&line.text, width, wrapper)
-                }
-                None => Vec::new(),
-            },
-        ));
+        shown.extend(rows(&self.buffer, &hide, &self.marks, |line| {
+            let Some(wrapper) = wrapper.as_mut() else {
+                return Vec::new();
+            };
+            let text = Shown::new(self.row_text(line), self.notes(line, cx), Vec::new()).text;
+            let starts = match earlier.remove(&line) {
+                Some((was, starts)) if was == text => starts,
+                _ => wraps(&text, width, wrapper),
+            };
+            wrapped.insert(line, (text, starts.clone()));
+            starts
+        }));
         shown.extend(std::iter::repeat_n(Row::Room, self.pad));
         self.frame = Frame {
             rows: shown,
@@ -340,6 +351,8 @@ impl Render for CodeEditor {
             occurrences,
             stamp: self.buffer.stamp(),
             minimap,
+            wrapped,
+            wrap_key,
         };
         self.metrics.advance = advance;
         self.metrics.line = line;
