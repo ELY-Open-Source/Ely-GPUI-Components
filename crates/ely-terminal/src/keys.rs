@@ -266,11 +266,12 @@ fn kitty(keystroke: &Keystroke, mode: TermMode, event: Event) -> Option<Vec<u8>>
         "backspace" => Some(127_u32),
         _ => None,
     } {
-        if modifiers == 1 && !all {
-            return (event == Event::Press).then(|| vec![code as u8]);
-        }
-        if !all && event != Event::Press {
+        // Without all keys as escapes they have no release, so `reset` still types after a crash.
+        if !all && event == Event::Release {
             return None;
+        }
+        if modifiers == 1 && !all {
+            return Some(vec![code as u8]);
         }
         return Some(kitty_escape(
             code,
@@ -682,6 +683,22 @@ mod tests {
             bytes(&parse("ctrl-a"), no_events, Event::Repeat),
             Some(b"\x1b[97;5u".to_vec()),
             "a repeat looks like a press"
+        );
+    }
+
+    #[test]
+    fn enter_tab_and_backspace_repeat_under_event_types() {
+        let flags = TermMode::DISAMBIGUATE_ESC_CODES | TermMode::REPORT_EVENT_TYPES;
+        for (key, byte) in [("enter", b"\r"), ("tab", b"\t"), ("backspace", b"\x7f")] {
+            let sent = |event| bytes(&parse(key), flags, event);
+            assert_eq!(sent(Event::Press), Some(byte.to_vec()), "{key} pressed");
+            assert_eq!(sent(Event::Repeat), Some(byte.to_vec()), "{key} held");
+            assert_eq!(sent(Event::Release), None, "{key} released");
+        }
+        assert_eq!(
+            bytes(&parse("shift-enter"), flags, Event::Repeat),
+            Some(b"\x1b[13;2:2u".to_vec()),
+            "a modified one repeats as a key"
         );
     }
 
