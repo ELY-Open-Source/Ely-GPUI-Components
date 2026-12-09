@@ -216,7 +216,7 @@ Per-component lines live in `tasks/`. Tags there:
 - [ ] T78 CI · `bench`'s absolute budget fails on a slow runner: `markdown_read_2mib` 345.08 ms (run 48217264025, 0cbcd0c0) and 346.83 ms (run 48254561978, 2873c71f) over its 330 ms, base equally slow (-0.2%, +0.2%); passing runs read 212 to 293 ms. Waits on the owner: the fix loosens a check (the budget, or the worst run against it), which a model only proposes.
 - [x] T76 Takeover · the scan's schedule bound to the lead session of 2026-12-08; the round of 2026-12-07's open items finished by the lead on `main`
 - [x] T77 CI · `deny` fails on `5c8e02f9`: crates.io yanked serde 1.0.229
-- [ ] T79 CI · `api` fails on `2d6fb87b` (run 48268170456): #28's `Terminal` gained `accepts_text_input` from gpui's `EntityInputHandler`, and `api/ely-terminal.txt` was not written. The line goes in where `scripts/api.py`'s diff puts it, line 177.
+- [x] T79 (review round 1 PASS at 3596a15e; CI's `api` on it is run 48272478733) CI · `api` fails on `2d6fb87b` (run 48268170456): #28's `Terminal` gained `accepts_text_input` from gpui's `EntityInputHandler`, and `api/ely-terminal.txt` was not written. The line goes in where `scripts/api.py`'s diff puts it, line 177.
 
 ## T76 detail
 

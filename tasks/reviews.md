@@ -552,3 +552,7 @@ Merged PR #28's head adfacc42 as 56fadde3; e0bd6469 made the older mouse reports
 ## T67e, 2026-12-09 (reviewer: codex gpt-6.2-sol, high)
 
 Round 1, PASS at 5d83c244: under flags 3 an unmodified Enter, Tab and Backspace send CR, HT and DEL on press and repeat and nothing on release; a modified one repeats as a key. Modified releases follow kitty's protocol note, not its encoder, which sends Shift-Enter's release (`CSI 13;2:3u`) under flags 3.
+
+## T79, 2026-12-09
+
+- Round 1, 3596a15e: PASS. `api/ely-terminal.txt:177` is the signature `scripts/api.py` printed on run 48268170456, at its place; `git diff --unified=0 2d6fb87b 3596a15e -- api/` adds that line alone; the TASKS line names `input.rs:375`. Linux proof: `api` on run 48272478733.
