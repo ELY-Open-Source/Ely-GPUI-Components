@@ -33,14 +33,14 @@ pub(crate) struct Look {
 fn font(style: &Style, base: &Font) -> Font {
     Font {
         weight: if style.bold {
-            FontWeight::BOLD
+            FontWeight((base.weight.0 + 300.0).min(FontWeight::BLACK.0))
         } else {
-            FontWeight::NORMAL
+            base.weight
         },
         style: if style.italic {
             FontStyle::Italic
         } else {
-            FontStyle::Normal
+            base.style
         },
         ..base.clone()
     }
@@ -183,4 +183,57 @@ pub(crate) fn grid(
         },
     )
     .size_full()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn style(bold: bool, italic: bool) -> Style {
+        Style {
+            fg: gpui::black(),
+            bg: None,
+            bold,
+            italic,
+            underline: false,
+            strike: false,
+        }
+    }
+
+    fn base(weight: f32, style: FontStyle) -> Font {
+        Font {
+            weight: FontWeight(weight),
+            style,
+            ..Font::default()
+        }
+    }
+
+    #[test]
+    fn bold_prints_heavier_than_the_base_font() {
+        let run = font(&style(true, false), &base(300.0, FontStyle::Normal));
+        assert_eq!(run.weight, FontWeight(600.0), "300 bolds as 600, not 700");
+        let run = font(&style(true, false), &base(400.0, FontStyle::Normal));
+        assert_eq!(run.weight, FontWeight::BOLD, "400 bolds as 700, as before");
+    }
+
+    #[test]
+    fn bold_stops_at_black() {
+        let run = font(&style(true, false), &base(800.0, FontStyle::Normal));
+        assert_eq!(run.weight, FontWeight::BLACK);
+        let run = font(&style(true, false), &base(900.0, FontStyle::Normal));
+        assert_eq!(run.weight, FontWeight::BLACK);
+    }
+
+    #[test]
+    fn a_run_that_is_not_italic_keeps_the_base_style() {
+        let run = font(&style(false, false), &base(300.0, FontStyle::Italic));
+        assert_eq!(run.style, FontStyle::Italic, "the base face stays italic");
+        assert_eq!(run.weight, FontWeight(300.0), "and keeps its weight");
+        let run = font(&style(false, true), &base(300.0, FontStyle::Normal));
+        assert_eq!(
+            run.style,
+            FontStyle::Italic,
+            "an italic run asks for italic"
+        );
+    }
 }
