@@ -119,28 +119,6 @@ pub fn stack(spans: Vec<(Range<usize>, HighlightStyle)>) -> Vec<(Range<usize>, H
         .collect()
 }
 
-/// The text and styles of `columns` of a drawn line, styles counted from the cut.
-pub(crate) fn cut(
-    text: &str,
-    styles: &[(Range<usize>, HighlightStyle)],
-    columns: Range<usize>,
-) -> (SharedString, Vec<(Range<usize>, HighlightStyle)>) {
-    let byte = |column: usize| {
-        text.char_indices()
-            .nth(column)
-            .map_or(text.len(), |(at, _)| at)
-    };
-    let (start, end) = (byte(columns.start), byte(columns.end));
-    let styles = styles
-        .iter()
-        .filter_map(|(range, style)| {
-            let kept = range.start.max(start)..range.end.min(end);
-            (kept.start < kept.end).then(|| (kept.start - start..kept.end - start, *style))
-        })
-        .collect();
-    (text[start..end].to_string().into(), styles)
-}
-
 /// A line as drawn: its text with notes set in, their styles, and where each note went.
 pub(crate) struct Shown {
     pub text: SharedString,
@@ -266,16 +244,6 @@ mod tests {
             ]
         );
         assert_eq!(around(&[(0, 4), (1, 2)], 2, 3), [0, 1]);
-    }
-
-    #[test]
-    fn a_cut_keeps_its_columns_and_the_styles_over_them() {
-        let red = HighlightStyle::from(gpui::hsla(0.0, 1.0, 0.5, 1.0));
-        let (text, styles) = cut("ab测cd", &[(1..5, red), (5..7, red)], 2..4);
-        assert_eq!(text.as_ref(), "测c");
-        assert_eq!(styles, [(0..3, red), (3..4, red)]);
-        let (whole, kept) = cut("ab", &[(0..2, red)], 0..2);
-        assert_eq!((whole.as_ref(), kept), ("ab", vec![(0..2, red)]));
     }
 
     #[test]

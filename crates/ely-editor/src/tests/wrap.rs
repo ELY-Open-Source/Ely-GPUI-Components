@@ -1,12 +1,12 @@
 //! Soft wrap: a long line goes on in further rows, each within the view's width.
 
-use gpui::{Entity, TestAppContext, VisualTestContext};
+use gpui::{Entity, Pixels, TestAppContext, VisualTestContext, px};
 
 use super::{
     super::{
         CodeEditor,
         layout::{Row, Shown},
-        measure::Measured,
+        measure::{Measured, Stop, breaks},
     },
     editor,
 };
@@ -46,9 +46,15 @@ fn each_row_of_a_wrapped_line_fits_the_view(cx: &mut TestAppContext) {
             let family = cx.theme().mono_family.clone();
             let (size, advance) = (editor.metrics.size, editor.frame.advance);
             let measured = Measured::new(&shown, family, size, advance, window);
+            let chars: Vec<char> = shown.text.chars().collect();
             for pair in edges.windows(2) {
                 assert!(pair[0] < pair[1], "{:.12}: an empty row at {pair:?}", text);
-                let drawn = measured.x(pair[1]) - measured.x(pair[0]);
+                // Whitespace at a row's end may hang past the width.
+                let mut end = pair[1];
+                while end > pair[0] && chars[end - 1].is_whitespace() {
+                    end -= 1;
+                }
+                let drawn = measured.x(end) - measured.x(pair[0]);
                 assert!(
                     drawn <= width,
                     "{:.12}: {pair:?} draws {drawn:?} in {width:?}",
@@ -83,20 +89,69 @@ fn off_keeps_a_long_line_on_its_one_row(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn each_row_of_a_wrapped_line_draws_from_the_text_edge(cx: &mut TestAppContext) {
-    let (editor, cx) = editor(&"测".repeat(1200), cx);
+fn each_row_draws_its_glyphs_where_its_carets_stand(cx: &mut TestAppContext) {
+    let (editor, cx) = editor(&"ab	测cd ".repeat(300), cx);
     editor.update(cx, |editor, cx| editor.set_soft_wrap(true, cx));
     cx.run_until_parked();
-    let count = editor.update(cx, |editor, _| editor.frame.rows.len());
-    assert!(count > 2, "the line takes {count} rows");
+    let rows = editor.update(cx, |editor, _| editor.frame.rows.clone());
     let left = |row: usize, cx: &mut VisualTestContext| {
         let selector: &'static str = Box::leak(format!("editor-text-{row}").into_boxed_str());
-        cx.debug_bounds(selector).expect("a drawn row").origin.x
+        cx.debug_bounds(selector).map(|bounds| bounds.origin.x)
     };
-    let first = left(0, cx);
-    for row in 1..count {
-        assert_eq!(left(row, cx), first, "row {row} starts where row 0 does");
+    let first = left(0, cx).expect("row 0 drawn");
+    let mut checked = 0;
+    for (row, at) in rows.iter().enumerate() {
+        let (Row::Wrap(0, start), Some(origin)) = (at, left(row, cx)) else {
+            continue;
+        };
+        // A caret at column c stands at the row's edge plus x(c) less x(start); glyph c, at the layout's origin plus x(c).
+        let shift = editor.update_in(cx, |editor, window, cx| {
+            let shown = Shown::new(
+                editor.row_text(0),
+                editor.notes(0, cx),
+                editor.styles(0, cx),
+            );
+            let family = cx.theme().mono_family.clone();
+            let (size, advance) = (editor.metrics.size, editor.frame.advance);
+            Measured::new(&shown, family, size, advance, window).x(*start)
+        });
+        // Origins snap to device pixels.
+        let off = (origin - (first - shift)).abs();
+        assert!(off < px(0.5), "row {row} from column {start}: {off:?} off");
+        checked += 1;
     }
+    assert!(checked > 1, "{checked} further rows drawn");
+}
+
+#[test]
+fn breaks_follow_the_layout_not_one_width_per_character() {
+    let stops = |xs: &[f32]| -> Vec<Stop> {
+        let text = "ab	cd";
+        let before = |column: usize| text.chars().nth(column.wrapping_sub(1));
+        xs.iter()
+            .enumerate()
+            .map(|(column, x)| Stop {
+                column,
+                x: px(*x),
+                after_space: column > 0 && before(column).is_some_and(char::is_whitespace),
+            })
+            .collect()
+    };
+    let width: Pixels = px(5.0);
+    // The tab reaches its stop at 4, so "ab	cd" is 6 wide.
+    assert_eq!(breaks(&stops(&[0.0, 1.0, 2.0, 4.0, 5.0, 6.0]), width), [3]);
+    // Counted one advance a character, it would seem to fit.
+    assert!(breaks(&stops(&[0.0, 1.0, 2.0, 3.0, 4.0, 5.0]), width).is_empty());
+    let wide = [0.0, 30.0, 60.0].map(|x| Stop {
+        column: (x / 30.0) as usize,
+        x: px(x),
+        after_space: false,
+    });
+    assert_eq!(
+        breaks(&wide, px(20.0)),
+        [1],
+        "a glyph wider than the row keeps a row"
+    );
 }
 
 #[gpui::test]

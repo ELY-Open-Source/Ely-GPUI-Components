@@ -2,14 +2,14 @@ use std::ops::Range;
 
 use gpui::{
     AnyElement, Context, FontWeight, HighlightStyle, InteractiveElement, IntoElement, MouseButton,
-    MouseDownEvent, MouseMoveEvent, ParentElement, Stateful, Styled, StyledText, UnderlineStyle,
-    Window, canvas, div, prelude::*,
+    MouseDownEvent, MouseMoveEvent, ParentElement, Pixels, Stateful, Styled, StyledText,
+    UnderlineStyle, Window, canvas, div, prelude::*,
 };
 
 use super::{
     cursor::Selection,
     gutter::Cell,
-    layout::{Shown, cut, stack},
+    layout::{Shown, stack},
     measure::Measured,
     state::{CodeEditor, CursorShape},
 };
@@ -121,8 +121,8 @@ impl CodeEditor {
         (0..indent).step_by(self.options.tab).collect()
     }
 
-    /// Dots for spaces, arrows for tabs, other characters hidden, over the shown `columns`.
-    fn whitespace(&self, line: usize, columns: Range<usize>, cx: &Context<Self>) -> StyledText {
+    /// Dots for spaces, arrows for tabs; other characters hidden.
+    fn whitespace(&self, line: usize, cx: &Context<Self>) -> StyledText {
         let text = self.row_text(line);
         let notes = self.notes(line, cx);
         let hidden = HighlightStyle {
@@ -148,7 +148,6 @@ impl CodeEditor {
             }
         }
         hide.retain(|(range, _)| !range.is_empty());
-        let (out, hide) = cut(&out, &hide, columns);
         StyledText::new(out).with_highlights(hide)
     }
 
@@ -179,8 +178,31 @@ impl CodeEditor {
         let piece = piece.0..piece.1.unwrap_or(count);
         let (first, last) = (piece.start == 0, piece.end == count);
         let shift = measured.x(piece.start);
-        // Text where laid out from the piece's start; rulers and guides on grid.
+        // Text where the line's one layout puts it, from the piece's start; rulers and guides on grid.
         let x = |column: usize| advance + measured.x(column) - shift;
+        // A piece shows its stretch of the whole line; a first or last piece keeps the open edge.
+        let from = if first { Pixels::ZERO } else { advance };
+        let clip = || {
+            let clip = div()
+                .absolute()
+                .top_0()
+                .left(from)
+                .h(height)
+                .overflow_hidden();
+            match last {
+                true => clip.right_0(),
+                false => clip.w(x(piece.end) - from),
+            }
+        };
+        let laid = || {
+            div()
+                .absolute()
+                .top_0()
+                .left(advance - shift - from)
+                .h(height)
+                .line_height(height)
+                .whitespace_nowrap()
+        };
         let grid = |column: usize| advance * (column + 1) as f32;
         let focused = self.focus.is_focused(window);
         let primary = self.primary();
@@ -285,15 +307,11 @@ impl CodeEditor {
                 }
             });
         let dots = self.options.whitespace.then(|| {
-            div()
-                .absolute()
-                .top_0()
-                .left(x(piece.start))
-                .h(height)
-                .line_height(height)
-                .whitespace_nowrap()
-                .text_color(colors.fg_subtle.opacity(0.6))
-                .child(self.whitespace(line, piece.clone(), cx))
+            clip().child(
+                laid()
+                    .text_color(colors.fg_subtle.opacity(0.6))
+                    .child(self.whitespace(line, cx)),
+            )
         });
         let folded = (last && self.folded.contains(&line)).then(|| {
             let entity = cx.entity();
@@ -326,7 +344,6 @@ impl CodeEditor {
             .iter()
             .any(|hunk| (hunk.line..hunk.line + hunk.added).contains(&line));
         let entity = cx.entity();
-        // The piece is cut, so its text starts at the piece's own column.
         let left = x(piece.start);
         let code = div()
             .id(("code", row))
@@ -340,19 +357,15 @@ impl CodeEditor {
             .children(guides)
             .children(rulers)
             .child(
-                div()
-                    .debug_selector(move || format!("editor-text-{row}"))
-                    .absolute()
-                    .top_0()
-                    .left(left)
-                    .h(height)
-                    .line_height(height)
-                    .whitespace_nowrap()
-                    .text_color(colors.syntax.variable)
-                    .child({
-                        let (text, styles) = cut(&shown.text, &shown.styles, piece.clone());
-                        StyledText::new(text).with_highlights(styles)
-                    }),
+                clip().child(
+                    laid()
+                        .debug_selector(move || format!("editor-text-{row}"))
+                        .text_color(colors.syntax.variable)
+                        .child(
+                            StyledText::new(shown.text.clone())
+                                .with_highlights(shown.styles.clone()),
+                        ),
+                ),
             )
             .children(dots)
             .children(folded)

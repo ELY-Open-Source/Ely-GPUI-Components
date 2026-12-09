@@ -2,10 +2,7 @@
 
 use std::sync::Arc;
 
-use gpui::{
-    Hsla, IndentAdjustment, LineFragment, LineLayout, LineWrapper, Pixels, SharedString, TextRun,
-    Window, font,
-};
+use gpui::{Hsla, LineLayout, Pixels, SharedString, TextRun, Window, font};
 
 use super::layout::Shown;
 
@@ -88,17 +85,58 @@ impl Measured {
     }
 }
 
-/// The shown columns each further row of `text` starts at, wrapped by gpui at `width`.
-pub(crate) fn wraps(text: &str, width: Pixels, wrapper: &mut LineWrapper) -> Vec<usize> {
-    let fragments = [LineFragment::text(text)];
-    // Boundaries rise, so each counts on from the one before: every byte once.
-    let (mut byte, mut column) = (0, 0);
-    wrapper
-        .wrap_line(&fragments, width, IndentAdjustment::NoIndent)
-        .map(|boundary| {
-            column += text[byte..boundary.ix].chars().count();
-            byte = boundary.ix;
-            column
-        })
-        .collect()
+/// A place a row may start: a glyph's shown column and x, and whether whitespace ends there.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Stop {
+    pub column: usize,
+    pub x: Pixels,
+    pub after_space: bool,
+}
+
+impl Measured {
+    /// The shown columns further rows start at, each row at most `width` wide.
+    pub(crate) fn wraps(&self, width: Pixels) -> Vec<usize> {
+        breaks(&self.stops(), width)
+    }
+
+    /// Each glyph's start as laid out, then the line's end.
+    fn stops(&self) -> Vec<Stop> {
+        let glyphs = self.layout.runs.iter().flat_map(|run| {
+            run.glyphs
+                .iter()
+                .map(|glyph| (glyph.index, glyph.position.x))
+        });
+        let (mut chars, mut column, mut before) = (self.text.char_indices().peekable(), 0, ' ');
+        let mut stops: Vec<Stop> = Vec::new();
+        for (index, x) in glyphs.chain([(self.text.len(), self.layout.width)]) {
+            while let Some((_, ch)) = chars.next_if(|(at, _)| *at < index) {
+                (column, before) = (column + 1, ch);
+            }
+            if stops.last().is_none_or(|last| last.column < column) {
+                let after_space = column > 0 && before.is_whitespace();
+                stops.push(Stop {
+                    column,
+                    x,
+                    after_space,
+                });
+            }
+        }
+        stops
+    }
+}
+
+/// Where further rows start over `stops`: after the row's last whitespace, else at the last glyph that fits; whitespace may hang past `width`.
+pub(crate) fn breaks(stops: &[Stop], width: Pixels) -> Vec<usize> {
+    let (mut starts, mut start, mut space) = (Vec::new(), 0, None);
+    for at in 1..stops.len() {
+        while !stops[at].after_space && stops[at].x - stops[start].x > width && at > start + 1 {
+            let end = space.filter(|space| *space > start).unwrap_or(at - 1);
+            starts.push(stops[end].column);
+            (start, space) = (end, None);
+        }
+        if stops[at].after_space {
+            space = Some(at);
+        }
+    }
+    starts
 }

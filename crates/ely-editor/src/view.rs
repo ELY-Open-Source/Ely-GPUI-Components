@@ -11,7 +11,7 @@ use super::{
     decor::ReadOnlyBanner,
     keys::{CONTEXT, listen},
     layout::{Row, Shown, around, hidden, rows},
-    measure::wraps,
+    measure::Measured,
     state::{CodeEditor, EditorEvent},
     syntax::{self, Bracket, brackets, folds},
 };
@@ -34,11 +34,14 @@ pub(crate) struct Frame {
     pub stamp: u64,
     /// The minimap's box, from its last paint.
     pub minimap: Bounds<Pixels>,
-    /// Each wrapped line's shown text and where its further rows start, at `wrap_key`.
-    pub wrapped: HashMap<usize, (SharedString, Vec<usize>)>,
+    /// Each wrapped line's shown text and matched pair, and where its further rows start, at `wrap_key`.
+    pub wrapped: HashMap<usize, (Laid, Vec<usize>)>,
     /// The wrap width, font size and family `wrapped` was laid out at.
     pub wrap_key: (Pixels, Pixels, SharedString),
 }
+
+/// What a line's layout rests on beyond the font: its shown text and the bold matched pair.
+pub(crate) type Laid = (SharedString, Option<(usize, usize)>);
 
 /// Lines of code a row's height holds, as leading.
 const LEADING: f32 = 1.6;
@@ -315,34 +318,15 @@ impl Render for CodeEditor {
             false => 0,
         };
         let width = self.wrap_width(advance);
-        let mut wrapper = (self.options.wrap && width > Pixels::ZERO).then(|| {
-            window
-                .text_system()
-                .line_wrapper(font(mono_family.clone()), pixels)
-        });
-        // A line wraps again only when its shown text or the key changed.
+        let wrap = self.options.wrap && width > Pixels::ZERO;
         let wrap_key = (width, pixels, mono_family.clone());
         let mut earlier = mem::take(&mut self.frame.wrapped);
         if self.frame.wrap_key != wrap_key {
             earlier.clear();
         }
-        let mut wrapped = HashMap::new();
-        let mut shown = vec![Row::Room; self.pad];
-        shown.extend(rows(&self.buffer, &hide, &self.marks, |line| {
-            let Some(wrapper) = wrapper.as_mut() else {
-                return Vec::new();
-            };
-            let text = Shown::new(self.row_text(line), self.notes(line, cx), Vec::new()).text;
-            let starts = match earlier.remove(&line) {
-                Some((was, starts)) if was == text => starts,
-                _ => wraps(&text, width, wrapper),
-            };
-            wrapped.insert(line, (text, starts.clone()));
-            starts
-        }));
-        shown.extend(std::iter::repeat_n(Row::Room, self.pad));
+        // The frame comes first: a line's styles read its brackets and matched pair.
         self.frame = Frame {
-            rows: shown,
+            rows: Vec::new(),
             folds: found,
             brackets: found_brackets,
             advance,
@@ -351,9 +335,39 @@ impl Render for CodeEditor {
             occurrences,
             stamp: self.buffer.stamp(),
             minimap,
-            wrapped,
+            wrapped: HashMap::new(),
             wrap_key,
         };
+        let mut wrapped = HashMap::new();
+        let mut shown = vec![Row::Room; self.pad];
+        shown.extend(rows(&self.buffer, &hide, &self.marks, |line| {
+            if !wrap {
+                return Vec::new();
+            }
+            let range = self.row_range(line);
+            let pair =
+                matched.filter(|(open, close)| range.contains(open) || range.contains(close));
+            let laid = (
+                Shown::new(self.row_text(line), self.notes(line, cx), Vec::new()).text,
+                pair,
+            );
+            let starts = match earlier.remove(&line) {
+                Some((was, starts)) if was == laid => starts,
+                _ => {
+                    let shown = Shown::new(
+                        self.row_text(line),
+                        self.notes(line, cx),
+                        self.styles(line, cx),
+                    );
+                    Measured::new(&shown, mono_family.clone(), pixels, advance, window).wraps(width)
+                }
+            };
+            wrapped.insert(line, (laid, starts.clone()));
+            starts
+        }));
+        shown.extend(std::iter::repeat_n(Row::Room, self.pad));
+        self.frame.rows = shown;
+        self.frame.wrapped = wrapped;
         self.metrics.advance = advance;
         self.metrics.line = line;
         self.metrics.size = pixels;
