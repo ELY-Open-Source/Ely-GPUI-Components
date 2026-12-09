@@ -585,3 +585,10 @@ PRs #32, #33 and #34, reviewed as one batch.
 ## T75c, 2026-12-09
 
 - Round 1, 080676f9: PASS.
+
+## T67d, 2026-12-09
+
+The item stays open: the fix waits on the owner. Reviewed: the finding, the note and `keys.rs`'s comments.
+
+- Round 1, 354a7656: FAIL. The literal counts were text matches, not `Keystroke` literals that would name a field; the item still scoped the fix to Linux and did not tell source reading from a live keypress. Fixed in 345a4864.
+- Round 2, 345a4864: PASS.
