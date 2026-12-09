@@ -532,3 +532,7 @@ Round 1, FAIL: a hidden body's seat never closed. Round 2, FAIL: an owner's `App
 ## T73a, 2026-12-09 (reviewer: codex gpt-6.2-sol, high)
 
 Round 1, FAIL at c085147a: Criterion's shared staging path let a failed sample write pass as an earlier run's. Round 2, FAIL at daee0e33: a nested checkout with no `Cargo.toml` was taken as base, and Cargo used head's manifest. Round 3, PASS at 5c8e02f9: each side builds through its own `--manifest-path`; 26 script tests on Windows and Omarchy; a same-commit comparison of 112 timings exits 0. `bench` then passed three attempts in a row on the unchanged cc1dca00 (run 48187272736).
+
+## T69a, 2026-12-09 (reviewer: codex gpt-6.2-sol, high)
+
+Round 1, FAIL on the working tree over 34668edd: no snapped measurement; the innermost row and column of the bottom and right grips took a press without resizing (`resize_edge`'s strict `>`); the note called Ely's inset #24's Linux half. Round 2, FAIL: the snapped measurement still missing; the new test sampled band corners, each also in the top or bottom grip, so a right-edge revert passed. Advisor (b): test that a point lies in a grip exactly when it resizes, over a lattice and all 16 tilings; move the snapped measurement to T69b, since at this pin gpui reports `Server` on Windows and T69a changes nothing there. Round 3, PASS: reverting the right comparison alone gives 416 mismatches, the bottom alone 576; snapped geometry stays unverified, held by T69b.

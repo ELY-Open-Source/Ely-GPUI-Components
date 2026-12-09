@@ -1,6 +1,9 @@
+use std::{cell::Cell, rc::Rc};
+
 use gpui::{
-    Bounds, Context, Corners, Decorations, IntoElement, ParentElement, Quad, Render, ScaledPixels,
-    TestAppContext, Tiling, VisualContext as _, Window, point, size,
+    Bounds, Context, Corners, Decorations, InteractiveElement as _, IntoElement, Modifiers,
+    MouseButton, ParentElement, Pixels, Quad, Render, ScaledPixels, Styled as _, TestAppContext,
+    Tiling, VisualContext as _, Window, div, point, px, size,
 };
 
 use crate::shell::{ColumnShell, ResizeBorder, ShellColumn};
@@ -149,4 +152,98 @@ fn a_lone_shell_keeps_square_corners(cx: &mut TestAppContext) {
             .any(|quad| quad.bounds == shell && paints(quad, x, y));
         assert!(painted, "the ground leaves ({x}, {y}) bare");
     }
+}
+
+/// A frame, glass or not, around one full-size box that counts its presses.
+struct Pressed {
+    glass: bool,
+    presses: Rc<Cell<usize>>,
+}
+
+impl Render for Pressed {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let presses = self.presses.clone();
+        let content = div()
+            .size_full()
+            .debug_selector(|| "content".into())
+            .on_mouse_down(MouseButton::Left, move |_, _, _| {
+                presses.set(presses.get() + 1)
+            });
+        let frame = ResizeBorder::new().child(content);
+        if self.glass { frame.glass() } else { frame }
+    }
+}
+
+/// Opens a floating client-drawn window around `Pressed`; its content's bounds, the window's size and its presses.
+fn pressed(
+    glass: bool,
+    cx: &mut TestAppContext,
+) -> (
+    Bounds<Pixels>,
+    gpui::Size<Pixels>,
+    impl FnMut(f32, f32) -> usize,
+) {
+    cx.update(Theme::init);
+    let presses = Rc::new(Cell::new(0));
+    let view = Pressed {
+        glass,
+        presses: presses.clone(),
+    };
+    let (_, cx) = cx.add_window_view(|_, _| view);
+    let floating = Decorations::Client {
+        tiling: Tiling::default(),
+    };
+    let window = cx.window_handle();
+    cx.simulate_window_decorations_change(window, floating);
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let content = cx.debug_bounds("content").expect("the content");
+    let viewport = cx.update(|window, _| window.viewport_size());
+    let press = move |x: f32, y: f32| {
+        let at = point(px(x), px(y));
+        cx.simulate_mouse_move(at, None, Modifiers::default());
+        cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::default());
+        cx.simulate_mouse_up(at, MouseButton::Left, Modifiers::default());
+        presses.get()
+    };
+    (content, viewport, press)
+}
+
+/// Issue #24: a glass frame's content reaches the window's edges, and the edges still take the press that resizes.
+#[gpui::test]
+fn a_glass_frames_content_reaches_the_edges_under_its_grips(cx: &mut TestAppContext) {
+    let (content, viewport, mut press) = pressed(true, cx);
+    assert_eq!(content, Bounds::new(point(px(0.0), px(0.0)), viewport));
+    let (width, height) = (f32::from(viewport.width), f32::from(viewport.height));
+    for (x, y) in [
+        (4.0, height / 2.0),
+        (width - 4.0, height / 2.0),
+        (width / 2.0, height - 4.0),
+        (width / 2.0, 4.0),
+        (2.0, 2.0),
+    ] {
+        assert_eq!(
+            press(x, y),
+            0,
+            "the content took a press at ({x}, {y}) on its grip"
+        );
+    }
+    assert_eq!(
+        press(12.0, height / 2.0),
+        1,
+        "the content refused a press inside the grips"
+    );
+}
+
+/// An opaque frame keeps its margin, which the grips fill, and its hairline.
+#[gpui::test]
+fn an_opaque_frame_keeps_its_margin(cx: &mut TestAppContext) {
+    let (content, viewport, mut press) = pressed(false, cx);
+    let inset = px(11.0);
+    let inner = size(
+        viewport.width - inset - inset,
+        viewport.height - inset - inset,
+    );
+    assert_eq!(content, Bounds::new(point(inset, inset), inner));
+    assert_eq!(press(12.0, f32::from(viewport.height) / 2.0), 1);
 }

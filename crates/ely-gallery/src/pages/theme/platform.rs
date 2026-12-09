@@ -3,13 +3,14 @@ use ely_gpui_component::{
     files::FileIcon,
     forms::Switch,
     primitives::{IconName, IconTheme},
-    shell::{Vibrancy, WindowControls},
+    shell::{ResizeBorder, TitleBar, Vibrancy, WindowControls},
     theme::{ActiveTheme, Platform, Theme},
     typography::{Kbd, KbdCombo},
 };
 use gpui::{
     App, AppContext, Bounds, Context, IntoElement, ParentElement, Render, Styled, TitlebarOptions,
-    Window, WindowBackgroundAppearance, WindowBounds, WindowOptions, div, point, px, size,
+    Window, WindowBackgroundAppearance, WindowBounds, WindowDecorations, WindowOptions, div, point,
+    px, size,
 };
 
 use crate::{
@@ -139,29 +140,29 @@ fn frosted(cx: &mut App) {
             traffic_light_position: Some(point(px(16.0), px(18.0))),
         }),
         window_background: WindowBackgroundAppearance::Blurred,
+        window_decorations: Some(WindowDecorations::Client),
         ..Default::default()
     };
     let opening = cx.open_window(options, |_, cx| cx.new(|_| Frosted));
     Opened::insert_when_open("frosted", opening, cx);
 }
 
-/// A window whose sidebar lets the desktop through.
+/// A client-drawn window whose sidebar lets the desktop through, edge to edge in a glass `ResizeBorder`.
 struct Frosted;
 
 impl Render for Frosted {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let colors = &theme.colors;
-        div()
-            .size_full()
+        let row = div()
+            .flex_1()
+            .min_h_0()
             .flex()
-            .font_family(theme.font_family.clone())
-            .text_color(colors.fg)
             .child(
                 Vibrancy::new()
                     .w(px(180.))
                     .h_full()
-                    .pt_12()
+                    .pt_3()
                     .px_3()
                     .flex()
                     .flex_col()
@@ -176,7 +177,6 @@ impl Render for Frosted {
                     .flex_1()
                     .h_full()
                     .p_6()
-                    .pt_12()
                     .bg(colors.bg)
                     .border_l_1()
                     .border_color(colors.border)
@@ -185,6 +185,16 @@ impl Render for Frosted {
                     .child(
                         div().child("The sidebar lets the desktop through; this pane stays solid."),
                     ),
-            )
+            );
+        // Client-drawn, the window has no system title bar to move or close it by.
+        let body = div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .font_family(theme.font_family.clone())
+            .text_color(colors.fg)
+            .child(TitleBar::new("frosted-bar").title("Frosted"))
+            .child(row);
+        ResizeBorder::new().glass().child(body)
     }
 }

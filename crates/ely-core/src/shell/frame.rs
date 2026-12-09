@@ -1,7 +1,7 @@
 use gpui::{
     AnyElement, App, Bounds, CursorStyle, Decorations, HitboxBehavior, IntoElement, MouseButton,
-    ParentElement, Pixels, Point, RenderOnce, ResizeEdge, Size, Styled, Tiling, Window, canvas,
-    div, point, prelude::*,
+    MouseDownEvent, MouseMoveEvent, ParentElement, Pixels, Point, RenderOnce, ResizeEdge, Size,
+    Styled, Tiling, Window, canvas, div, point, prelude::*, size,
 };
 use smallvec::SmallVec;
 
@@ -16,7 +16,7 @@ const PANE_RADIUS: Radius = Radius::Lg;
 #[derive(Clone)]
 struct InnerRadius(Pixels);
 
-/// The radius inside the enclosing floating `ResizeBorder`'s hairline; `None` outside one, or when it is tiled or server-drawn.
+/// The radius inside the enclosing floating `ResizeBorder`'s hairline; `None` outside one, or when it is tiled, glass or server-drawn.
 ///
 /// gpui clips to a rectangle rather than a rounded box, so a full-bleed ground inside the frame
 /// rounds by this radius, or it shows past the border's corners.
@@ -33,11 +33,11 @@ fn resize_edge(
 ) -> Option<ResizeEdge> {
     let (top, bottom) = (
         !tiling.top && pos.y < inset,
-        !tiling.bottom && pos.y > size.height - inset,
+        !tiling.bottom && pos.y >= size.height - inset,
     );
     let (left, right) = (
         !tiling.left && pos.x < inset,
-        !tiling.right && pos.x > size.width - inset,
+        !tiling.right && pos.x >= size.width - inset,
     );
     Some(match (top, bottom, left, right) {
         (true, _, true, _) => ResizeEdge::TopLeft,
@@ -52,6 +52,37 @@ fn resize_edge(
     })
 }
 
+/// The bands, `inset` deep, along the untiled edges of a `size` window, where a press resizes it.
+fn grips(inset: Pixels, window: Size<Pixels>, tiling: Tiling) -> Vec<Bounds<Pixels>> {
+    let (width, height) = (window.width, window.height);
+    [
+        (
+            tiling.top,
+            point(Pixels::ZERO, Pixels::ZERO),
+            size(width, inset),
+        ),
+        (
+            tiling.bottom,
+            point(Pixels::ZERO, height - inset),
+            size(width, inset),
+        ),
+        (
+            tiling.left,
+            point(Pixels::ZERO, Pixels::ZERO),
+            size(inset, height),
+        ),
+        (
+            tiling.right,
+            point(width - inset, Pixels::ZERO),
+            size(inset, height),
+        ),
+    ]
+    .into_iter()
+    .filter(|(tiled, ..)| !tiled)
+    .map(|(_, origin, extent)| Bounds::new(origin, extent))
+    .collect()
+}
+
 fn cursor(edge: ResizeEdge) -> CursorStyle {
     match edge {
         ResizeEdge::Top | ResizeEdge::Bottom => CursorStyle::ResizeUpDown,
@@ -62,6 +93,8 @@ fn cursor(edge: ResizeEdge) -> CursorStyle {
 }
 
 /// Resize margin, hairline and shadow for a client-drawn window; else a plain box.
+///
+/// The bands along the untiled edges resize the window over whatever lies beneath them.
 ///
 /// ```
 /// use ely_core::shell::ResizeBorder;
@@ -81,7 +114,7 @@ impl ResizeBorder {
         Self::default()
     }
 
-    /// Leaves a see-through window's pane to its content: no ground, nor the shadow gpui draws under it.
+    /// Leaves a see-through window to its content, edge to edge: no margin, ground, hairline nor shadow; the edges still resize it.
     pub fn glass(mut self) -> Self {
         self.glass = true;
         self
@@ -101,9 +134,10 @@ impl RenderOnce for ResizeBorder {
         };
         let theme = cx.theme();
         let inset = theme.window_inset().to_pixels(window.rem_size());
-        window.set_client_inset(inset);
+        let glass = self.glass;
+        window.set_client_inset(if glass { Pixels::ZERO } else { inset });
         let radius = theme.radius(PANE_RADIUS);
-        let floating = !tiling.is_tiled();
+        let floating = !tiling.is_tiled() && !glass;
         let inner =
             InnerRadius((radius.to_pixels(window.rem_size()) - theme.hairline()).max(Pixels::ZERO));
         let children = self.children.into_iter().map(|child| {
@@ -113,42 +147,14 @@ impl RenderOnce for ResizeBorder {
                 child
             }
         });
-        let glass = self.glass;
+        let margin = if glass { Pixels::ZERO } else { inset };
         div()
             .id("resize-border")
             .size_full()
-            .child(
-                canvas(
-                    |_, window, _| {
-                        window.insert_hitbox(
-                            Bounds::new(point(Pixels::ZERO, Pixels::ZERO), window.viewport_size()),
-                            HitboxBehavior::Normal,
-                        )
-                    },
-                    move |_, hitbox, window, _| {
-                        let (at, size) = (window.mouse_position(), window.viewport_size());
-                        if let Some(edge) = resize_edge(at, inset, size, tiling) {
-                            window.set_cursor_style(cursor(edge), &hitbox);
-                        }
-                    },
-                )
-                .absolute()
-                .size_full(),
-            )
-            .when(!tiling.top, |edge| edge.pt(inset))
-            .when(!tiling.bottom, |edge| edge.pb(inset))
-            .when(!tiling.left, |edge| edge.pl(inset))
-            .when(!tiling.right, |edge| edge.pr(inset))
-            .on_mouse_move(|_, window, _| window.refresh())
-            // Not `window_bounds`: maximized, it holds the restore size.
-            .on_mouse_down(MouseButton::Left, move |event, window, _| {
-                if let Some(edge) =
-                    resize_edge(event.position, inset, window.viewport_size(), tiling)
-                {
-                    log::info!("window: resize from {edge:?}");
-                    window.start_window_resize(edge);
-                }
-            })
+            .when(!tiling.top, |edge| edge.pt(margin))
+            .when(!tiling.bottom, |edge| edge.pb(margin))
+            .when(!tiling.left, |edge| edge.pl(margin))
+            .when(!tiling.right, |edge| edge.pr(margin))
             .child(
                 div()
                     .size_full()
@@ -159,12 +165,52 @@ impl RenderOnce for ResizeBorder {
                         pane.rounded(radius)
                             .border_1()
                             .border_color(theme.colors.border_strong)
+                            .shadow(theme.elevation(Elevation::Modal))
                     })
-                    .when(floating && !glass, |pane| {
-                        pane.shadow(theme.elevation(Elevation::Modal))
-                    })
-                    .on_mouse_move(|_, _, cx| cx.stop_propagation())
                     .children(children),
+            )
+            .child(
+                canvas(
+                    // Not `window_bounds`: maximized, it holds the restore size.
+                    move |_, window, _| {
+                        grips(inset, window.viewport_size(), tiling)
+                            .into_iter()
+                            .map(|band| window.insert_hitbox(band, HitboxBehavior::BlockMouse))
+                            .collect::<Vec<_>>()
+                    },
+                    move |_, bands, window, _| {
+                        let (at, size) = (window.mouse_position(), window.viewport_size());
+                        let hovered = bands.iter().find(|band| band.is_hovered(window));
+                        if let (Some(band), Some(edge)) =
+                            (hovered, resize_edge(at, inset, size, tiling))
+                        {
+                            window.set_cursor_style(cursor(edge), band);
+                        }
+                        let pressed = bands.clone();
+                        window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
+                            let size = window.viewport_size();
+                            if !phase.bubble()
+                                || event.button != MouseButton::Left
+                                || !pressed.iter().any(|band| band.is_hovered(window))
+                            {
+                                return;
+                            }
+                            if let Some(edge) = resize_edge(event.position, inset, size, tiling) {
+                                log::info!("window: resize from {edge:?}");
+                                cx.stop_propagation();
+                                window.start_window_resize(edge);
+                            }
+                        });
+                        // A move within one band can cross from an edge to a corner.
+                        window.on_mouse_event(move |_: &MouseMoveEvent, phase, window, _| {
+                            if phase.bubble() && bands.iter().any(|band| band.is_hovered(window)) {
+                                window.refresh();
+                            }
+                        });
+                    },
+                )
+                .absolute()
+                .size_full(),
             )
             .into_any_element()
     }
@@ -172,9 +218,9 @@ impl RenderOnce for ResizeBorder {
 
 #[cfg(test)]
 mod tests {
-    use gpui::{ResizeEdge, Tiling, point, px, size};
+    use gpui::{Bounds, ResizeEdge, Tiling, point, px, size};
 
-    use super::resize_edge;
+    use super::{grips, resize_edge};
 
     #[test]
     fn corners_win_over_edges_and_the_middle_is_free() {
@@ -210,6 +256,57 @@ mod tests {
         // Maximized or full screen, every edge is tiled.
         for (x, y) in [(2.0, 2.0), (396.0, 150.0), (200.0, 295.0), (398.0, 298.0)] {
             assert_eq!(at(x, y, Tiling::tiled()), None);
+        }
+    }
+
+    #[test]
+    fn the_grips_line_the_untiled_edges() {
+        let window = size(px(400.0), px(300.0));
+        let band =
+            |x: f32, y: f32, w: f32, h: f32| Bounds::new(point(px(x), px(y)), size(px(w), px(h)));
+        assert_eq!(
+            grips(px(10.0), window, Tiling::default()),
+            [
+                band(0.0, 0.0, 400.0, 10.0),
+                band(0.0, 290.0, 400.0, 10.0),
+                band(0.0, 0.0, 10.0, 300.0),
+                band(390.0, 0.0, 10.0, 300.0),
+            ]
+        );
+        let left = Tiling {
+            top: true,
+            left: true,
+            bottom: true,
+            right: false,
+        };
+        assert_eq!(
+            grips(px(10.0), window, left),
+            [band(390.0, 0.0, 10.0, 300.0)]
+        );
+        assert!(grips(px(10.0), window, Tiling::tiled()).is_empty());
+    }
+
+    #[test]
+    fn a_point_lies_in_a_grip_exactly_when_it_resizes() {
+        let (window, inset) = (size(px(40.0), px(30.0)), px(4.0));
+        for bits in 0..16u8 {
+            let tiling = Tiling {
+                top: bits & 1 != 0,
+                bottom: bits & 2 != 0,
+                left: bits & 4 != 0,
+                right: bits & 8 != 0,
+            };
+            let bands = grips(inset, window, tiling);
+            for y in 0..60 {
+                for x in 0..80 {
+                    let at = point(px(x as f32 / 2.0), px(y as f32 / 2.0));
+                    assert_eq!(
+                        bands.iter().any(|band| band.contains(&at)),
+                        resize_edge(at, inset, window, tiling).is_some(),
+                        "{at:?} under {tiling:?}"
+                    );
+                }
+            }
         }
     }
 }
