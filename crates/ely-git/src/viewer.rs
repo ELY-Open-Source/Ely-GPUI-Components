@@ -56,6 +56,7 @@ pub struct DiffViewer {
     layout: DiffLayout,
     open: Vec<usize>,
     on_open: Option<OnIndex>,
+    on_close: Option<OnIndex>,
     on_layout: Option<OnLayout>,
     headless: bool,
     selected: Rc<Vec<Place>>,
@@ -81,6 +82,7 @@ impl DiffViewer {
             layout: DiffLayout::Unified,
             open: Vec::new(),
             on_open: None,
+            on_close: None,
             on_layout: None,
             headless: false,
             selected: Rc::default(),
@@ -163,6 +165,12 @@ impl DiffViewer {
         self
     }
 
+    /// Runs with the place of an opened stretch pressed closed; its fold row stays above the lines it shows.
+    pub fn on_close(mut self, handler: impl Fn(usize, &mut Window, &mut App) + 'static) -> Self {
+        self.on_close = Some(Rc::new(handler));
+        self
+    }
+
     /// Runs with the layout picked.
     pub fn on_layout(
         mut self,
@@ -175,7 +183,12 @@ impl DiffViewer {
 
 impl RenderOnce for DiffViewer {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let rows = Rc::new(shown(&self.stretches, self.layout, &self.open));
+        let rows = Rc::new(shown(
+            &self.stretches,
+            self.layout,
+            &self.open,
+            self.on_close.is_some(),
+        ));
         let document = |right: bool| {
             Rc::new(
                 rows.iter()
@@ -248,7 +261,8 @@ impl RenderOnce for DiffViewer {
             .to_string()
             .len()
             .max(2);
-        let (id, on_open) = (self.id.clone(), self.on_open.clone());
+        let (id, on_open, on_close) =
+            (self.id.clone(), self.on_open.clone(), self.on_close.clone());
         let syntax = self.syntax;
         let (button, button_height) = (
             self.hunk_action.is_some(),
@@ -439,41 +453,47 @@ impl RenderOnce for DiffViewer {
                                     ))
                                     .into_any_element()
                             }
-                            Shown::Fold(stretch, count) => {
-                                let (open, stretch) = (on_open.clone(), *stretch);
+                            Shown::Fold(fold) => {
+                                let (stretch, count, expanded) =
+                                    (fold.stretch, fold.count, fold.expanded);
+                                let run = if expanded {
+                                    on_close.clone()
+                                } else {
+                                    on_open.clone()
+                                };
                                 let said = i18n::text(
                                     cx,
-                                    if *count == 1 {
+                                    if count == 1 {
                                         "git.diff.unchanged.one"
                                     } else {
                                         "git.diff.unchanged.other"
                                     },
                                     &[("n", &count.to_string())],
                                 );
-                                let role = if open.is_some() {
+                                let role = if run.is_some() {
                                     Role::Button
                                 } else {
                                     Role::Label
                                 };
                                 row.id((id.clone(), format!("fold-{stretch}")))
+                                    .debug_selector(move || format!("diff-fold-{stretch}"))
                                     .role(role)
                                     .aria_label(said.clone())
                                     .justify_center()
                                     .bg(colors.hover.opacity(0.5))
                                     .text_color(colors.fg_subtle)
-                                    .when_some(open, |row, open| {
+                                    .when_some(run, |row, run| {
                                         row.tab_index(0)
                                             .border_1()
                                             .border_color(gpui::transparent_black())
                                             .focus_ring(cx)
+                                            .aria_expanded(expanded)
                                             .cursor_pointer()
                                             .hover(|row| row.text_color(colors.fg))
                                             .on_mouse_down(MouseButton::Left, |_, window, _| {
                                                 window.prevent_default()
                                             })
-                                            .on_click(move |_, window, cx| {
-                                                open(stretch, window, cx)
-                                            })
+                                            .on_click(move |_, window, cx| run(stretch, window, cx))
                                     })
                                     .child(format!("⋯ {said}"))
                                     .into_any_element()

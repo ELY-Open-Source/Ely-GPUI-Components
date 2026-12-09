@@ -125,6 +125,7 @@ impl RenderOnce for FileChangeCard {
         let state = window.use_keyed_state((self.id.clone(), "open"), cx, |_, _| false);
         let folds = window.use_keyed_state((self.id.clone(), "folds"), cx, |_, _| Vec::new());
         let (open, unfolded) = (*state.read(cx), folds.read(cx).clone());
+        let folded = folds.clone();
         let (added, removed) = stat(&self.change.old, &self.change.new);
         let path = self.change.path.clone();
         let decide = self.on_decide.map(|decide| -> OnFlag {
@@ -212,6 +213,12 @@ impl RenderOnce for FileChangeCard {
                             .on_open(move |ix, _, cx| {
                                 folds.update(cx, |folds: &mut Vec<usize>, cx| {
                                     folds.push(ix);
+                                    cx.notify();
+                                })
+                            })
+                            .on_close(move |ix, _, cx| {
+                                folded.update(cx, |folds: &mut Vec<usize>, cx| {
+                                    folds.retain(|open| *open != ix);
                                     cx.notify();
                                 })
                             }),
