@@ -27,6 +27,7 @@ serde_json.workspace = true
 web-time.workspace = true
 
 [dev-dependencies]
+ely-gpui-component = { path = "../..", features = ["test-support"] }
 gpui = { workspace = true, features = ["test-support"] }
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]

@@ -344,12 +344,13 @@ impl Render for Gallery {
         };
         if self.story.is_some() {
             let native = cfg!(not(target_family = "wasm"));
+            let width = window.viewport_size().width;
             return self
                 .root(cx)
                 .flex_col()
                 // Natively the traffic lights take the top 56: this band, then the padding.
                 .when(native, |root| {
-                    root.child(probe(REST, div().w_full().h(px(32.0))))
+                    root.child(probe(REST, div().w(width).h(px(32.0))))
                 })
                 .child(
                     on_axis(div().id(("story", self.pass)))
@@ -415,5 +416,38 @@ impl Render for Gallery {
                         ),
                 ),
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::{TestAppContext, px};
+
+    use super::{Choice, Gallery, REST};
+    use crate::{Start, pages, probe::Probes};
+
+    #[gpui::test]
+    fn a_story_rests_the_pointer_on_a_band_as_wide_as_the_window(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            ely_gpui_component::init_for_tests(cx);
+            pages::install_i18n(cx);
+        });
+        let start = Start {
+            page: pages::find("primitives").unwrap(),
+            story: Some("text".into()),
+            choice: Choice::Light,
+            narrow: None,
+            window: None,
+            failure: None,
+        };
+        let window = cx.add_window(|window, cx| Gallery::new(start, window, cx));
+        cx.run_until_parked();
+        let width = window
+            .update(cx, |_, window, _| window.viewport_size().width)
+            .unwrap();
+        let rest = cx.update(|cx| Probes::get(REST, cx)).unwrap();
+        assert!(width > px(0.0));
+        assert_eq!(rest.size.width, width);
+        assert_eq!(rest.origin.x, px(0.0));
     }
 }
