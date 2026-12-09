@@ -562,3 +562,9 @@ Round 1, PASS at 5d83c244: under flags 3 an unmodified Enter, Tab and Backspace 
 - Round 1, df61a1ff: FAIL. A further row drew its cut text from column 0, so its origin went negative; the wrap counted characters from the line's start at each boundary, quadratic, and wrapped every line again each frame. Fixed in fdbfaed8.
 - Round 2, fdbfaed8: FAIL. Each piece was shaped on its own while carets and washes came from the whole line; DirectWrite's tab stops count from each layout's start, so "abc	Z" wrapped before the tab put Z's caret three columns off. Advisor (b): one layout per line, option A. Fixed in 7b6cafea.
 - Round 3, 7b6cafea: FAIL, so `[!]`. `Measured` builds its font from the family alone while the drawn `StyledText` inherits the window's text style, so an italic parent shapes wider than the layout that set breaks, clips and carets (`measure.rs:25`, `line.rs:364`). The wrap cache keys on shown text and the matched pair, so a note that changes font, an inlay replaced by ghost text of the same words, keeps stale breaks (`view.rs:350`).
+
+## T70b, 2026-12-09
+
+- Round 1, 32455d2f: FAIL. A note filling a wrap row sent Down back to the note's anchor on the row above, in a loop; a press on a row opening inside a note did the same. Find revealed the match's exclusive end, which at a wrap boundary is the next row. Fixed in 8fe74e9e.
+- Round 2, 8fe74e9e: FAIL. Home and End judged the row edge by shown columns, so past a note neither reached the line edge; find revealed the last character's caret row, not its glyph row. Advisor (b): a row's carets are a set of offsets; a caret sits before a note, its character after. Fixed in c2609586.
+- Round 3, c2609586: FAIL, so `[!]`. Reveal and the IME's bounds read wrap starts from the last drawn frame while the text is current, so after `set_text` or a composition before the next draw they place a row from stale breaks (`moves.rs:270`, `edit.rs:474`, `ime.rs:251`).
