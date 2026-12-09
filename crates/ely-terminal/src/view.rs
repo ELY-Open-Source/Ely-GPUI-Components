@@ -95,6 +95,9 @@ pub struct Terminal {
     /// What a replayed grid would have sent its program, for tests.
     #[cfg(test)]
     pub(crate) sent: Vec<u8>,
+    /// The program's process id, for tests.
+    #[cfg(all(test, target_os = "linux"))]
+    pub(crate) child: Option<u32>,
     bell: Option<Instant>,
     _events: Task<()>,
 }
@@ -137,6 +140,8 @@ impl Terminal {
             term,
             pty,
             mut events,
+            #[cfg(all(test, target_os = "linux"))]
+            child,
         } = session;
         let task = cx.spawn(async move |this, cx| {
             while let Some(first) = events.next().await {
@@ -170,6 +175,8 @@ impl Terminal {
             focused: false,
             #[cfg(test)]
             sent: Vec::new(),
+            #[cfg(all(test, target_os = "linux"))]
+            child,
             focus_in: None,
             focus_out: None,
             bell: None,
@@ -188,9 +195,9 @@ impl Terminal {
         self.exited
     }
 
-    /// Stops the program's reader and gives up the pseudo-terminal, as dropping the terminal does.
+    /// Stops handling the program's events and asks its reader to stop, once; a second call does nothing.
     ///
-    /// The reader hangs up the program and closes the pseudo-terminal; on Unix it sends SIGHUP and waits for the program, so one that ignores SIGHUP keeps running. The grid handles none of the program's events afterwards, so no exit is reported. A second call does nothing.
+    /// Events already emitted when it is called can still reach subscribers. On Unix the reader sends SIGHUP and waits for the program, so one that ignores SIGHUP keeps running and keeps the pseudo-terminal open. Dropping the terminal calls it.
     pub fn shutdown(&mut self) {
         self._events = Task::ready(());
         if let Some(pty) = self.pty.take()

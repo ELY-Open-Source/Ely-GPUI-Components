@@ -158,42 +158,27 @@ fn the_grid_draws_in_the_weight_and_style_it_inherits(cx: &mut TestAppContext) {
     });
 }
 
-/// The processes this test binary started.
-#[cfg(target_os = "linux")]
-fn children() -> Vec<i32> {
-    let me = std::process::id().to_string();
-    (std::fs::read_dir("/proc").expect("procfs lists processes"))
-        .filter_map(|entry| entry.ok()?.file_name().to_str()?.parse::<i32>().ok())
-        .filter(|pid| {
-            let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap_or_default();
-            let after = stat.rsplit_once(") ").map_or("", |(_, rest)| rest);
-            after.split(' ').nth(1) == Some(me.as_str())
-        })
-        .collect()
-}
-
 #[cfg(target_os = "linux")]
 #[gpui::test]
-fn an_explicit_shutdown_ends_the_program_once(cx: &mut TestAppContext) {
+fn a_program_that_takes_sighup_ends_after_shutdown_and_a_second_call_does_nothing(
+    cx: &mut TestAppContext,
+) {
     use crate::Launch;
     use gpui::AppContext as _;
     use rustix::{
         event::{PollFd, PollFlags, Timespec, poll},
         process::{Pid, PidfdFlags, pidfd_open},
     };
-    let before = children();
     let launch = Launch {
         program: Some(("/bin/sh".into(), vec!["-c".into(), "exec cat".into()])),
         ..Launch::default()
     };
     let terminal = cx.new(|cx| Terminal::spawn(launch, cx).expect("sh starts"));
-    let started: Vec<i32> = (children().into_iter())
-        .filter(|pid| !before.contains(pid))
-        .collect();
-    let [program] = started[..] else {
-        panic!("one program started: {started:?}");
-    };
-    let pid = Pid::from_raw(program).expect("a pid is positive");
+    let program = terminal.read_with(cx, |terminal, _| terminal.child.expect("a spawned program"));
+    let pid = i32::try_from(program)
+        .ok()
+        .and_then(Pid::from_raw)
+        .expect("a pid is positive");
     let handle = pidfd_open(pid, PidfdFlags::empty()).expect("the program is alive");
     terminal.update(cx, |terminal, _| {
         terminal.shutdown();

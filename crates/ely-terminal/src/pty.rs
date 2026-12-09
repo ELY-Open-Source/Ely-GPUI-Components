@@ -39,6 +39,9 @@ pub(crate) struct Session {
     pub term: Arc<FairMutex<Term<Listener>>>,
     pub pty: Option<Notifier>,
     pub events: UnboundedReceiver<Event>,
+    /// The program's process id, for tests.
+    #[cfg(all(test, target_os = "linux"))]
+    pub child: Option<u32>,
 }
 
 /// The grid a program gets: the kitty keyboard protocol is negotiated per program, so it stays
@@ -58,6 +61,8 @@ pub(crate) fn detached(size: TermSize) -> Session {
         term: Arc::new(FairMutex::new(term)),
         pty: None,
         events,
+        #[cfg(all(test, target_os = "linux"))]
+        child: None,
     }
 }
 
@@ -97,6 +102,8 @@ pub(crate) fn spawn(launch: &Launch, size: TermSize, cell: (u16, u16)) -> anyhow
         escape_args: true,
     };
     let pty = tty::new(&options, window_size(&size, cell), 0)?;
+    #[cfg(all(test, target_os = "linux"))]
+    let child = Some(pty.child().id());
     let event_loop = EventLoop::new(term.clone(), listener, pty, true, false)?;
     let pty = Notifier(event_loop.channel());
     event_loop.spawn();
@@ -105,6 +112,8 @@ pub(crate) fn spawn(launch: &Launch, size: TermSize, cell: (u16, u16)) -> anyhow
         term,
         pty: Some(pty),
         events,
+        #[cfg(all(test, target_os = "linux"))]
+        child,
     })
 }
 
