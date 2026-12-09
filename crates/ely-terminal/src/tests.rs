@@ -1,7 +1,7 @@
 use gpui::{Entity, TestAppContext, VisualTestContext};
 
 use super::{Target, Terminal};
-use crate::{Launch, editor::FindOptions, theme::Theme};
+use crate::{editor::FindOptions, theme::Theme};
 
 fn replayed<'a>(
     bytes: &'static [u8],
@@ -119,6 +119,7 @@ fn a_pixel_size_query_of_a_wide_grid_answers(cx: &mut TestAppContext) {
 #[cfg(unix)]
 #[gpui::test]
 fn an_explicit_shutdown_gives_up_the_pseudo_terminal_once(cx: &mut TestAppContext) {
+    use crate::Launch;
     use gpui::AppContext as _;
     let launch = Launch {
         program: Some(("/bin/sh".into(), vec!["-c".into(), "cat".into()])),
