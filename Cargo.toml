@@ -157,9 +157,9 @@ lto = true
 codegen-units = 1
 
 [patch.crates-io]
-gpui-pre = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "b219c5923fd8069ce77a1008b34d3a6da07f2c9c" }
-gpui-pre-windows = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "b219c5923fd8069ce77a1008b34d3a6da07f2c9c" }
-gpui-pre-macos = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "b219c5923fd8069ce77a1008b34d3a6da07f2c9c" }
-gpui-pre-linux = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "b219c5923fd8069ce77a1008b34d3a6da07f2c9c" }
-gpui-pre-d3d11 = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "b219c5923fd8069ce77a1008b34d3a6da07f2c9c" }
+gpui-pre = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "0a82813795f95dc1c66ac444c1dd4ee5f2b2eb56" }
+gpui-pre-windows = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "0a82813795f95dc1c66ac444c1dd4ee5f2b2eb56" }
+gpui-pre-macos = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "0a82813795f95dc1c66ac444c1dd4ee5f2b2eb56" }
+gpui-pre-linux = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "0a82813795f95dc1c66ac444c1dd4ee5f2b2eb56" }
+gpui-pre-d3d11 = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "0a82813795f95dc1c66ac444c1dd4ee5f2b2eb56" }
 pulldown-cmark = { path = "vendor/pulldown-cmark" }
