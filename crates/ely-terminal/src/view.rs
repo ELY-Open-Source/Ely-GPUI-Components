@@ -90,6 +90,9 @@ pub struct Terminal {
     pub(crate) focused: bool,
     focus_in: Option<Subscription>,
     focus_out: Option<Subscription>,
+    /// What a replayed grid would have sent its program, for tests.
+    #[cfg(test)]
+    pub(crate) sent: Vec<u8>,
     bell: Option<Instant>,
     _events: Task<()>,
 }
@@ -163,6 +166,8 @@ impl Terminal {
             selecting: false,
             captured: Vec::new(),
             focused: false,
+            #[cfg(test)]
+            sent: Vec::new(),
             focus_in: None,
             focus_out: None,
             bell: None,
@@ -189,7 +194,14 @@ impl Terminal {
     pub fn write(&mut self, bytes: impl Into<Cow<'static, [u8]>>) {
         match &self.pty {
             Some(pty) => pty.notify(bytes),
-            None => log::debug!("terminal: input to a replayed grid"),
+            None => {
+                log::debug!("terminal: input to a replayed grid");
+                #[cfg(test)]
+                {
+                    let bytes: Cow<'static, [u8]> = bytes.into();
+                    self.sent.extend_from_slice(&bytes);
+                }
+            }
         }
     }
 
@@ -317,9 +329,9 @@ impl Render for Terminal {
             self.focus_out = Some(cx.on_blur(&focus, window, |terminal, _, _| {
                 terminal.report_focus(false)
             }));
+            // A grid focused before these subscriptions took effect still reports its arrival.
+            self.report_focus(window.is_window_active() && self.focus.is_focused(window));
         }
-        // A grid focused before these subscriptions took effect still reports its arrival.
-        self.report_focus(self.focus.is_focused(window));
         let theme = cx.theme();
         let ink = Ink::new(&theme.colors);
         let text = theme.text_size(TextSize::Sm);

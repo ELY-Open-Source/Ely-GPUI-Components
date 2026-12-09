@@ -136,19 +136,156 @@ fn each_press_the_program_took_ends_at_its_own_release_in_the_grid_or_out(cx: &m
     assert_eq!(captured(cx), [], "a release outside the grid still ends it");
 }
 
+fn sent(terminal: &Entity<Terminal>, cx: &mut VisualTestContext) -> Vec<u8> {
+    terminal.update(cx, |terminal, _| std::mem::take(&mut terminal.sent))
+}
+
+/// Makes the test window the active one; a test window opens inactive.
+fn activate(cx: &mut VisualTestContext) {
+    cx.update(|window, _| window.activate_window());
+    cx.run_until_parked();
+}
+
 #[gpui::test]
-fn a_grid_focused_before_its_first_draw_notes_its_arrival(cx: &mut TestAppContext) {
-    cx.update(Theme::init);
-    let (terminal, cx) = cx.add_window_view(|window, cx| {
-        let terminal = Terminal::replay(b"\x1b[?1004h", 30, 4, cx);
-        window.focus(&terminal.focus, cx);
-        terminal
+fn a_grid_focused_before_its_first_draw_reports_its_arrival(cx: &mut TestAppContext) {
+    let (_, cx) = replayed(b"", cx);
+    activate(cx);
+    let terminal = cx.update(|window, cx| {
+        window.replace_root(cx, |window, cx| {
+            let terminal = Terminal::replay(b"\x1b[?1004h", 30, 4, cx);
+            window.focus(&terminal.focus, cx);
+            terminal
+        })
     });
     cx.run_until_parked();
-    assert!(terminal.read_with(cx, |terminal, _| terminal.focused));
+    assert_eq!(sent(&terminal, cx), b"\x1b[I");
     cx.update(|window, cx| window.blur(cx));
     cx.run_until_parked();
-    assert!(!terminal.read_with(cx, |terminal, _| terminal.focused));
+    assert_eq!(sent(&terminal, cx), b"\x1b[O");
+}
+
+#[gpui::test]
+fn a_grid_first_drawn_in_an_inactive_window_arrives_when_it_activates(cx: &mut TestAppContext) {
+    let (_, cx) = replayed(b"", cx);
+    let terminal = cx.update(|window, cx| {
+        window.replace_root(cx, |window, cx| {
+            let terminal = Terminal::replay(b"\x1b[?1004h", 30, 4, cx);
+            window.focus(&terminal.focus, cx);
+            terminal
+        })
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        sent(&terminal, cx),
+        b"",
+        "an inactive window has no focus to report"
+    );
+    activate(cx);
+    assert_eq!(sent(&terminal, cx), b"\x1b[I");
+}
+
+#[gpui::test]
+fn a_redraw_while_the_window_is_inactive_reports_no_arrival(cx: &mut TestAppContext) {
+    let (terminal, cx) = replayed(b"\x1b[?1004h", cx);
+    activate(cx);
+    cx.update(|window, cx| terminal.update(cx, |terminal, cx| window.focus(&terminal.focus, cx)));
+    cx.run_until_parked();
+    assert_eq!(sent(&terminal, cx), b"\x1b[I");
+    cx.deactivate_window();
+    assert_eq!(sent(&terminal, cx), b"\x1b[O");
+    terminal.update(cx, |_, cx| cx.notify());
+    cx.run_until_parked();
+    assert_eq!(
+        sent(&terminal, cx),
+        b"",
+        "the window still holds the grid's focus, yet it is not active"
+    );
+    activate(cx);
+    assert_eq!(sent(&terminal, cx), b"\x1b[I", "one arrival on its return");
+}
+
+/// An app's root that moves focus on Tab, as ely-core's focus scope binds it.
+struct Host(Entity<Terminal>);
+
+impl gpui::Render for Host {
+    fn render(
+        &mut self,
+        _: &mut gpui::Window,
+        _: &mut gpui::Context<Self>,
+    ) -> impl gpui::IntoElement {
+        use gpui::{InteractiveElement, ParentElement, Styled};
+        gpui::div()
+            .key_context("Host")
+            .size_full()
+            .child(self.0.clone())
+    }
+}
+
+#[gpui::test]
+fn tab_reaches_the_program_as_a_key_ahead_of_focus_moves(cx: &mut TestAppContext) {
+    use gpui::{KeyBinding, KeyDownEvent, Keystroke};
+    use std::{cell::Cell, rc::Rc};
+    let moved = Rc::new(Cell::new(false));
+    cx.update(|cx| {
+        super::bind_keys(cx);
+        cx.bind_keys([KeyBinding::new(
+            "tab",
+            crate::primitives::FocusNext,
+            Some("Host"),
+        )]);
+        let moved = moved.clone();
+        cx.on_action(move |_: &crate::primitives::FocusNext, _| moved.set(true));
+    });
+    let (terminal, cx) = replayed(b"\x1b[>11u", cx);
+    activate(cx);
+    cx.update(|window, cx| {
+        window.replace_root(cx, |_, _| Host(terminal.clone()));
+        terminal.update(cx, |terminal, cx| window.focus(&terminal.focus, cx));
+    });
+    cx.run_until_parked();
+    let tab = |is_held| KeyDownEvent {
+        keystroke: Keystroke::parse("tab").expect("a keystroke"),
+        is_held,
+        prefer_character_input: false,
+    };
+    cx.simulate_event(tab(false));
+    cx.simulate_event(tab(true));
+    assert_eq!(
+        sent(&terminal, cx),
+        b"\x1b[9u\x1b[9;1:2u",
+        "a press, then its repeat"
+    );
+    assert!(!moved.get(), "focus stays in the grid");
+}
+
+#[gpui::test]
+fn a_press_made_elsewhere_and_held_into_the_grid_reports_nothing(cx: &mut TestAppContext) {
+    use gpui::{Modifiers, MouseButton, MouseMoveEvent, point, px};
+    let (terminal, cx) = replayed(b"\x1b[?1002h\x1b[?1006h", cx);
+    let inside = point(px(10.0), px(10.0));
+    let none = Modifiers::default();
+    cx.simulate_event(MouseMoveEvent {
+        position: inside,
+        pressed_button: Some(MouseButton::Left),
+        modifiers: none,
+    });
+    cx.simulate_mouse_up(inside, MouseButton::Left, none);
+    assert_eq!(
+        sent(&terminal, cx),
+        b"",
+        "no drag and no release without a press"
+    );
+    cx.simulate_mouse_down(inside, MouseButton::Left, none);
+    cx.simulate_event(MouseMoveEvent {
+        position: point(px(30.0), px(10.0)),
+        pressed_button: Some(MouseButton::Left),
+        modifiers: Modifiers::shift(),
+    });
+    let report = String::from_utf8(sent(&terminal, cx)).expect("SGR reports are text");
+    assert!(
+        report.starts_with("\x1b[<0;") && report.contains("\x1b[<36;"),
+        "the press, then its drag with Shift held: {report:?}"
+    );
 }
 
 #[cfg(windows)]

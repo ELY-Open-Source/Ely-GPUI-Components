@@ -9,8 +9,8 @@ use alacritty_terminal::{
 use gpui::{
     App, Bounds, ClipboardItem, Context, EntityInputHandler, InteractiveElement, KeyBinding,
     KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, ModifiersChangedEvent, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollEvent, UTF16Selection,
-    Window, actions,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, NoAction, Pixels, Point, ScrollEvent,
+    UTF16Selection, Window, actions,
 };
 
 use super::{
@@ -36,7 +36,7 @@ actions!(
 
 pub(crate) const CONTEXT: &str = "ElyTerminal";
 
-/// Tab and Shift-Tab go to the program here, ahead of focus moves; the rest are the app's own.
+/// Tab and Shift-Tab reach the program as keys here, ahead of focus moves; the rest are the app's own.
 ///
 /// Platforms: macOS, Windows, Linux.
 pub fn bind_keys(cx: &mut App) {
@@ -52,8 +52,9 @@ pub fn bind_keys(cx: &mut App) {
         )
     };
     cx.bind_keys([
-        KeyBinding::new("tab", SendTab, context),
-        KeyBinding::new("shift-tab", SendBackTab, context),
+        // NoAction out-ranks the focus moves, so the key listener encodes Tab with its repeats.
+        KeyBinding::new("tab", NoAction, context),
+        KeyBinding::new("shift-tab", NoAction, context),
         KeyBinding::new(copy, Copy, context),
         KeyBinding::new(paste, Paste, context),
         KeyBinding::new(clear, Clear, context),
@@ -122,7 +123,7 @@ impl Terminal {
         }
     }
 
-    /// Tab or Shift-Tab, bound ahead of focus moves.
+    /// Tab or Shift-Tab, for an app that binds them to these actions.
     fn tab(&mut self, shift: bool, cx: &mut Context<Self>) {
         let mode = *self.term.lock().mode();
         if let Some(bytes) = tab_bytes(shift, mode) {
@@ -281,7 +282,12 @@ impl Terminal {
     fn moved(&mut self, event: &MouseMoveEvent, _: &mut Window, cx: &mut Context<Self>) {
         let (row, cell, side) = self.cell_at(event.position);
         let mode = *self.term.lock().mode();
-        if !self.captured.is_empty() || (mouse::reporting(mode) && !event.modifiers.shift) {
+        // A drag reports only a button the program took; a press made elsewhere is not its.
+        let reported = match event.pressed_button {
+            Some(button) => self.captured.contains(&button),
+            None => mouse::reporting(mode) && !event.modifiers.shift,
+        };
+        if reported {
             if let Some(report) = mouse::drag(
                 event.pressed_button,
                 &event.modifiers,

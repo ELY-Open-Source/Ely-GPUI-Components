@@ -15,6 +15,9 @@ pub(crate) enum Event {
 /// The bytes a key event sends to the program: the kitty keyboard protocol when the program
 /// negotiated it, xterm's legacy bytes otherwise; none when the app keeps the key or text input
 /// types it.
+///
+/// A shifted alternate needs the unshifted key. Linux's gpui reports a shifted symbol as the
+/// typed character with Shift consumed, so there the symbol goes without its alternate.
 pub(crate) fn bytes(keystroke: &Keystroke, mode: TermMode, event: Event) -> Option<Vec<u8>> {
     if mode.intersects(TermMode::KITTY_KEYBOARD_PROTOCOL) {
         kitty(keystroke, mode, event)
@@ -530,6 +533,15 @@ mod tests {
             bytes(&parse("ctrl-shift-a"), kitty_mode(), Event::Press),
             Some(b"\x1b[97:65;6u".to_vec()),
             "a letter typing nothing still names its capital"
+        );
+    }
+
+    #[test]
+    fn a_symbol_whose_shift_the_platform_consumed_goes_without_its_alternate() {
+        // Linux's gpui turns Ctrl+Shift+= into key "+" with Shift cleared; the base key is gone.
+        assert_eq!(
+            bytes(&typed("ctrl-+", "+"), kitty_mode(), Event::Press),
+            Some(b"\x1b[43;5u".to_vec())
         );
     }
 
