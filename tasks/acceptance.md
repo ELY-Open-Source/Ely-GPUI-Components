@@ -37,24 +37,37 @@ Count: 25 met, one met in part (O-02, on Linux zbus through gpui's Linux backend
 
 # Acceptance: the round of 2026-12-08 (T72a)
 
-Checked 2026-12-09 at `main`'s head `323f5f7c`. The target is `TASKS.md`'s T76 detail: the 12-hour scan, every open issue and PR answered, merged or closed, `ely-gpui-pre` at its branch head, CI green.
+Checked 2026-12-09 at `main`'s head `323f5f7c`. The commits after it change `TASKS.md` and `tasks/acceptance.md` alone; CI counts on the pushed head. The target is `TASKS.md`'s T76 detail: the 12-hour scan, every open issue and PR answered, merged or closed, `ely-gpui-pre` at its branch head, CI green.
 
 | Item | Evidence | Status |
 | --- | --- | --- |
-| Scan | Schedule `64945f9d`, cron `0 0,12 * * *`, active; run `af489d3a` finished success at 05:00Z; `tasks/github.md` holds its line; no other entry for this repository on the reachable computers (T62b) | Met |
+| Scan | Schedule `64945f9d`, cron `0 0,12 * * *`, active; its prompt's step 2 re-reads items waiting on an author every scan (`schedule_get`); run `af489d3a` finished success at 05:00Z; `tasks/github.md` holds its line; no other entry for this repository on the reachable computers (T62b) | Met |
 | #24 | Open issue; the fix is `ely-gpui-pre` 0a828137 (T69a to T69c); reply https://github.com/ELY-Open-Source/Ely-GPUI-Components/issues/24#issuecomment-7543664349; waits on the author's Windows 10 data (T69b's [!] gaps) | Open, waiting on the author |
-| #25 | Closed; soft wrap shipped (T70a, T70b [!], T70c); reply https://github.com/ELY-Open-Source/Ely-GPUI-Components/issues/25#issuecomment-7551846086 | Met |
+| #25 | Closed; soft wrap shipped (T70a [!], T70b [!], T70c); reply https://github.com/ELY-Open-Source/Ely-GPUI-Components/issues/25#issuecomment-7551846086 | Met, with [!] items |
 | #27 | Merged; reply https://github.com/ELY-Open-Source/Ely-GPUI-Components/pull/27#issuecomment-7537005762; T66a and T66b [!] | Met, with [!] items |
 | #28 | Merged; reply https://github.com/ELY-Open-Source/Ely-GPUI-Components/pull/28#issuecomment-7546123836; T67a [!], T67d waits on the owner | Met, with [!] items |
 | #30 | Merged (T73a); reply https://github.com/ELY-Open-Source/Ely-GPUI-Components/pull/30#issuecomment-7534251224 | Met |
-| #31 | Open draft, the lead's own T75a diagnostic; no author to answer | Open (T75a, 信息不足) |
+| #31 | Open draft, the lead's own T75a diagnostic, no reply; T76 says it ends merged or closed with a reply | Not met (T75a, 信息不足) |
 | #32 | Merged (T80); reply https://github.com/ELY-Open-Source/Ely-GPUI-Components/pull/32#issuecomment-7555102603 | Met |
 | #33 | Merged (T81); reply https://github.com/ELY-Open-Source/Ely-GPUI-Components/pull/33#issuecomment-7555103140 | Met |
 | #34 | Merged (T82); reply https://github.com/ELY-Open-Source/Ely-GPUI-Components/pull/34#issuecomment-7555103712 | Met |
-| `ely-gpui-pre` | The five `[patch.crates-io]` revs are `0a828137`, `git ls-remote`'s `0.3.16` head; `cargo search gpui-pre` gives 0.3.16, the pin. ElyOffice pins `0a828137`; ELYTerminal pins `744f50fa`, told in ELYTerminal#152, open | Met here; ELYTerminal lags |
+| `ely-gpui-pre` | The five `[patch.crates-io]` revs are `0a828137`, `git ls-remote`'s `0.3.16` head; `cargo search gpui-pre` gives 0.3.16, the pin. ElyOffice pins `0a828137`; ELYTerminal pins `744f50fa`, told in ELYTerminal#152, open | Met here; shared by three not met, ELYTerminal lags |
 | Mac (6632) | huacnlee cargo 0.103.0-2, rustc 1.100.1 with `wasm32-unknown-unknown` (re-added 2026-12-09), clean clone at `323f5f7c` equal to `origin/main`; `cargo verify` exit 0, the gallery drew both shots | Met |
 | Omarchy (6689) | huacnlee cargo 0.103.0-2, rustc 1.100.1, clean clone at `323f5f7c` equal to `origin/main`; `cargo verify` under `xvfb-run`, as CI runs it, exit 0, the gallery drew both shots | Met |
 | Windows | `cargo verify` on the remote Windows host (7884) at `323f5f7c`, exit 0 at 16:16:56Z, the gallery drew both shots | Met |
-| CI on `323f5f7c` | Run 48340607349: `gate` on Linux and Windows, `api`, `semver`, `deny`, `msrv` on three, `bench` and `site` pass; `gate (macos-latest)` and `pixels (macos-latest)` were cancelled, GitHub's runner not acquired | Pending a rerun |
+| CI | Run 48340607349 on `323f5f7c`: `gate` on Linux and Windows, `api`, `semver`, `deny`, `msrv` on three, `bench` and `site` pass; `gate (macos-latest)` and `pixels (macos-latest)` cancelled, GitHub's runner not acquired. No run on `main` is green: `7ee6239b`, `f41b3980`, `40130186`, `b4cb53d9`, `c418fb47` and `e63fbbf0` failed. Known causes: T75a (`pixels (macos-latest)`, 信息不足), T78 (`bench`'s budget), T83 (`html_block`'s clock ceiling). A green run is one sample while those stand | Not met |
 
-Waiting on the owner: T67d (gpui's input API), T78 and T83 (fixed ceilings a model only proposes to loosen).
+Deviation: `cargo verify` ran on the lead's Windows for T70c, T75c, T80 to T82 and T67d, against the owner's order to use the remote host 7884. The head's run on 7884 covers those commits.
+
+The lead's open debt, first: T75a, `pixels (macos-latest)` moving 0.067% with no component code between two commits; cause unknown (信息不足); it keeps CI from green.
+
+[!] items, each past three review rounds:
+
+- T66a: `CodeSelect::prepainted`'s rustdoc (`render/select.rs:415`) says any call outside the text's prepaint leaves no bounds; the trigger is accepting a layout before it has bounds.
+- T66b: `settle` (`render/select.rs:129`) leaves the seat's generation open until `Gather::finish`; a seat held past its frame can replace the drawn text or return the old wash.
+- T67, T67a: with `CSI > 3 u` a held Backspace, Tab or Enter sends one byte, since `keys.rs:269` returns the legacy byte on Press alone; kitty sends it on repeat too.
+- T69b: the resize guard reads the requested `is_resizable`, not the frame; a blurred PopUp without a titlebar gets the sizing frame subtracted from its bounds.
+- T70a: `Measured` lays a line out with the family's default style, not the inherited one; the wrap cache keys on text alone, so a note's font change keeps stale breaks.
+- T70b: wrap rows come from the last drawn frame; `select`'s reveal and the IME's bounds after an edit before the next draw read stale rows.
+
+Waiting on the owner: T67d (a public field on gpui's input API, breaking `Keystroke` literals in three projects); T78 and T83 (fixed ceilings, which a model only proposes to loosen); the proposal on `markdown_read_2mib`'s 330 ms budget; the proposal on `ely-verify`'s missing `license` field.
