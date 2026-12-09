@@ -568,3 +568,8 @@ Round 1, PASS at 5d83c244: under flags 3 an unmodified Enter, Tab and Backspace 
 - Round 1, 32455d2f: FAIL. A note filling a wrap row sent Down back to the note's anchor on the row above, in a loop; a press on a row opening inside a note did the same. Find revealed the match's exclusive end, which at a wrap boundary is the next row. Fixed in 8fe74e9e.
 - Round 2, 8fe74e9e: FAIL. Home and End judged the row edge by shown columns, so past a note neither reached the line edge; find revealed the last character's caret row, not its glyph row. Advisor (b): a row's carets are a set of offsets; a caret sits before a note, its character after. Fixed in c2609586.
 - Round 3, c2609586: FAIL, so `[!]`. Reveal and the IME's bounds read wrap starts from the last drawn frame while the text is current, so after `set_text` or a composition before the next draw they place a row from stale breaks (`moves.rs:270`, `edit.rs:474`, `ime.rs:251`).
+
+## T70c, 2026-12-09
+
+- Round 1, e63fbbf0: FAIL. The number test checked which rows had a number, not its value; the story note and #25 reply said wrap off restores horizontal scroll, which the editor has not; CHANGELOG bounded the stale-frame limit to one row. Fixed in c418fb47, copy by the writer.
+- Round 2, c418fb47: PASS.
