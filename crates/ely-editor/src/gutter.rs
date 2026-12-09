@@ -153,6 +153,7 @@ impl CodeEditor {
         let toggle = entity.clone();
         let git = self.git_color(line, cx).or_else(|| self.bar(line));
         let number = self.number(line);
+        let shown = number.clone();
         base.child(
             frame()
                 .id(("breakpoint", line))
@@ -167,7 +168,7 @@ impl CodeEditor {
         .when(digits > 0, |gutter| {
             gutter.child(
                 div()
-                    .debug_selector(move || format!("editor-number-{row}"))
+                    .debug_selector(move || format!("editor-number-{row}-{shown}"))
                     .w(advance * digits as f32)
                     .text_right()
                     // Snapped to device pixels, the box can run short.

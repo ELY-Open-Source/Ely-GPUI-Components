@@ -198,16 +198,20 @@ fn numbers_count_lines_and_a_fold_hides_a_wrapped_line(cx: &mut TestAppContext) 
         further(0) > 0 && further(1) > 0,
         "both long lines wrap: {rows:?}"
     );
-    let numbered: Vec<bool> = (0..rows.len())
-        .map(|row| {
-            let selector: &'static str = Box::leak(format!("editor-number-{row}").into_boxed_str());
-            cx.debug_bounds(selector).is_some()
-        })
+    let mut drawn = |row: usize, number: usize| {
+        let selector: &'static str =
+            Box::leak(format!("editor-number-{row}-{number}").into_boxed_str());
+        cx.debug_bounds(selector).is_some()
+    };
+    let numbers: Vec<Vec<usize>> = (0..rows.len())
+        .map(|row| (1..=rows.len() + 1).filter(|n| drawn(row, *n)).collect())
         .collect();
-    let first: Vec<bool> = rows.iter().map(|(_, further)| !further).collect();
+    let lines: Vec<Vec<usize>> = (rows.iter())
+        .map(|(line, further)| if *further { vec![] } else { vec![line + 1] })
+        .collect();
     assert_eq!(
-        numbered, first,
-        "a number on each line's first row alone: {rows:?}"
+        numbers, lines,
+        "each line's number on its first row alone: {rows:?}"
     );
     editor.update(cx, |editor, cx| editor.toggle_fold(0, cx));
     cx.run_until_parked();

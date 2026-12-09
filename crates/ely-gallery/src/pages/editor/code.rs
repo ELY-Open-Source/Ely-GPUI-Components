@@ -263,7 +263,7 @@ pub fn wrapping(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
         .on_change(move |key, _, cx| set(&wrap, key.as_ref() == "on", cx));
     section(
         "CodeEditor (Soft wrap)",
-        "Long lines break at the row width after the last fitting space or glyph, leaving wrapped gutters blank. Up, Down and Page step by row; Home and End stop at the row edge first. Off restores horizontal scroll.",
+        "Long lines break at the row width after the last fitting space or glyph, leaving wrapped gutters blank. Up, Down and Page step by row; Home and End hit the row edge first. Off keeps long lines on one row and clips them at the edge.",
         cx,
     )
     .child(row().child(toggle))
