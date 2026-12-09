@@ -203,6 +203,21 @@ impl Shown {
         column.min(line.chars().count())
     }
 
+    /// Where the character at column `column` of `line` draws, in columns; it sits after a note set in at it.
+    pub(crate) fn glyph(&self, line: &str, column: usize) -> usize {
+        let byte = line
+            .char_indices()
+            .nth(column)
+            .map_or(line.len(), |(at, _)| at);
+        self.column(line, column)
+            + self
+                .inserts
+                .iter()
+                .filter(|(place, ..)| *place == byte)
+                .map(|(.., chars)| chars)
+                .sum::<usize>()
+    }
+
     /// The column of the line under drawn `shown` whose caret draws in `start..=last`, past a note the row opens inside; none when notes fill the row.
     pub(crate) fn caret(
         &self,

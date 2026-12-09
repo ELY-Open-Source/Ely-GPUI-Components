@@ -178,12 +178,16 @@ impl CodeEditor {
         Some((line, start, end))
     }
 
-    /// The shown column `offset` draws at on its line, notes counted.
-    pub(crate) fn shown_column(&self, offset: usize, cx: &App) -> usize {
+    /// The shown column on its line where `offset`'s caret draws, before a note set in at it; with `glyph`, where its character draws, after the note.
+    fn shown_column(&self, offset: usize, glyph: bool, cx: &App) -> usize {
         let line = self.buffer.line_of(offset);
         let text = self.row_text(line);
         let shown = Shown::new(text, self.notes(line, cx), Vec::new());
-        shown.column(text, self.buffer.point(offset).1.min(text.len()))
+        let column = self.buffer.point(offset).1.min(text.len());
+        match glyph {
+            true => shown.glyph(text, column),
+            false => shown.column(text, column),
+        }
     }
 
     /// The offset at shown `column` of row `ix`, kept within the row; a row that wraps ends before its boundary, which the next row draws.
@@ -205,20 +209,21 @@ impl CodeEditor {
         cx: &App,
     ) -> Option<Selection> {
         let line = self.buffer.line_of(selection.head);
-        let column = self.shown_column(selection.head, cx);
+        let column = self.shown_column(selection.head, false, cx);
         let here = row_in(&self.frame.rows, line, column)?;
         let (_, start, end) = self.piece(here)?;
         let steps = match motion {
             Motion::Up => -1,
             Motion::Down => 1,
             Motion::Page(lines) => lines,
-            // A further row's start, then the line's; a wrapping row's end, then the line's.
-            Motion::LineStart if start > 0 && column > start => {
-                return Some(selection.to(self.row_offset(here, start, cx)?, extend));
+            // A further row's first caret, then the line's start; a wrapping row's last caret, then the line's end.
+            Motion::LineStart if start > 0 => {
+                let first = self.row_offset(here, start, cx)?;
+                return (selection.head > first).then(|| selection.to(first, extend));
             }
             Motion::LineEnd => {
-                let end = end.filter(|end| column + 1 < *end)?;
-                return Some(selection.to(self.row_offset(here, end - 1, cx)?, extend));
+                let last = self.row_offset(here, end? - 1, cx)?;
+                return (selection.head < last).then(|| selection.to(last, extend));
             }
             _ => return None,
         };
@@ -248,8 +253,17 @@ impl CodeEditor {
         })
     }
 
-    /// The row `offset` draws on, or the fold header above it when a fold hides it.
+    /// The row `offset`'s caret draws on, or the fold header above it when a fold hides it.
     pub(crate) fn row_of(&self, offset: usize, cx: &App) -> usize {
+        self.row_at(offset, false, cx)
+    }
+
+    /// The row the character at `offset` draws on, after any note set in at it; or the fold header above it.
+    pub(crate) fn glyph_row(&self, offset: usize, cx: &App) -> usize {
+        self.row_at(offset, true, cx)
+    }
+
+    fn row_at(&self, offset: usize, glyph: bool, cx: &App) -> usize {
         let line = self.buffer.line_of(offset);
         let hide = hidden(self.buffer.lines(), &folds(&self.buffer), &self.folded);
         // Lines wrap as the last frame drew them.
@@ -262,7 +276,7 @@ impl CodeEditor {
         let all = rows(&self.buffer, &hide, &self.marks, |line| {
             wrapped.remove(&line).unwrap_or_default()
         });
-        row_in(&all, line, self.shown_column(offset, cx))
+        row_in(&all, line, self.shown_column(offset, glyph, cx))
             .or_else(|| {
                 all.iter()
                     .rposition(|row| matches!(row, Row::Line(shown) if *shown <= line))

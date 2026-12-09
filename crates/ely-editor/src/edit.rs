@@ -466,13 +466,12 @@ impl CodeEditor {
         }
         self.set_selections(chosen, cx);
         let range = self.primary().range();
-        // A range's last character shows it; a range ending at a wrap opens its caret on the next row.
-        let last = match range.is_empty() {
-            true => range.end,
-            false => self.buffer.previous(range.end),
+        // A range shows by its last character's glyph, which a wrap or a note can set apart from its caret.
+        let row = match range.is_empty() {
+            true => self.row_of(range.end, cx),
+            false => self.glyph_row(self.buffer.previous(range.end), cx),
         };
-        self.scroll
-            .scroll_to_item(self.row_of(last, cx), ScrollStrategy::Center);
+        self.scroll.scroll_to_item(row, ScrollStrategy::Center);
     }
 
     /// Replaces ranges of the text at once, as one undo step; read-only text refuses.

@@ -242,7 +242,12 @@ impl EntityInputHandler for CodeEditor {
         let line = self.buffer.line_of(range.start);
         let text = self.row_text(line);
         let (shown, measured) = self.measured(line, window, cx);
-        let column = shown.column(text, self.buffer.point(range.start).1.min(text.len()));
+        let at = self.buffer.point(range.start).1.min(text.len());
+        // A caret sits before a note set in at it; a character draws after it.
+        let column = match range.is_empty() {
+            true => shown.column(text, at),
+            false => shown.glyph(text, at),
+        };
         let row = row_in(&self.frame.rows, line, column)?;
         let (_, start, _) = self.piece(row)?;
         let metrics = self.metrics;

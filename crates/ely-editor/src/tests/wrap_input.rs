@@ -3,8 +3,8 @@
 use std::iter;
 
 use gpui::{
-    Bounds, Entity, EntityInputHandler, Modifiers, Pixels, ScrollStrategy, TestAppContext,
-    VisualTestContext, point, px,
+    Bounds, Entity, EntityInputHandler, Modifiers, MouseButton, Pixels, ScrollStrategy,
+    TestAppContext, VisualTestContext, point, px,
 };
 
 use super::{
@@ -68,13 +68,13 @@ fn xs(editor: &Entity<CodeEditor>, cx: &mut VisualTestContext) -> Vec<Pixels> {
     })
 }
 
-fn head(editor: &Entity<CodeEditor>, cx: &mut VisualTestContext) -> usize {
+fn head_of(editor: &Entity<CodeEditor>, cx: &mut VisualTestContext) -> usize {
     editor.update(cx, |editor, _| editor.primary().head)
 }
 
 fn moving(editor: &Entity<CodeEditor>, motion: Motion, cx: &mut VisualTestContext) -> usize {
     editor.update(cx, |editor, cx| editor.motion(motion, false, cx));
-    head(editor, cx)
+    head_of(editor, cx)
 }
 
 fn near(a: Pixels, b: Pixels) -> bool {
@@ -147,10 +147,10 @@ fn a_press_on_a_further_row_lands_on_its_column(cx: &mut TestAppContext) {
     let middle = cx.debug_bounds(selector).expect("row 1 drawn").center().y;
     let x = left + xs[first + 2] - xs[first] + advance * 0.2;
     cx.simulate_click(point(x, middle), Modifiers::none());
-    assert_eq!(head(&editor, cx), first + 2, "two columns into row 1");
+    assert_eq!(head_of(&editor, cx), first + 2, "two columns into row 1");
     cx.simulate_click(point(left + width, middle), Modifiers::none());
     assert_eq!(
-        head(&editor, cx),
+        head_of(&editor, cx),
         second - 1,
         "past its end, row 1's last column"
     );
@@ -222,59 +222,151 @@ fn a_find_match_on_a_further_row_scrolls_to_that_row(cx: &mut TestAppContext) {
     assert_eq!(found, row, "the match's own row, not its line's first");
 }
 
-#[gpui::test]
-fn rows_a_note_fills_hold_no_caret_and_moves_pass_them(cx: &mut TestAppContext) {
-    let (editor, cx) = editor(
-        "ab cd
-end",
-        cx,
-    );
+/// Line 200, "ab cd", with a long note at byte 1, between 200 short lines each side; and where line 200 starts.
+fn noted(cx: &mut TestAppContext) -> (Entity<CodeEditor>, &mut VisualTestContext, usize) {
+    let above = "x\n".repeat(200);
+    let text = format!("{above}ab cd\nend{}", "\nx".repeat(200));
+    let (editor, cx) = editor(&text, cx);
     editor.update(cx, |editor, cx| {
         let hint = InlayHint {
-            offset: 1,
-            text: "x".repeat(1000).into(),
+            offset: above.len() + 1,
+            text: "测".repeat(12000).into(),
         };
         editor.set_inlay_hints(vec![hint], cx);
         editor.set_soft_wrap(true, cx);
     });
     cx.run_until_parked();
-    let starts = starts(&editor, cx);
+    (editor, cx, above.len())
+}
+
+fn drawn(row: usize, cx: &mut VisualTestContext) -> Option<Bounds<Pixels>> {
+    let selector: &'static str = Box::leak(format!("editor-text-{row}").into_boxed_str());
+    cx.debug_bounds(selector)
+}
+
+#[gpui::test]
+fn rows_a_note_fills_hold_no_caret_and_moves_pass_them(cx: &mut TestAppContext) {
+    let (editor, cx, base) = noted(cx);
+    let starts = starts_of(&editor, 200, cx);
     assert!(starts.len() > 2, "the note fills a row: {starts:?}");
-    editor.update(cx, |editor, cx| editor.select(iter::once(0..0), cx));
+    let at = |offset: usize, cx: &mut VisualTestContext| {
+        editor.update(cx, |editor, cx| {
+            editor.select(iter::once(offset..offset), cx)
+        });
+    };
+    at(base, cx);
     assert_eq!(
         moving(&editor, Motion::Down, cx),
-        "ab".len(),
+        base + 2,
         "past the note's rows"
     );
     assert_eq!(
         moving(&editor, Motion::Down, cx),
-        "ab cd
-"
-        .len(),
+        base + 6,
         "then the next line"
     );
-    assert_eq!(moving(&editor, Motion::Up, cx), "ab".len());
+    assert_eq!(moving(&editor, Motion::Up, cx), base + 2);
     assert_eq!(
         moving(&editor, Motion::Up, cx),
-        0,
+        base,
         "back over the note's rows"
     );
-    let (row, _) = starts[starts.len() - 1];
+    assert_eq!(
+        moving(&editor, Motion::Page(1), cx),
+        base + 2,
+        "a page passes them too"
+    );
     let left = editor.update(cx, |editor, _| editor.metrics.left);
-    let selector: &'static str = Box::leak(format!("editor-text-{row}").into_boxed_str());
-    let middle = cx
-        .debug_bounds(selector)
-        .expect("the last row drawn")
-        .center()
-        .y;
-    cx.simulate_click(point(left, middle), Modifiers::none());
-    let (head, at) = editor.update(cx, |editor, cx| {
+    let (last, _) = starts[starts.len() - 1];
+    let row = drawn(last, cx).expect("the last row drawn").center().y;
+    cx.simulate_click(point(left, row), Modifiers::none());
+    let (head, on) = editor.update(cx, |editor, cx| {
         (editor.primary().head, editor.primary_row(cx))
     });
     assert_eq!(
-        (head, at),
-        ("ab".len(), row),
+        (head, on),
+        (base + 2, last),
         "a press past the note stays on its row"
+    );
+    let (first, _) = starts[0];
+    let filled = drawn(first, cx).expect("a row the note fills").center().y;
+    cx.simulate_click(point(left, filled), Modifiers::none());
+    assert_eq!(
+        head_of(&editor, cx),
+        base + 1,
+        "a press on the note lands where it sits"
+    );
+    let start = drawn(first - 1, cx)
+        .expect("the line's first row")
+        .center()
+        .y;
+    cx.simulate_mouse_down(point(left, start), MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_move(point(left, filled), MouseButton::Left, Modifiers::none());
+    let range = editor.update(cx, |editor, _| editor.primary().range());
+    assert_eq!(
+        range,
+        base..base + 1,
+        "a drag onto the note stops where it sits"
+    );
+    cx.simulate_mouse_up(point(left, filled), MouseButton::Left, Modifiers::none());
+}
+
+#[gpui::test]
+fn home_and_end_reach_the_line_edges_past_a_note(cx: &mut TestAppContext) {
+    let (editor, cx, base) = noted(cx);
+    editor.update(cx, |editor, cx| editor.select(iter::once(base..base), cx));
+    assert_eq!(
+        moving(&editor, Motion::LineEnd, cx),
+        base + 1,
+        "row 0's last caret"
+    );
+    assert_eq!(
+        moving(&editor, Motion::LineEnd, cx),
+        base + 5,
+        "then the line's end"
+    );
+    assert_eq!(
+        moving(&editor, Motion::LineStart, cx),
+        base + 2,
+        "the last row's first caret"
+    );
+    assert_eq!(
+        moving(&editor, Motion::LineStart, cx),
+        base,
+        "then the line's start"
+    );
+}
+
+#[gpui::test]
+fn a_match_after_a_note_reveals_the_row_its_glyph_draws_on(cx: &mut TestAppContext) {
+    let (editor, cx, base) = noted(cx);
+    let (last, _) = *starts_of(&editor, 200, cx).last().expect("a wrapped line");
+    editor.update(cx, |editor, cx| {
+        editor
+            .scroll
+            .scroll_to_item_strict(last + 1, ScrollStrategy::Top);
+        cx.notify();
+    });
+    cx.run_until_parked();
+    assert!(
+        drawn(last + 1, cx).is_some() && drawn(last, cx).is_none(),
+        "b's row starts above the view"
+    );
+    editor.update(cx, |editor, cx| {
+        editor.select(iter::once(base + 1..base + 2), cx)
+    });
+    cx.run_until_parked();
+    assert!(drawn(last, cx).is_some(), "the row that draws b shows");
+    let top = drawn(last, cx).expect("b's row").origin.y;
+    let bounds = editor.update_in(cx, |editor, window, cx| {
+        // The text is ASCII, so UTF-16 counts match bytes.
+        let b = base + 1;
+        editor.bounds_for_range(b..b + 1, Bounds::default(), window, cx)
+    });
+    let bounds = bounds.expect("b drawn");
+    assert!(
+        near(bounds.origin.y, top),
+        "the IME's box for b sits on b's row: {bounds:?}"
     );
 }
 
