@@ -194,6 +194,33 @@ mod tests {
     }
 
     #[test]
+    fn older_reports_carry_motion_as_sgr_does() {
+        let none = Modifiers::default();
+        assert_eq!(
+            drag(Some(MouseButton::Left), &none, 0, 0, TermMode::MOUSE_DRAG),
+            Some(b"\x1b[M@!!".to_vec()),
+            "a drag adds thirty-two to its button"
+        );
+        assert_eq!(
+            drag(
+                Some(MouseButton::Right),
+                &held(),
+                1,
+                2,
+                TermMode::MOUSE_DRAG
+            ),
+            Some(b"\x1b[MV\"#".to_vec()),
+            "right, moving, with shift and control"
+        );
+        assert_eq!(drag(None, &none, 0, 0, TermMode::MOUSE_DRAG), None);
+        assert_eq!(
+            drag(None, &none, 0, 0, TermMode::MOUSE_MOTION),
+            Some(b"\x1b[MC!!".to_vec()),
+            "a move with no button is button three"
+        );
+    }
+
+    #[test]
     fn older_reports_clamp_each_coordinate_to_its_last_byte() {
         let far = |mode| press(MouseButton::Left, &Modifiers::default(), 5000, 5000, mode);
         assert_eq!(

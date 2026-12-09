@@ -26,6 +26,7 @@ WRAPS = {
 SAME_EVERYWHERE = {
     "crates/ely-core/src/theme/platform.rs": "the traffic lights sit at AppKit's button height on macOS and at the drawn height elsewhere",
     "crates/ely-terminal/src/colors.rs": "answers a native program's color query; the web has no pseudo-terminal to ask",
+    "crates/ely-terminal/src/keys.rs": "Option's word moves and Cmd's line keys are macOS keys; elsewhere those keys send xterm's bytes",
     "src/lib.rs": "binds the terminal's keys where the terminal builds; the terminal's items carry the line",
     "crates/ely-core/src/forms/text/actions.rs": "binds each platform's own keys for a field; the web's paste comes as the browser's event",
     "crates/ely-editor/src/keys.rs": "binds each platform's own keys for the editor; the web's paste comes as the browser's event",

@@ -116,6 +116,41 @@ fn a_pixel_size_query_of_a_wide_grid_answers(cx: &mut TestAppContext) {
     }
 }
 
+#[gpui::test]
+fn each_press_the_program_took_ends_at_its_own_release_in_the_grid_or_out(cx: &mut TestAppContext) {
+    use gpui::{Modifiers, MouseButton, point, px};
+    let (terminal, cx) = replayed(b"\x1b[?1000h\x1b[?1006h", cx);
+    let inside = point(px(10.0), px(10.0));
+    let none = Modifiers::default();
+    cx.simulate_mouse_down(inside, MouseButton::Left, none);
+    cx.simulate_mouse_down(inside, MouseButton::Right, none);
+    let captured = |cx: &mut VisualTestContext| terminal.read_with(cx, |t, _| t.captured.clone());
+    assert_eq!(captured(cx), [MouseButton::Left, MouseButton::Right]);
+    cx.simulate_mouse_up(inside, MouseButton::Left, none);
+    assert_eq!(
+        captured(cx),
+        [MouseButton::Right],
+        "the other press stays the program's"
+    );
+    cx.simulate_mouse_up(point(px(-5.0), px(-5.0)), MouseButton::Right, none);
+    assert_eq!(captured(cx), [], "a release outside the grid still ends it");
+}
+
+#[gpui::test]
+fn a_grid_focused_before_its_first_draw_notes_its_arrival(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    let (terminal, cx) = cx.add_window_view(|window, cx| {
+        let terminal = Terminal::replay(b"\x1b[?1004h", 30, 4, cx);
+        window.focus(&terminal.focus, cx);
+        terminal
+    });
+    cx.run_until_parked();
+    assert!(terminal.read_with(cx, |terminal, _| terminal.focused));
+    cx.update(|window, cx| window.blur(cx));
+    cx.run_until_parked();
+    assert!(!terminal.read_with(cx, |terminal, _| terminal.focused));
+}
+
 #[cfg(windows)]
 #[test]
 fn more_cells_than_a_windows_pty_holds_resize_it() {

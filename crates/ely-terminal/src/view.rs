@@ -84,8 +84,10 @@ pub struct Terminal {
     pub(crate) rest: Pixels,
     /// Whether a press here started the drag that selects.
     pub(crate) selecting: bool,
-    /// Whether the program took the pointer on the last press; its release goes to the program.
-    pub(crate) mouse_captured: bool,
+    /// The buttons the program took on a press; each one's release goes to the program.
+    pub(crate) captured: Vec<gpui::MouseButton>,
+    /// Whether the grid had focus at the last change a program could hear of.
+    pub(crate) focused: bool,
     focus_in: Option<Subscription>,
     focus_out: Option<Subscription>,
     bell: Option<Instant>,
@@ -159,7 +161,8 @@ impl Terminal {
             hovered: None,
             rest: Pixels::ZERO,
             selecting: false,
-            mouse_captured: false,
+            captured: Vec::new(),
+            focused: false,
             focus_in: None,
             focus_out: None,
             bell: None,
@@ -315,6 +318,8 @@ impl Render for Terminal {
                 terminal.report_focus(false)
             }));
         }
+        // A grid focused before these subscriptions took effect still reports its arrival.
+        self.report_focus(self.focus.is_focused(window));
         let theme = cx.theme();
         let ink = Ink::new(&theme.colors);
         let text = theme.text_size(TextSize::Sm);

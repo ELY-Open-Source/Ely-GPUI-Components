@@ -8,8 +8,9 @@ use alacritty_terminal::{
 };
 use gpui::{
     App, Bounds, ClipboardItem, Context, EntityInputHandler, InteractiveElement, KeyBinding,
-    KeyDownEvent, KeyUpEvent, ModifiersChangedEvent, MouseButton, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, Pixels, Point, ScrollEvent, UTF16Selection, Window, actions,
+    KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, ModifiersChangedEvent, MouseButton,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollEvent, UTF16Selection,
+    Window, actions,
 };
 
 use super::{
@@ -63,10 +64,8 @@ pub fn bind_keys(cx: &mut App) {
 }
 
 pub(crate) fn listen<E: InteractiveElement>(root: E, cx: &mut Context<Terminal>) -> E {
-    root.on_action(cx.listener(|terminal, _: &SendTab, _, cx| terminal.input(b"\t".to_vec(), cx)))
-        .on_action(
-            cx.listener(|terminal, _: &SendBackTab, _, cx| terminal.input(b"\x1b[Z".to_vec(), cx)),
-        )
+    root.on_action(cx.listener(|terminal, _: &SendTab, _, cx| terminal.tab(false, cx)))
+        .on_action(cx.listener(|terminal, _: &SendBackTab, _, cx| terminal.tab(true, cx)))
         .on_action(cx.listener(|terminal, _: &Copy, _, cx| terminal.copy(cx)))
         .on_action(cx.listener(|terminal, _: &Paste, _, cx| terminal.paste(cx)))
         .on_action(cx.listener(|terminal, _: &Clear, _, cx| terminal.clear(cx)))
@@ -84,6 +83,10 @@ pub(crate) fn listen<E: InteractiveElement>(root: E, cx: &mut Context<Terminal>)
         .on_mouse_up(MouseButton::Left, cx.listener(Terminal::release))
         .on_mouse_up(MouseButton::Middle, cx.listener(Terminal::release))
         .on_mouse_up(MouseButton::Right, cx.listener(Terminal::release))
+        // A press the program took ends where the pointer lets go, in the grid or not.
+        .on_mouse_up_out(MouseButton::Left, cx.listener(Terminal::release))
+        .on_mouse_up_out(MouseButton::Middle, cx.listener(Terminal::release))
+        .on_mouse_up_out(MouseButton::Right, cx.listener(Terminal::release))
         .on_scroll(cx.listener(Terminal::wheel))
         .on_modifiers_changed(
             cx.listener(|terminal, event: &ModifiersChangedEvent, _, cx| {
@@ -116,6 +119,14 @@ impl Terminal {
         if let Some(bytes) = keys::bytes(&event.keystroke, mode, kind) {
             self.input(bytes, cx);
             cx.stop_propagation();
+        }
+    }
+
+    /// Tab or Shift-Tab, bound ahead of focus moves.
+    fn tab(&mut self, shift: bool, cx: &mut Context<Self>) {
+        let mode = *self.term.lock().mode();
+        if let Some(bytes) = tab_bytes(shift, mode) {
+            self.input(bytes, cx);
         }
     }
 
@@ -199,11 +210,12 @@ impl Terminal {
         (cell.column.0, row)
     }
 
-    /// Reports this grid gaining or losing focus to a program that asked with DECSET 1004.
-    pub(crate) fn report_focus(&mut self, entered: bool) {
+    /// Notes the grid's focus; a change reaches a program that asked with DECSET 1004.
+    pub(crate) fn report_focus(&mut self, focused: bool) {
+        let was = std::mem::replace(&mut self.focused, focused);
         let mode = *self.term.lock().mode();
-        if mode.contains(TermMode::FOCUS_IN_OUT) {
-            self.send(focus_report(entered).to_vec());
+        if let Some(report) = focus_report(was, focused, mode) {
+            self.send(report.to_vec());
         }
     }
 
@@ -226,7 +238,9 @@ impl Terminal {
             if let Some(report) =
                 mouse::press(event.button, &event.modifiers, cell.column.0, row, mode)
             {
-                self.mouse_captured = true;
+                if !self.captured.contains(&event.button) {
+                    self.captured.push(event.button);
+                }
                 self.term.lock().selection = None;
                 self.send(report);
             }
@@ -246,24 +260,28 @@ impl Terminal {
     }
 
     fn release(&mut self, event: &MouseUpEvent, _: &mut Window, _: &mut Context<Self>) {
-        if !self.mouse_captured {
+        let Some(held) = self
+            .captured
+            .iter()
+            .position(|button| *button == event.button)
+        else {
             if event.button == MouseButton::Left {
                 self.selecting = false;
             }
             return;
-        }
+        };
+        self.captured.remove(held);
         let (column, row) = self.address(event.position);
         let mode = *self.term.lock().mode();
         if let Some(report) = mouse::release(event.button, &event.modifiers, column, row, mode) {
             self.send(report);
         }
-        self.mouse_captured = false;
     }
 
     fn moved(&mut self, event: &MouseMoveEvent, _: &mut Window, cx: &mut Context<Self>) {
         let (row, cell, side) = self.cell_at(event.position);
         let mode = *self.term.lock().mode();
-        if self.mouse_captured || (mouse::reporting(mode) && !event.modifiers.shift) {
+        if !self.captured.is_empty() || (mouse::reporting(mode) && !event.modifiers.shift) {
             if let Some(report) = mouse::drag(
                 event.pressed_button,
                 &event.modifiers,
@@ -325,9 +343,23 @@ impl Terminal {
     }
 }
 
-/// The report a program that asked with DECSET 1004 hears as this grid gains or loses focus.
-fn focus_report(entered: bool) -> &'static [u8] {
-    if entered { b"\x1b[I" } else { b"\x1b[O" }
+/// A bound Tab or Shift-Tab as the key listener would encode it, so the kitty protocol hears it as a key.
+fn tab_bytes(shift: bool, mode: TermMode) -> Option<Vec<u8>> {
+    let keystroke = Keystroke {
+        modifiers: Modifiers {
+            shift,
+            ..Modifiers::default()
+        },
+        key: "tab".into(),
+        key_char: None,
+    };
+    keys::bytes(&keystroke, mode, keys::Event::Press)
+}
+
+/// What a program hears as the grid's focus turns `focused`: a report on a change, when it asked with DECSET 1004.
+fn focus_report(was: bool, focused: bool, mode: TermMode) -> Option<&'static [u8]> {
+    let report: &'static [u8] = if focused { b"\x1b[I" } else { b"\x1b[O" };
+    (was != focused && mode.contains(TermMode::FOCUS_IN_OUT)).then_some(report)
 }
 
 impl EntityInputHandler for Terminal {
@@ -419,11 +451,33 @@ impl EntityInputHandler for Terminal {
 
 #[cfg(test)]
 mod tests {
-    use super::focus_report;
+    use alacritty_terminal::term::TermMode;
+
+    use super::{focus_report, tab_bytes};
+
+    #[test]
+    fn a_bound_tab_follows_the_negotiated_protocol() {
+        assert_eq!(tab_bytes(false, TermMode::empty()), Some(b"\t".to_vec()));
+        assert_eq!(tab_bytes(true, TermMode::empty()), Some(b"\x1b[Z".to_vec()));
+        let all = TermMode::DISAMBIGUATE_ESC_CODES | TermMode::REPORT_ALL_KEYS_AS_ESC;
+        assert_eq!(tab_bytes(false, all), Some(b"\x1b[9u".to_vec()));
+        assert_eq!(tab_bytes(true, all), Some(b"\x1b[9;2u".to_vec()));
+    }
 
     #[test]
     fn focus_reports_arrival_and_departure() {
-        assert_eq!(focus_report(true), b"\x1b[I");
-        assert_eq!(focus_report(false), b"\x1b[O");
+        let asked = TermMode::FOCUS_IN_OUT;
+        assert_eq!(focus_report(false, true, asked), Some(b"\x1b[I".as_slice()));
+        assert_eq!(focus_report(true, false, asked), Some(b"\x1b[O".as_slice()));
+        assert_eq!(
+            focus_report(true, true, asked),
+            None,
+            "no change, no report"
+        );
+        assert_eq!(
+            focus_report(false, true, TermMode::empty()),
+            None,
+            "only a program that asked hears it"
+        );
     }
 }
