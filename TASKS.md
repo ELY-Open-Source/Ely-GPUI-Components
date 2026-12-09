@@ -213,6 +213,7 @@ Per-component lines live in `tasks/`. Tags there:
 - [ ] T75 CI · `pixels (macos-latest)` failed on `7bb9d71d`, a push that changes `scripts/verify` and `TASKS.md` alone: ten `primitives-light` shots, 0.067% each
 - [x] T74 Test · `ely-documents`' `cells_past_the_head_keep_their_text_as_written` holds a clock and failed once under load
 - [ ] T73 CI · `bench` fails on unchanged code: runs 47964358883 and 47965047352 on `main`, both on commits that change only `TASKS.md`
+- [ ] T78 CI · `bench`'s absolute budget fails on a slow runner: `markdown_read_2mib` 345.08 ms (run 48217264025, 0cbcd0c0) and 346.83 ms (run 48254561978, 2873c71f) over its 330 ms, base equally slow (-0.2%, +0.2%); passing runs read 212 to 293 ms. Waits on the owner: the fix loosens a check (the budget, or the worst run against it), which a model only proposes.
 - [x] T76 Takeover · the scan's schedule bound to the lead session of 2026-12-08; the round of 2026-12-07's open items finished by the lead on `main`
 - [x] T77 CI · `deny` fails on `5c8e02f9`: crates.io yanked serde 1.0.229
 
