@@ -2,10 +2,7 @@ use std::{path::PathBuf, time::Duration};
 
 use anyhow::{Context as _, Result};
 use futures::future::{Either, select};
-use gpui::{
-    AsyncApp, Bounds, Keystroke, Modifiers, MouseMoveEvent, Pixels, PlatformInput, Point,
-    WindowHandle, point, px,
-};
+use gpui::{AsyncApp, Bounds, Keystroke, Pixels, Point, WindowHandle, point, px};
 
 use crate::{
     capture::{number, popup_number, snapshot, steady},
@@ -32,29 +29,33 @@ enum Mouse {
     RightUp,
 }
 
-/// Parks the pointer where no window size puts a hover under it (`shell::REST`).
-pub fn park(window: WindowHandle<Gallery>, cx: &mut AsyncApp) -> Result<()> {
-    let at = cx
+/// Parks the pointer where no window size puts a hover under it (`shell::REST`), and returns that band.
+pub fn park(window: WindowHandle<Gallery>, cx: &mut AsyncApp) -> Result<Bounds<Pixels>> {
+    let rest = cx
         .update(|cx| Probes::get(crate::shell::REST, cx))
-        .context("the pointer's rest, the sidebar's title or a story's top band, never rendered")?
-        .center();
-    if cfg!(target_os = "macos") {
-        return send(window, Mouse::Move, at, cx);
+        .context("the pointer's rest, the sidebar's title or a story's top band, never rendered")?;
+    let at = rest.center();
+    // gpui keeps wherever the OS last saw the cursor, which a runner leaves anywhere.
+    #[cfg(target_os = "macos")]
+    {
+        window.update(cx, |_, window, _| crate::capture::point_cursor(window, at))??;
+        send(window, Mouse::Move, at, cx)?;
     }
-    // Elsewhere gpui keeps wherever the OS last saw the cursor, which a runner leaves anywhere.
+    #[cfg(not(target_os = "macos"))]
     window.update(cx, |_, window, cx| {
         #[cfg(target_os = "windows")]
         crate::capture::point_cursor(number(window)?, at, window.scale_factor())?;
         window.dispatch_event(
-            PlatformInput::MouseMove(MouseMoveEvent {
+            gpui::PlatformInput::MouseMove(gpui::MouseMoveEvent {
                 position: at,
                 pressed_button: None,
-                modifiers: Modifiers::default(),
+                modifiers: gpui::Modifiers::default(),
             }),
             cx,
         );
         anyhow::Ok(())
-    })?
+    })??;
+    Ok(rest)
 }
 
 fn opened(key: &str, cx: &mut AsyncApp) -> Result<gpui::AnyWindowHandle> {
@@ -77,7 +78,9 @@ pub async fn play(
                     return Ok(());
                 }
             }
-            Step::Rest => park(window, cx)?,
+            Step::Rest => {
+                park(window, cx)?;
+            }
             Step::Hover(key) => {
                 let at = target(window, key, cx).await?;
                 send(window, Mouse::Move, at, cx)?;
@@ -193,14 +196,14 @@ pub async fn play(
             Step::Shot(name) => {
                 let file = path(name);
                 let number = window.update(cx, |_, window, _| number(window))??;
-                steady(window.into(), &file, |file| snapshot(number, file), cx).await?;
+                steady(window.into(), &file, |file, _| snapshot(number, file), cx).await?;
                 log::info!("script: wrote {}", file.display());
             }
             Step::ShotWindow(key, name) => {
                 let file = path(name);
                 let handle = opened(key, cx)?;
                 let number = handle.update(cx, |_, window, _| number(window))??;
-                steady(handle, &file, |file| snapshot(number, file), cx).await?;
+                steady(handle, &file, |file, _| snapshot(number, file), cx).await?;
                 log::info!("script: wrote {}", file.display());
             }
             Step::KeyWindow(key, stroke) => {
@@ -220,7 +223,7 @@ pub async fn play(
             Step::ShotPopup(name) => {
                 let file = path(name);
                 let number = popup_number()?;
-                steady(window.into(), &file, |file| snapshot(number, file), cx).await?;
+                steady(window.into(), &file, |file, _| snapshot(number, file), cx).await?;
                 log::info!("script: wrote {}", file.display());
             }
             Step::NativeKey(key) => {

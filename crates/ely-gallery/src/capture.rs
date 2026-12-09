@@ -5,7 +5,7 @@ use std::{
 
 use anyhow::{Context as _, Result, bail};
 use ely_gpui_component::{primitives, theme::Theme};
-use gpui::{App, AsyncApp, Pixels, Size, Window, WindowHandle, px};
+use gpui::{App, AsyncApp, Bounds, Pixels, Size, Window, WindowHandle, px};
 
 use crate::{
     pages, script,
@@ -81,7 +81,7 @@ async fn shoot_all(
                 gallery.fresh(cx);
                 gallery.choose(choice, window, cx);
             })?;
-            script::park(window, cx)?;
+            let rest = script::park(window, cx)?;
             cx.background_executor().timer(SETTLE).await;
             // A picture that lands late grows the page, which would move every segment below it.
             let mut extent = window.update(cx, |gallery, _, _| gallery.scroll_extent())?;
@@ -112,7 +112,20 @@ async fn shoot_all(
                     format!("-{segment}")
                 };
                 let path = dir.join(format!("{}-{name}{suffix}.png", page.slug));
-                steady(window.into(), &path, |file| snapshot(gallery, file), cx).await?;
+                let rested = |file: &Path, cx: &mut AsyncApp| {
+                    let (pointer, size) = window.update(cx, |_, window, _| {
+                        (window.mouse_position(), window.viewport_size())
+                    })?;
+                    let inside = Bounds::new(gpui::Point::default(), size).contains(&pointer);
+                    if inside && !rest.contains(&pointer) {
+                        bail!(
+                            "{}: the pointer left its rest {rest:?} for {pointer:?}",
+                            path.display()
+                        );
+                    }
+                    snapshot(gallery, file)
+                };
+                steady(window.into(), &path, rested, cx).await?;
                 log::info!("capture: wrote {}", path.display());
                 // Read again: content that lands late may still grow the page.
                 let (_, max) = window.update(cx, |gallery, _, _| gallery.scroll_extent())?;
@@ -138,7 +151,7 @@ async fn shoot_all(
 pub async fn steady(
     frames: gpui::AnyWindowHandle,
     path: &Path,
-    shoot: impl Fn(&Path) -> Result<()>,
+    shoot: impl Fn(&Path, &mut AsyncApp) -> Result<()>,
     cx: &mut AsyncApp,
 ) -> Result<()> {
     let (next, mask) = (
@@ -158,13 +171,13 @@ pub async fn steady(
         cx.background_executor().timer(STEADY).await;
         script::shown(frames, cx).await?;
     }
-    shoot(path)?;
+    shoot(path, cx)?;
     let start = cx.background_executor().now();
     let (mut since, mut moves) = (start, Vec::new());
     let end = loop {
         cx.background_executor().timer(STEADY).await;
         script::shown(frames, cx).await?;
-        shoot(&next)?;
+        shoot(&next, cx)?;
         let now = cx.background_executor().now();
         if std::fs::read(path)? != std::fs::read(&next)? {
             moves.push((now, moved(path, &next)?));
@@ -397,6 +410,32 @@ pub fn snapshot(number: u32, path: &Path) -> Result<()> {
         image::ColorType::Rgba8,
     )
     .with_context(|| format!("write {}", path.display()))
+}
+
+/// Moves the system cursor to `at` in the window: a tracking area sends gpui a move at the real cursor when the window changes under it.
+#[cfg(target_os = "macos")]
+pub fn point_cursor(window: &Window, at: gpui::Point<gpui::Pixels>) -> Result<()> {
+    use cocoa::{
+        appkit::NSWindow,
+        foundation::{NSPoint, NSRect, NSSize},
+    };
+    use core_graphics::{display::CGDisplay, geometry::CGPoint};
+
+    let height = f64::from(window.viewport_size().height);
+    let local = NSRect::new(
+        NSPoint::new(f64::from(at.x), height - f64::from(at.y)),
+        NSSize::new(0.0, 0.0),
+    );
+    // SAFETY: gpui's live NSWindow; the rect is a plain value.
+    let screen = unsafe { native(window)?.convertRectToScreen_(local) }.origin;
+    let spot = CGPoint::new(screen.x, CGDisplay::main().bounds().size.height - screen.y);
+    CGDisplay::warp_mouse_cursor_position(spot).map_err(|error| {
+        anyhow::anyhow!(
+            "the cursor did not move to {}, {}: CGError {error}",
+            spot.x,
+            spot.y
+        )
+    })
 }
 
 /// Moves the system cursor to `at` in the window: Windows sends a window a move at the real cursor when what lies under it changes.
