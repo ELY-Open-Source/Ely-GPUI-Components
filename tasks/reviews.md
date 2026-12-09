@@ -573,3 +573,11 @@ Round 1, PASS at 5d83c244: under flags 3 an unmodified Enter, Tab and Backspace 
 
 - Round 1, e63fbbf0: FAIL. The number test checked which rows had a number, not its value; the story note and #25 reply said wrap off restores horizontal scroll, which the editor has not; CHANGELOG bounded the stale-frame limit to one row. Fixed in c418fb47, copy by the writer.
 - Round 2, c418fb47: PASS.
+
+## T80 to T82, 2026-12-09
+
+PRs #32, #33 and #34, reviewed as one batch.
+
+- Round 1, 4852a812: T81 PASS. T80 FAIL: the grid's base font was always 400 upright, so #32's rule never reached a light or italic face. T82 FAIL: the docs promised the program ends and the PTY is released; a queued exit still reached subscribers; the test did not watch the program. Fixed in 5f252bbd, copy by the writer in e8d02c91.
+- Round 2, e8d02c91: T80 PASS. T82 FAIL: the test found the program by a /proc snapshot that could race; its 10 s ceiling was not named; the docs still promised no exit is reported and the PTY is released. Advisor (b): narrow the promise to what shutdown does, take the pid from the Pty, name the wait. Fixed in c0a88a1b and b75e31c5, copy by the writer.
+- Round 3, b75e31c5: T82 PASS.
