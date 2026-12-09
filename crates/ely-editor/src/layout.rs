@@ -202,6 +202,20 @@ impl Shown {
         }
         column.min(line.chars().count())
     }
+
+    /// The column of the line under drawn `shown` whose caret draws in `start..=last`, past a note the row opens inside; none when notes fill the row.
+    pub(crate) fn caret(
+        &self,
+        line: &str,
+        (start, last): (usize, usize),
+        shown: usize,
+    ) -> Option<usize> {
+        (self.back(line, shown)..=line.chars().count())
+            .map(|column| (column, self.column(line, column)))
+            .find(|(_, drawn)| *drawn >= start)
+            .filter(|(_, drawn)| *drawn <= last)
+            .map(|(column, _)| column)
+    }
 }
 
 #[cfg(test)]

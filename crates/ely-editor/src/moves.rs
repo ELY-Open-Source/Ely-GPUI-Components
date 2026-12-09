@@ -192,8 +192,8 @@ impl CodeEditor {
         let text = self.row_text(line);
         let shown = Shown::new(text, self.notes(line, cx), Vec::new());
         let last = end.map_or(shown.text.chars().count(), |end| end - 1);
-        let column = column.max(start).min(last);
-        Some(self.buffer.offset(line, shown.back(text, column)))
+        let column = shown.caret(text, (start, last), column.max(start).min(last))?;
+        Some(self.buffer.offset(line, column))
     }
 
     /// Up, down, a page or a line edge over the rows wrapped lines draw; none where lines decide.
@@ -227,15 +227,20 @@ impl CodeEditor {
             .collect();
         let from = texts.iter().position(|ix| *ix == here)? as isize;
         let goal = selection.goal.unwrap_or(column - start);
-        let offset = match usize::try_from(from + steps) {
-            Err(_) => 0,
-            Ok(target) => match texts.get(target) {
-                Some(ix) => {
-                    let (_, start, _) = self.piece(*ix)?;
-                    self.row_offset(*ix, start + goal, cx)?
-                }
-                None => self.buffer.len(),
-            },
+        let mut target = from + steps;
+        let offset = loop {
+            let Ok(at) = usize::try_from(target) else {
+                break 0;
+            };
+            let Some(ix) = texts.get(at) else {
+                break self.buffer.len();
+            };
+            let (_, start, _) = self.piece(*ix)?;
+            // A row that notes fill holds no caret, so the move goes on past it.
+            if let Some(offset) = self.row_offset(*ix, start + goal, cx) {
+                break offset;
+            }
+            target += if steps < 0 { -1 } else { 1 };
         };
         Some(Selection {
             goal: Some(goal),
@@ -244,7 +249,7 @@ impl CodeEditor {
     }
 
     /// The row `offset` draws on, or the fold header above it when a fold hides it.
-    fn row_of(&self, offset: usize, cx: &App) -> usize {
+    pub(crate) fn row_of(&self, offset: usize, cx: &App) -> usize {
         let line = self.buffer.line_of(offset);
         let hide = hidden(self.buffer.lines(), &folds(&self.buffer), &self.folded);
         // Lines wrap as the last frame drew them.

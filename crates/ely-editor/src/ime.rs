@@ -105,10 +105,11 @@ impl CodeEditor {
             .column(x - self.metrics.left + measured.x(start))
             .max(start)
             .min(last);
-        Some(
-            self.buffer
-                .offset(line, shown.back(self.row_text(line), column)),
-        )
+        let text = self.row_text(line);
+        // A press on a row that notes fill lands where its note sits.
+        let column =
+            (shown.caret(text, (start, last), column)).unwrap_or_else(|| shown.back(text, column));
+        Some(self.buffer.offset(line, column))
     }
 
     /// A line as drawn and laid out.

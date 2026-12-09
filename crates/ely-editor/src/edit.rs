@@ -465,8 +465,14 @@ impl CodeEditor {
             return;
         }
         self.set_selections(chosen, cx);
+        let range = self.primary().range();
+        // A range's last character shows it; a range ending at a wrap opens its caret on the next row.
+        let last = match range.is_empty() {
+            true => range.end,
+            false => self.buffer.previous(range.end),
+        };
         self.scroll
-            .scroll_to_item(self.primary_row(cx), ScrollStrategy::Center);
+            .scroll_to_item(self.row_of(last, cx), ScrollStrategy::Center);
     }
 
     /// Replaces ranges of the text at once, as one undo step; read-only text refuses.

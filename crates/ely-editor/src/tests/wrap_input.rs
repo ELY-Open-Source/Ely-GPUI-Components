@@ -3,14 +3,15 @@
 use std::iter;
 
 use gpui::{
-    Bounds, Entity, EntityInputHandler, Modifiers, Pixels, TestAppContext, VisualTestContext,
-    point, px,
+    Bounds, Entity, EntityInputHandler, Modifiers, Pixels, ScrollStrategy, TestAppContext,
+    VisualTestContext, point, px,
 };
 
 use super::{
     super::{
         CodeEditor,
         cursor::Motion,
+        decor::InlayHint,
         layout::{Row, Shown},
         measure::Measured,
     },
@@ -29,16 +30,25 @@ fn wrapped<'a>(
     (editor, cx)
 }
 
-/// Where line 0's further rows start, each with its row.
-fn starts(editor: &Entity<CodeEditor>, cx: &mut VisualTestContext) -> Vec<(usize, usize)> {
+/// Where `line`'s further rows start, each with its row.
+fn starts_of(
+    editor: &Entity<CodeEditor>,
+    line: usize,
+    cx: &mut VisualTestContext,
+) -> Vec<(usize, usize)> {
     editor.update(cx, |editor, _| {
         (editor.frame.rows.iter().enumerate())
             .filter_map(|(ix, row)| match row {
-                Row::Wrap(0, start) => Some((ix, *start)),
+                Row::Wrap(at, start) if *at == line => Some((ix, *start)),
                 _ => None,
             })
             .collect()
     })
+}
+
+/// Where line 0's further rows start, each with its row.
+fn starts(editor: &Entity<CodeEditor>, cx: &mut VisualTestContext) -> Vec<(usize, usize)> {
+    starts_of(editor, 0, cx)
 }
 
 /// Line 0's x for each shown column, from its own layout.
@@ -210,4 +220,97 @@ fn a_find_match_on_a_further_row_scrolls_to_that_row(cx: &mut TestAppContext) {
         editor.primary_row(cx)
     });
     assert_eq!(found, row, "the match's own row, not its line's first");
+}
+
+#[gpui::test]
+fn rows_a_note_fills_hold_no_caret_and_moves_pass_them(cx: &mut TestAppContext) {
+    let (editor, cx) = editor(
+        "ab cd
+end",
+        cx,
+    );
+    editor.update(cx, |editor, cx| {
+        let hint = InlayHint {
+            offset: 1,
+            text: "x".repeat(1000).into(),
+        };
+        editor.set_inlay_hints(vec![hint], cx);
+        editor.set_soft_wrap(true, cx);
+    });
+    cx.run_until_parked();
+    let starts = starts(&editor, cx);
+    assert!(starts.len() > 2, "the note fills a row: {starts:?}");
+    editor.update(cx, |editor, cx| editor.select(iter::once(0..0), cx));
+    assert_eq!(
+        moving(&editor, Motion::Down, cx),
+        "ab".len(),
+        "past the note's rows"
+    );
+    assert_eq!(
+        moving(&editor, Motion::Down, cx),
+        "ab cd
+"
+        .len(),
+        "then the next line"
+    );
+    assert_eq!(moving(&editor, Motion::Up, cx), "ab".len());
+    assert_eq!(
+        moving(&editor, Motion::Up, cx),
+        0,
+        "back over the note's rows"
+    );
+    let (row, _) = starts[starts.len() - 1];
+    let left = editor.update(cx, |editor, _| editor.metrics.left);
+    let selector: &'static str = Box::leak(format!("editor-text-{row}").into_boxed_str());
+    let middle = cx
+        .debug_bounds(selector)
+        .expect("the last row drawn")
+        .center()
+        .y;
+    cx.simulate_click(point(left, middle), Modifiers::none());
+    let (head, at) = editor.update(cx, |editor, cx| {
+        (editor.primary().head, editor.primary_row(cx))
+    });
+    assert_eq!(
+        (head, at),
+        ("ab".len(), row),
+        "a press past the note stays on its row"
+    );
+}
+
+#[gpui::test]
+fn a_match_ending_at_a_wrap_scrolls_its_own_row_into_view(cx: &mut TestAppContext) {
+    let above = "x
+"
+    .repeat(200);
+    let text = format!(
+        "{above}{}{}",
+        "word ".repeat(200),
+        "
+x"
+        .repeat(200)
+    );
+    let (editor, cx) = wrapped(&text, cx);
+    let (row, start) = starts_of(&editor, 200, cx)[1];
+    let boundary = above.len() + start;
+    let drawn = |row: usize, cx: &mut VisualTestContext| {
+        let selector: &'static str = Box::leak(format!("editor-text-{row}").into_boxed_str());
+        cx.debug_bounds(selector).is_some()
+    };
+    editor.update(cx, |editor, cx| {
+        editor
+            .scroll
+            .scroll_to_item_strict(row, ScrollStrategy::Top);
+        cx.notify();
+    });
+    cx.run_until_parked();
+    assert!(
+        drawn(row, cx) && !drawn(row - 1, cx),
+        "the match's row starts above the view"
+    );
+    editor.update(cx, |editor, cx| {
+        editor.select(iter::once(boundary - 5..boundary), cx)
+    });
+    cx.run_until_parked();
+    assert!(drawn(row - 1, cx), "the match's own row shows");
 }
