@@ -31,5 +31,8 @@ alacritty_terminal = { version = "0.26", default-features = false }
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1", default-features = false, features = ["std", "fs"] }
 
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+rustix = { version = "1", default-features = false, features = ["std", "process", "event"] }
+
 [lints]
 workspace = true

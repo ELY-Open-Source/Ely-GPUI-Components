@@ -10,9 +10,9 @@ use alacritty_terminal::{
 };
 use futures::StreamExt;
 use gpui::{
-    App, ClipboardItem, Context, EventEmitter, FocusHandle, Focusable, IntoElement, ParentElement,
-    Pixels, Point, Render, Role, SharedString, Size, Styled, Subscription, Task, Window, div, font,
-    prelude::*, size,
+    App, ClipboardItem, Context, EventEmitter, FocusHandle, Focusable, Font, IntoElement,
+    ParentElement, Pixels, Point, Render, Role, SharedString, Size, Styled, Subscription, Task,
+    Window, div, font, prelude::*, size,
 };
 use web_time::Instant;
 
@@ -74,6 +74,8 @@ pub struct Terminal {
     /// Columns and lines.
     pub(crate) size: (usize, usize),
     pub(crate) cell: Size<Pixels>,
+    /// The code family in the weight and style the grid inherits, from the last render.
+    pub(crate) font: Font,
     /// The grid's top-left in the window, from the last paint.
     pub(crate) origin: Point<Pixels>,
     pub(crate) shown: Rc<Frame>,
@@ -171,6 +173,7 @@ impl Terminal {
             focus_in: None,
             focus_out: None,
             bell: None,
+            font: Font::default(),
             _events: task,
         }
     }
@@ -185,10 +188,11 @@ impl Terminal {
         self.exited
     }
 
-    /// Ends the program and gives up its pseudo-terminal, as dropping the terminal does.
+    /// Stops the program's reader and gives up the pseudo-terminal, as dropping the terminal does.
     ///
-    /// A host calls it to close a session it still holds; the reader's shutdown drops the platform PTY, which stops and reaps the program, so no exit is reported afterwards. A second call does nothing.
+    /// The reader hangs up the program and closes the pseudo-terminal; on Unix it sends SIGHUP and waits for the program, so one that ignores SIGHUP keeps running. The grid handles none of the program's events afterwards, so no exit is reported. A second call does nothing.
     pub fn shutdown(&mut self) {
+        self._events = Task::ready(());
         if let Some(pty) = self.pty.take()
             && pty
                 .0
@@ -342,7 +346,12 @@ impl Render for Terminal {
         let theme = cx.theme();
         let ink = Ink::new(&theme.colors);
         let text = theme.text_size(TextSize::Sm);
-        let mono = font(theme.mono_family.clone());
+        let inherited = window.text_style();
+        let mono = Font {
+            weight: inherited.font_weight,
+            style: inherited.font_style,
+            ..font(theme.mono_family.clone())
+        };
         let pixels = text.to_pixels(window.rem_size());
         let resolved = window.text_system().resolve_font(&mono);
         let advance = match window.text_system().advance(resolved, pixels, 'm') {
@@ -364,6 +373,7 @@ impl Render for Terminal {
             window.request_animation_frame();
         }
         let colors = theme.colors.clone();
+        self.font = mono.clone();
         let look = paint::Look {
             font: mono,
             size: pixels,

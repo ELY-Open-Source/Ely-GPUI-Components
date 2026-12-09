@@ -116,28 +116,98 @@ fn a_pixel_size_query_of_a_wide_grid_answers(cx: &mut TestAppContext) {
     }
 }
 
-#[cfg(unix)]
+/// A view that holds a grid under a light italic parent.
+struct Styled(Entity<Terminal>);
+
+impl gpui::Render for Styled {
+    fn render(
+        &mut self,
+        _: &mut gpui::Window,
+        _: &mut gpui::Context<Self>,
+    ) -> impl gpui::IntoElement {
+        use gpui::{ParentElement, Styled as _};
+        gpui::div()
+            .size_full()
+            .font_weight(gpui::FontWeight::LIGHT)
+            .italic()
+            .child(self.0.clone())
+    }
+}
+
 #[gpui::test]
-fn an_explicit_shutdown_gives_up_the_pseudo_terminal_once(cx: &mut TestAppContext) {
+fn the_grid_draws_in_the_weight_and_style_it_inherits(cx: &mut TestAppContext) {
+    use gpui::{AppContext as _, FontStyle, FontWeight};
+    let (terminal, cx) = replayed(b"plain", cx);
+    terminal.read_with(cx, |terminal, _| {
+        assert_eq!(terminal.font.weight, FontWeight::NORMAL, "a plain parent");
+        assert_eq!(terminal.font.style, FontStyle::Normal);
+    });
+    let held = cx.new(|cx| Terminal::replay(b"light", 30, 4, cx));
+    let shown = held.clone();
+    cx.update(|window, cx| {
+        window.replace_root(cx, |_, _| Styled(shown));
+    });
+    cx.run_until_parked();
+    held.read_with(cx, |terminal, _| {
+        assert_eq!(
+            terminal.font.weight,
+            FontWeight::LIGHT,
+            "the parent's weight"
+        );
+        assert_eq!(terminal.font.style, FontStyle::Italic, "and its style");
+    });
+}
+
+/// The processes this test binary started.
+#[cfg(target_os = "linux")]
+fn children() -> Vec<i32> {
+    let me = std::process::id().to_string();
+    (std::fs::read_dir("/proc").expect("procfs lists processes"))
+        .filter_map(|entry| entry.ok()?.file_name().to_str()?.parse::<i32>().ok())
+        .filter(|pid| {
+            let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap_or_default();
+            let after = stat.rsplit_once(") ").map_or("", |(_, rest)| rest);
+            after.split(' ').nth(1) == Some(me.as_str())
+        })
+        .collect()
+}
+
+#[cfg(target_os = "linux")]
+#[gpui::test]
+fn an_explicit_shutdown_ends_the_program_once(cx: &mut TestAppContext) {
     use crate::Launch;
     use gpui::AppContext as _;
+    use rustix::{
+        event::{PollFd, PollFlags, Timespec, poll},
+        process::{Pid, PidfdFlags, pidfd_open},
+    };
+    let before = children();
     let launch = Launch {
-        program: Some(("/bin/sh".into(), vec!["-c".into(), "cat".into()])),
+        program: Some(("/bin/sh".into(), vec!["-c".into(), "exec cat".into()])),
         ..Launch::default()
     };
     let terminal = cx.new(|cx| Terminal::spawn(launch, cx).expect("sh starts"));
-    terminal.read_with(cx, |terminal, _| {
-        assert!(
-            terminal.pty.is_some(),
-            "a program holds its pseudo-terminal"
-        );
-    });
+    let started: Vec<i32> = (children().into_iter())
+        .filter(|pid| !before.contains(pid))
+        .collect();
+    let [program] = started[..] else {
+        panic!("one program started: {started:?}");
+    };
+    let pid = Pid::from_raw(program).expect("a pid is positive");
+    let handle = pidfd_open(pid, PidfdFlags::empty()).expect("the program is alive");
     terminal.update(cx, |terminal, _| {
         terminal.shutdown();
         assert!(terminal.pty.is_none(), "the shutdown gives it up");
         terminal.shutdown();
         assert!(terminal.pty.is_none(), "a second call does nothing");
     });
+    let mut fds = [PollFd::new(&handle, PollFlags::IN)];
+    let limit = Timespec {
+        tv_sec: 10,
+        tv_nsec: 0,
+    };
+    let ready = poll(&mut fds, Some(&limit)).expect("poll waits on the program");
+    assert_eq!(ready, 1, "the program ended within 10 s of the shutdown");
 }
 
 #[gpui::test]
