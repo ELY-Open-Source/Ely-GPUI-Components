@@ -528,3 +528,7 @@ Rounds 1 and 2 ran on `cindy/serene-hodgkin` (09ae803e and d9c6bbfb fix them). R
 ## T66b, 2026-12-08 (reviewer: codex gpt-6.2-sol, high)
 
 Round 1, FAIL: a hidden body's seat never closed. Round 2, FAIL: an owner's `App::defer` queued before Ely's close refilled the seat. Advisor (b): the draw's end is not observable from Ely; a seat is a one-shot token per frame. Round 3, FAIL on the working tree over c383ce9c: the refill path is closed for visible and hidden bodies; `prepainted`'s rustdoc names the wrong trigger for the panic (a layout accepted before it has bounds). Pushed by the three-round rule.
+
+## T73a, 2026-12-09 (reviewer: codex gpt-6.2-sol, high)
+
+Round 1, FAIL at c085147a: Criterion's shared staging path let a failed sample write pass as an earlier run's. Round 2, FAIL at daee0e33: a nested checkout with no `Cargo.toml` was taken as base, and Cargo used head's manifest. Round 3, PASS at 5c8e02f9: each side builds through its own `--manifest-path`; 26 script tests on Windows and Omarchy; a same-commit comparison of 112 timings exits 0. `bench` then passed three attempts in a row on the unchanged cc1dca00 (run 48187272736).
