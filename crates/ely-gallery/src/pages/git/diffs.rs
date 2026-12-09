@@ -80,7 +80,7 @@ pub fn viewer(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
     let layout = keep("git-layout", || DiffLayout::Unified, window, cx);
     let open = keep("git-open", Vec::<usize>::new, window, cx);
     let (now_layout, now_open) = (*layout.read(cx), open.read(cx).clone());
-    let (flip, unfold) = (layout.clone(), open.clone());
+    let (flip, unfold, collapse) = (layout.clone(), open.clone(), open.clone());
     let theme = cx.theme();
     section(
         "DiffViewer / InlineDiff",
@@ -105,6 +105,11 @@ pub fn viewer(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
                         let mut next = unfold.read(cx).clone();
                         next.push(stretch);
                         set(&unfold, next, cx)
+                    })
+                    .on_close(move |stretch, _, cx| {
+                        let mut next = collapse.read(cx).clone();
+                        next.retain(|open| *open != stretch);
+                        set(&collapse, next, cx)
                     }),
             ),
     ))

@@ -17,6 +17,14 @@ use crate::{
 /// A line's place: its stretch, then its line there.
 pub type Place = (usize, usize);
 
+/// A folded stretch: its place, how many lines it holds, and whether they show.
+#[derive(Clone, Copy)]
+pub(super) struct Fold {
+    pub stretch: usize,
+    pub count: usize,
+    pub expanded: bool,
+}
+
 /// A row as the viewer draws it.
 #[derive(Clone)]
 pub(super) enum Shown {
@@ -24,11 +32,17 @@ pub(super) enum Shown {
     Header(usize, SharedString),
     Line(Place, DiffLine),
     Pair(Option<(Place, DiffLine)>, Option<(Place, DiffLine)>),
-    /// A folded stretch: its place and how many lines.
-    Fold(usize, usize),
+    /// A folded stretch, kept above its lines while they show.
+    Fold(Fold),
 }
 
-pub(super) fn shown(stretches: &[Stretch], layout: DiffLayout, open: &[usize]) -> Vec<Shown> {
+/// `closable` keeps the row of a stretch shown in full, so it can fold again.
+pub(super) fn shown(
+    stretches: &[Stretch],
+    layout: DiffLayout,
+    open: &[usize],
+    closable: bool,
+) -> Vec<Shown> {
     let mut rows = Vec::new();
     for (ix, stretch) in stretches.iter().enumerate() {
         match stretch {
@@ -47,18 +61,29 @@ pub(super) fn shown(stretches: &[Stretch], layout: DiffLayout, open: &[usize]) -
                     ),
                 }
             }
-            Stretch::Folded(lines) if open.contains(&ix) => {
-                rows.extend(lines.iter().enumerate().map(|(at, line)| {
-                    let place = (ix, at);
-                    match layout {
-                        DiffLayout::Unified => Shown::Line(place, line.clone()),
-                        DiffLayout::Split => {
-                            Shown::Pair(Some((place, line.clone())), Some((place, line.clone())))
+            Stretch::Folded(lines) => {
+                let expanded = open.contains(&ix);
+                if !expanded || closable {
+                    let fold = Fold {
+                        stretch: ix,
+                        count: lines.len(),
+                        expanded,
+                    };
+                    rows.push(Shown::Fold(fold));
+                }
+                if expanded {
+                    rows.extend(lines.iter().enumerate().map(|(at, line)| {
+                        let place = (ix, at);
+                        match layout {
+                            DiffLayout::Unified => Shown::Line(place, line.clone()),
+                            DiffLayout::Split => Shown::Pair(
+                                Some((place, line.clone())),
+                                Some((place, line.clone())),
+                            ),
                         }
-                    }
-                }))
+                    }));
+                }
             }
-            Stretch::Folded(lines) => rows.push(Shown::Fold(ix, lines.len())),
         }
     }
     rows

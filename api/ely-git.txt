@@ -372,6 +372,7 @@ pub fn ely_git::DiffViewer::into_any_element(self) -> gpui::element::AnyElement
 pub fn ely_git::DiffViewer::into_element(self) -> Self::Element
 pub fn ely_git::DiffViewer::layout(self, ely_git::DiffLayout) -> Self
 pub fn ely_git::DiffViewer::new(impl core::convert::Into<gpui::window::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, &str, &str) -> Self
+pub fn ely_git::DiffViewer::on_close(self, impl core::ops::function::Fn(usize, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
 pub fn ely_git::DiffViewer::on_layout(self, impl core::ops::function::Fn(ely_git::DiffLayout, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
 pub fn ely_git::DiffViewer::on_line(self, impl core::ops::function::Fn(ely_git::Place, bool, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
 pub fn ely_git::DiffViewer::on_open(self, impl core::ops::function::Fn(usize, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
