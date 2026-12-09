@@ -172,3 +172,56 @@ fn a_new_text_wraps_afresh(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(edges(&editor, cx), [0, 5], "a short line keeps one row");
 }
+
+/// Each row's line, and whether it is a further row of it.
+fn kinds(editor: &Entity<CodeEditor>, cx: &mut VisualTestContext) -> Vec<(usize, bool)> {
+    editor.update(cx, |editor, _| {
+        (editor.frame.rows.iter())
+            .filter_map(|row| match row {
+                Row::Line(line) => Some((*line, false)),
+                Row::Wrap(line, _) => Some((*line, true)),
+                _ => None,
+            })
+            .collect()
+    })
+}
+
+#[gpui::test]
+fn numbers_count_lines_and_a_fold_hides_a_wrapped_line(cx: &mut TestAppContext) {
+    let long = "word ".repeat(200);
+    let (editor, cx) = editor(&format!("{long}\n    {long}\n    x\nend"), cx);
+    editor.update(cx, |editor, cx| editor.set_soft_wrap(true, cx));
+    cx.run_until_parked();
+    let rows = kinds(&editor, cx);
+    let further = |line: usize| rows.iter().filter(|row| **row == (line, true)).count();
+    assert!(
+        further(0) > 0 && further(1) > 0,
+        "both long lines wrap: {rows:?}"
+    );
+    let numbered: Vec<bool> = (0..rows.len())
+        .map(|row| {
+            let selector: &'static str = Box::leak(format!("editor-number-{row}").into_boxed_str());
+            cx.debug_bounds(selector).is_some()
+        })
+        .collect();
+    let first: Vec<bool> = rows.iter().map(|(_, further)| !further).collect();
+    assert_eq!(
+        numbered, first,
+        "a number on each line's first row alone: {rows:?}"
+    );
+    editor.update(cx, |editor, cx| editor.toggle_fold(0, cx));
+    cx.run_until_parked();
+    let folded = kinds(&editor, cx);
+    assert!(
+        folded.iter().all(|(line, _)| *line == 0 || *line == 3),
+        "the fold hides line 1 and its further rows: {folded:?}"
+    );
+    assert_eq!(
+        folded.iter().filter(|row| **row == (0, true)).count(),
+        further(0),
+        "the header keeps its further rows"
+    );
+    editor.update(cx, |editor, cx| editor.toggle_fold(0, cx));
+    cx.run_until_parked();
+    assert_eq!(kinds(&editor, cx), rows, "unfolding brings them back");
+}

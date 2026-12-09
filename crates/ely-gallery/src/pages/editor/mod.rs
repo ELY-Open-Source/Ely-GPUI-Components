@@ -45,6 +45,7 @@ fn render(window: &mut Window, cx: &mut App) -> AnyElement {
     div()
         .child(code::editor(window, cx))
         .child(code::looks(window, cx))
+        .child(code::wrapping(window, cx))
         .child(code::changes(window, cx))
         .child(intel::hints(window, cx))
         .child(intel::navigate(window, cx))

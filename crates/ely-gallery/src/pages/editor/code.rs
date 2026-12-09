@@ -245,6 +245,31 @@ pub fn looks(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
     .child(framed(840.0, 260.0, cx).child(editor))
 }
 
+pub fn wrapping(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
+    let wrap = keep("editor-wrap", || true, window, cx);
+    let on = *wrap.read(cx);
+    let editor = window.use_keyed_state("editor-wrapping", cx, |window, cx| {
+        let ramp: Vec<String> = (0..40).map(|step| format!("{:.3}", step as f32 / 40.0)).collect();
+        let text = format!(
+            "fn main() {{\n    let ramp: [f32; 40] = [{}];\n\tlet tints: Vec<Color> = ramp.iter().map(|lift| palette.lookup(\"accent\", *lift)).filter(|tint| tint.red < 0.9 && tint.green < 0.9 && tint.blue < 0.9).collect();\n}}\n",
+            ramp.join(", ")
+        );
+        CodeEditor::new(text, window, cx).language("Rust")
+    });
+    editor.update(cx, |editor, cx| editor.set_soft_wrap(on, cx));
+    let toggle = SegmentedControl::new("editor-wrap", if on { "on" } else { "off" })
+        .segment("off", "No wrap", None)
+        .segment("on", "Wrap", None)
+        .on_change(move |key, _, cx| set(&wrap, key.as_ref() == "on", cx));
+    section(
+        "CodeEditor (Soft wrap)",
+        "Long lines break at the row width after the last fitting space or glyph, leaving wrapped gutters blank. Up, Down and Page step by row; Home and End stop at the row edge first. Off restores horizontal scroll.",
+        cx,
+    )
+    .child(row().child(toggle))
+    .child(framed(560.0, 220.0, cx).child(editor))
+}
+
 pub fn changes(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
     let text = &SAMPLE[at(SAMPLE, "impl Palette")..at(SAMPLE, "fn main")];
     let editor = window.use_keyed_state("editor-changes", cx, |window, cx| {

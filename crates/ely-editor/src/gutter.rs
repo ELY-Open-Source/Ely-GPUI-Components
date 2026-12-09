@@ -167,6 +167,7 @@ impl CodeEditor {
         .when(digits > 0, |gutter| {
             gutter.child(
                 div()
+                    .debug_selector(move || format!("editor-number-{row}"))
                     .w(advance * digits as f32)
                     .text_right()
                     // Snapped to device pixels, the box can run short.
