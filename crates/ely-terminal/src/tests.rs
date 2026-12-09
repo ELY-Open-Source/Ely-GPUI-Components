@@ -1,7 +1,7 @@
 use gpui::{Entity, TestAppContext, VisualTestContext};
 
 use super::{Target, Terminal};
-use crate::{editor::FindOptions, theme::Theme};
+use crate::{Launch, editor::FindOptions, theme::Theme};
 
 fn replayed<'a>(
     bytes: &'static [u8],
@@ -114,6 +114,29 @@ fn a_pixel_size_query_of_a_wide_grid_answers(cx: &mut TestAppContext) {
             assert_eq!(terminal.title().as_ref(), "Output")
         });
     }
+}
+
+#[cfg(unix)]
+#[gpui::test]
+fn an_explicit_shutdown_gives_up_the_pseudo_terminal_once(cx: &mut TestAppContext) {
+    use gpui::AppContext as _;
+    let launch = Launch {
+        program: Some(("/bin/sh".into(), vec!["-c".into(), "cat".into()])),
+        ..Launch::default()
+    };
+    let terminal = cx.new(|cx| Terminal::spawn(launch, cx).expect("sh starts"));
+    terminal.read_with(cx, |terminal, _| {
+        assert!(
+            terminal.pty.is_some(),
+            "a program holds its pseudo-terminal"
+        );
+    });
+    terminal.update(cx, |terminal, _| {
+        terminal.shutdown();
+        assert!(terminal.pty.is_none(), "the shutdown gives it up");
+        terminal.shutdown();
+        assert!(terminal.pty.is_none(), "a second call does nothing");
+    });
 }
 
 #[gpui::test]

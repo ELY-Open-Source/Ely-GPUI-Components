@@ -185,6 +185,20 @@ impl Terminal {
         self.exited
     }
 
+    /// Ends the program and gives up its pseudo-terminal, as dropping the terminal does.
+    ///
+    /// A host calls it to close a session it still holds; the reader's shutdown drops the platform PTY, which stops and reaps the program, so no exit is reported afterwards. A second call does nothing.
+    pub fn shutdown(&mut self) {
+        if let Some(pty) = self.pty.take()
+            && pty
+                .0
+                .send(alacritty_terminal::event_loop::Msg::Shutdown)
+                .is_err()
+        {
+            log::debug!("terminal: the program had already ended");
+        }
+    }
+
     /// The screen's text as it shows now, trailing spaces gone.
     pub fn text(&self) -> String {
         self.shown.text()
@@ -309,14 +323,7 @@ fn size_of_cell() -> Size<Pixels> {
 
 impl Drop for Terminal {
     fn drop(&mut self) {
-        if let Some(pty) = &self.pty
-            && pty
-                .0
-                .send(alacritty_terminal::event_loop::Msg::Shutdown)
-                .is_err()
-        {
-            log::debug!("terminal: the program had already ended");
-        }
+        self.shutdown();
     }
 }
 
