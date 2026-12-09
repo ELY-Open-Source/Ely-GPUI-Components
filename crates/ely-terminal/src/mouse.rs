@@ -25,7 +25,8 @@ fn report(mode: TermMode, bits: u8, release: bool, column: usize, row: usize) ->
         let tail = if release { 'm' } else { 'M' };
         return format!("\x1b[<{bits};{};{}{tail}", column + 1, row + 1).into_bytes();
     }
-    // The older form writes the button byte, then one byte per coordinate, UTF-8 when asked.
+    // The older form writes the button byte, then one byte per one-based coordinate, UTF-8 when asked.
+    let (column, row) = (column + 1, row + 1);
     let mut report = Vec::from(b"\x1b[M".as_slice());
     report.push(32 + bits);
     if mode.contains(TermMode::UTF8_MOUSE) {
@@ -174,16 +175,36 @@ mod tests {
     fn older_reports_pack_the_button_and_cell_in_one_byte_each() {
         let mode = TermMode::MOUSE_REPORT_CLICK;
         assert_eq!(
+            press(MouseButton::Left, &Modifiers::default(), 0, 0, mode),
+            Some(b"\x1b[M !!".to_vec()),
+            "the top-left cell is column one, row one"
+        );
+        assert_eq!(
             press(MouseButton::Left, &Modifiers::default(), 1, 2, mode),
-            Some(b"\x1b[M !\"".to_vec())
+            Some(b"\x1b[M \"#".to_vec())
         );
         assert_eq!(
             release(MouseButton::Left, &Modifiers::default(), 1, 2, mode),
-            Some(b"\x1b[M#!\"".to_vec())
+            Some(b"\x1b[M#\"#".to_vec())
         );
         assert_eq!(
             wheel(true, &Modifiers::default(), 1, 2, mode),
-            Some(b"\x1b[M`!\"".to_vec())
+            Some(b"\x1b[M`\"#".to_vec())
+        );
+    }
+
+    #[test]
+    fn older_reports_clamp_each_coordinate_to_its_last_byte() {
+        let far = |mode| press(MouseButton::Left, &Modifiers::default(), 5000, 5000, mode);
+        assert_eq!(
+            far(TermMode::MOUSE_REPORT_CLICK),
+            Some(b"\x1b[M \xff\xff".to_vec())
+        );
+        let utf8 = far(TermMode::MOUSE_REPORT_CLICK | TermMode::UTF8_MOUSE).unwrap();
+        assert_eq!(
+            String::from_utf8(utf8[4..].to_vec()).unwrap(),
+            "\u{7ff}\u{7ff}",
+            "UTF-8 coordinates stop at 2047, two bytes each"
         );
     }
 
