@@ -783,6 +783,7 @@ pub fn ely_documents::Checklist::on_toggle(self, impl core::ops::function::Fn(us
 pub fn ely_documents::Checklist::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
 pub fn ely_documents::CodeSelect::clone(&self) -> Self
 pub fn ely_documents::CodeSelect::fill(&self, &str, gpui::elements::text::TextLayout, &mut gpui::app::App) -> alloc::vec::Vec<(core::ops::range::Range<usize>, gpui::style::HighlightStyle)>
+pub fn ely_documents::CodeSelect::prepainted(&self, &mut gpui::app::App)
 pub fn ely_documents::Diagram::into_any_element(self) -> gpui::element::AnyElement
 pub fn ely_documents::Diagram::into_element(self) -> Self::Element
 pub fn ely_documents::Diagram::new(impl core::convert::Into<gpui::window::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self

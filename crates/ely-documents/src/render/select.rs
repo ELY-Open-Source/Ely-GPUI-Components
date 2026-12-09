@@ -45,11 +45,22 @@ pub(crate) struct Drawn {
     seat: Option<Seated>,
 }
 
-/// A code block's seat: its source, and the text it held last frame.
+/// A code block's seat: its source, the text it held last frame, and how far
+/// its element got this frame.
 #[derive(Clone)]
 struct Seated {
     source: String,
     before: String,
+    stage: Stage,
+}
+
+/// A seat fills once and lays once per frame, in this order.
+#[derive(Clone)]
+enum Stage {
+    Empty,
+    /// Filled, its layout kept until its element is prepainted.
+    Filled(TextLayout),
+    Laid,
 }
 
 /// A body's selection, kept across frames.
@@ -87,32 +98,65 @@ impl Selection {
         copied(&self.texts, self.span())
     }
 
+    /// Seat `at` of `frame`, if it is this frame's and at `stage`; else refused, logged.
+    fn seat_mut(
+        &mut self,
+        (at, frame): (usize, u64),
+        action: &str,
+        stage: fn(&Stage) -> bool,
+    ) -> Option<&mut Drawn> {
+        let now = self.frame;
+        let drawn = self.texts.get_mut(at).filter(|_| frame == now);
+        let ready = drawn
+            .as_ref()
+            .and_then(|drawn| drawn.seat.as_ref())
+            .is_some_and(|seat| stage(&seat.stage));
+        if !ready {
+            log::error!(
+                "markdown: code {action} seat {at} of frame {frame} refused in frame {now}"
+            );
+            return None;
+        }
+        drawn
+    }
+
     /// Sets the text drawn at seat `at` of `frame`, an element drawn later
     /// than the body, such as a code block drawn elsewhere; other text than
     /// the seat held last frame drops the selection, as `Gather::finish` does.
-    /// A seat of an earlier frame refuses.
-    fn fill(&mut self, (at, frame): (usize, u64), text: String, layout: TextLayout) -> bool {
-        if frame != self.frame {
-            log::error!(
-                "markdown: code filled seat {at} of frame {frame} in frame {}",
-                self.frame
-            );
-            return false;
-        }
-        let Some(drawn) = self.texts.get_mut(at) else {
-            log::error!(
-                "markdown: code filled seat {at} of {} drawn texts",
-                self.texts.len()
-            );
+    /// The layout counts once its element is prepainted. A seat fills once.
+    fn fill(&mut self, at: (usize, u64), text: String, layout: TextLayout) -> bool {
+        let empty = |stage: &Stage| matches!(stage, Stage::Empty);
+        let Some(Drawn {
+            text: drawn,
+            seat: Some(seat),
+            ..
+        }) = self.seat_mut(at, "filled", empty)
+        else {
             return false;
         };
-        let other = drawn.seat.as_ref().is_none_or(|seat| seat.before != text);
-        drawn.text = text;
-        drawn.layout = Some(layout);
+        let other = seat.before != text;
+        seat.stage = Stage::Filled(layout);
+        *drawn = text;
         if other {
             self.drop_span();
         }
         true
+    }
+
+    /// Takes seat `at`'s filled layout as laid out, its element prepainted; once.
+    fn prepainted(&mut self, at: (usize, u64)) {
+        let filled = |stage: &Stage| matches!(stage, Stage::Filled(_));
+        let Some(Drawn {
+            layout,
+            seat: Some(seat),
+            ..
+        }) = self.seat_mut(at, "prepainted", filled)
+        else {
+            return;
+        };
+        if let Stage::Filled(filled) = std::mem::replace(&mut seat.stage, Stage::Laid) {
+            *layout = Some(filled);
+        }
     }
 
     /// Lets the selection go while a frame draws; if it held text, the frame's end asks for another.
@@ -259,6 +303,7 @@ impl Gather {
             seat: Some(Seated {
                 source: source.to_owned(),
                 before,
+                stage: Stage::Empty,
             }),
         });
         CodeSelect {
@@ -314,8 +359,15 @@ fn alike(old: &Drawn, new: &Drawn) -> bool {
 /// A code block's seat in the body's pointer selection, handed to `code`.
 ///
 /// A block drawn elsewhere joins the drag like prose does: `fill` lays the
-/// drawn text in and returns the selection's wash over it. A block that does
-/// not fill leaves its seat empty this frame: the pointer and a copy miss it.
+/// drawn text in and returns the selection's wash over it, and `prepainted`
+/// tells the seat its text has bounds. A block that does not fill, or is not
+/// prepainted, as under a hidden parent, leaves its seat empty this frame:
+/// the pointer and a copy miss it.
+///
+/// A seat fills once and lays once per frame; a second fill or prepaint, a
+/// prepaint before a fill, or a seat of an earlier frame is refused, logged.
+/// A seat no element filled in its frame still takes one late fill until the
+/// body draws again; if its text differs, that fill drops the selection once.
 #[derive(Clone)]
 pub struct CodeSelect {
     seat: Option<Seat>,
@@ -338,8 +390,8 @@ impl CodeSelect {
     /// Lays `text` and its `layout` in at this seat, as the text is built in
     /// the frame that handed the seat out, and returns the selection's wash
     /// over `text`, to lay under its own colors. Other text than last frame's
-    /// drops the selection first. A seat kept past its frame refuses, logged,
-    /// and washes nothing.
+    /// drops the selection first. A refused fill washes nothing. The text
+    /// joins the pointer and a copy once `prepainted` follows in the same frame.
     pub fn fill(
         &self,
         text: &str,
@@ -356,6 +408,19 @@ impl CodeSelect {
             true => span_over(seat.state.read(cx).span(), seat.at, text, cx),
             false => Vec::new(),
         }
+    }
+
+    /// Marks the filled text as laid out, from the prepaint of an element
+    /// holding it, such as its `on_children_prepainted`; before this the
+    /// pointer and a copy miss it. Called anywhere else, the layout has no
+    /// bounds yet and a press on the body panics inside gpui's `TextLayout`.
+    pub fn prepainted(&self, cx: &mut App) {
+        let Some(seat) = &self.seat else {
+            return;
+        };
+        let at = (seat.at, seat.frame);
+        seat.state
+            .update(cx, |selection, _| selection.prepainted(at));
     }
 }
 

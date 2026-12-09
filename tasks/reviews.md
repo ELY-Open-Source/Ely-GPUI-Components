@@ -524,3 +524,7 @@ Round 1, PASS on the working tree over 5c8e02f9: `Cargo.lock` and `scripts/verif
 ## T66a, 2026-12-08 (reviewer: codex gpt-6.2-sol, high)
 
 Rounds 1 and 2 ran on `cindy/serene-hodgkin` (09ae803e and d9c6bbfb fix them). Round 3, FAIL at f99faacd: a code block under a hidden div keeps a layout with no bounds, so a press panics and Copy takes hidden code (`render/select.rs:147`); a seat cloned past its frame stays writable until the next gather (`render/select.rs:95`). Pushed by the three-round rule; T66b holds both.
+
+## T66b, 2026-12-08 (reviewer: codex gpt-6.2-sol, high)
+
+Round 1, FAIL: a hidden body's seat never closed. Round 2, FAIL: an owner's `App::defer` queued before Ely's close refilled the seat. Advisor (b): the draw's end is not observable from Ely; a seat is a one-shot token per frame. Round 3, FAIL on the working tree over c383ce9c: the refill path is closed for visible and hidden bodies; `prepainted`'s rustdoc names the wrong trigger for the panic (a layout accepted before it has bounds). Pushed by the three-round rule.

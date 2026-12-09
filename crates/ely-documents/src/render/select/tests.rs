@@ -201,14 +201,19 @@ enum Look {
     Code,
     Upper,
     Placeholder,
+    Hidden,
+    /// Fills a second time in the same render, with other text.
+    Twice,
 }
 
-/// What the drawn code saw: each fill's wash, every seat handed out, and the frames drawn.
+/// What the drawn code saw: each fill's wash, every seat handed out, the
+/// frames drawn, and the washes of fills the owner made after a draw.
 #[derive(Default)]
 struct Seen {
     washes: Vec<Vec<(Range<usize>, HighlightStyle)>>,
     seats: Vec<super::CodeSelect>,
     frames: usize,
+    late: Vec<Vec<(Range<usize>, HighlightStyle)>>,
 }
 
 /// A code block drawn elsewhere, seated in the body's selection.
@@ -217,14 +222,21 @@ struct Code {
     text: String,
     seat: super::CodeSelect,
     seen: Rc<RefCell<Seen>>,
+    twice: bool,
 }
 
 impl RenderOnce for Code {
     fn render(self, _: &mut Window, cx: &mut gpui::App) -> impl IntoElement {
         let drawn = gpui::StyledText::new(self.text.clone());
         let wash = self.seat.fill(&self.text, drawn.layout().clone(), cx);
+        if self.twice {
+            let again = self.seat.fill("other", gpui::TextLayout::default(), cx);
+            self.seen.borrow_mut().late.push(again);
+        }
         self.seen.borrow_mut().washes.push(wash.clone());
+        let seat = self.seat.clone();
         div()
+            .on_children_prepainted(move |_, _, cx| seat.prepainted(cx))
             .debug_selector(|| "code".into())
             .child(drawn.with_highlights(wash))
     }
@@ -235,35 +247,66 @@ struct Seated {
     source: &'static str,
     look: Look,
     seen: Rc<RefCell<Seen>>,
+    shown: bool,
+    /// Queues, while rendering, a refill of the last seat that runs after the draw.
+    late: bool,
 }
 
 impl Render for Seated {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.seen.borrow_mut().frames += 1;
+        if self.late {
+            let seen = self.seen.clone();
+            cx.defer(move |app| {
+                let seat = seen.borrow().seats.last().cloned();
+                let Some(seat) = seat else {
+                    return;
+                };
+                let same = seat.fill(CODE, gpui::TextLayout::default(), app);
+                seat.prepainted(app);
+                let other = seat.fill("other", gpui::TextLayout::default(), app);
+                seen.borrow_mut().late.extend([same, other]);
+            });
+        }
         let (look, seen) = (self.look, self.seen.clone());
-        div().w(px(400.0)).child(
-            div().debug_selector(|| "body".into()).child(
-                MarkdownRenderer::new("body", self.source)
-                    .selectable(|_, _, _| {})
-                    .selectable_code(move |_, _, code, seat| {
-                        seen.borrow_mut().seats.push(seat.clone());
-                        let text = code.trim_end_matches('\n');
-                        let text = match look {
-                            Look::Code => text.to_owned(),
-                            Look::Upper => text.to_uppercase(),
-                            Look::Placeholder => {
-                                return div().h(px(40.0)).into_any_element();
+        div()
+            .w(px(400.0))
+            .when(!self.shown, |root| root.hidden())
+            .child(
+                div().debug_selector(|| "body".into()).child(
+                    MarkdownRenderer::new("body", self.source)
+                        .selectable(|_, _, _| {})
+                        .selectable_code(move |_, _, code, seat| {
+                            seen.borrow_mut().seats.push(seat.clone());
+                            let text = code.trim_end_matches('\n');
+                            let text = match look {
+                                Look::Code | Look::Hidden | Look::Twice => text.to_owned(),
+                                Look::Upper => text.to_uppercase(),
+                                Look::Placeholder => {
+                                    return div().h(px(40.0)).into_any_element();
+                                }
+                            };
+                            let (seat, seen) = (seat.clone(), seen.clone());
+                            let twice = matches!(look, Look::Twice);
+                            let code = Code {
+                                text,
+                                seat,
+                                seen,
+                                twice,
+                            };
+                            match look {
+                                Look::Hidden => div().hidden().child(code).into_any_element(),
+                                _ => code.into_any_element(),
                             }
-                        };
-                        let (seat, seen) = (seat.clone(), seen.clone());
-                        Code { text, seat, seen }.into_any_element()
-                    }),
-            ),
-        )
+                        }),
+                ),
+            )
     }
 }
 
 const SEATED: &str = "Before\n\n```rust\nlet x = 1;\nlet y = 2;\n```\n\nAfter\n";
+const CODE: &str = "let x = 1;\nlet y = 2;";
+const ALL: &str = "Before\nlet x = 1;\nlet y = 2;\nAfter";
 
 fn seated(cx: &mut TestAppContext) -> (gpui::Entity<Seated>, &mut VisualTestContext) {
     cx.update(Theme::init);
@@ -271,6 +314,8 @@ fn seated(cx: &mut TestAppContext) -> (gpui::Entity<Seated>, &mut VisualTestCont
         source: SEATED,
         look: Look::Code,
         seen: Rc::default(),
+        shown: true,
+        late: false,
     });
     cx.run_until_parked();
     (view, cx)
@@ -462,4 +507,92 @@ fn a_selection_dropped_while_drawing_draws_once_more(cx: &mut TestAppContext) {
         "one more frame, no input, drawn without the old span"
     );
     assert_eq!(copied(cx), None);
+}
+
+#[gpui::test]
+fn code_under_a_hidden_parent_takes_no_press_or_copy(cx: &mut TestAppContext) {
+    let (view, cx) = seated(cx);
+    change(&view, cx, |body| body.look = Look::Hidden);
+    drag_all(cx);
+    assert_eq!(copied(cx).as_deref(), Some("Before\nAfter"), "a drag");
+    cx.simulate_keystrokes("secondary-a");
+    assert_eq!(copied(cx).as_deref(), Some("Before\nAfter"), "select all");
+}
+
+#[gpui::test]
+fn a_second_fill_in_one_frame_is_refused(cx: &mut TestAppContext) {
+    let (view, cx) = seated(cx);
+    drag_all(cx);
+    assert_eq!(copied(cx).as_deref(), Some(ALL));
+    change(&view, cx, |body| body.look = Look::Twice);
+    let late = cx.update(|_, app| view.read(app).seen.borrow().late.clone());
+    assert!(
+        late.iter().all(Vec::is_empty),
+        "a second fill washes nothing"
+    );
+    assert_eq!(copied(cx).as_deref(), Some(ALL), "the first fill stands");
+}
+
+#[gpui::test]
+fn an_owner_refill_deferred_past_the_draw_changes_nothing(cx: &mut TestAppContext) {
+    let (view, cx) = seated(cx);
+    drag_all(cx);
+    assert_eq!(copied(cx).as_deref(), Some(ALL));
+    change(&view, cx, |body| body.late = true);
+    let late = cx.update(|_, app| view.read(app).seen.borrow().late.clone());
+    assert_eq!(
+        late,
+        vec![Vec::new(), Vec::new()],
+        "both late fills wash nothing"
+    );
+    assert_eq!(copied(cx).as_deref(), Some(ALL), "its text and span stay");
+    let code = cx.debug_bounds("code").expect("code drawn");
+    let end = point(code.right() - px(1.0), code.bottom() - px(4.0));
+    drag(cx, code.origin + point(px(0.0), px(4.0)), end);
+    assert_eq!(
+        copied(cx).as_deref(),
+        Some(CODE),
+        "its layout stays the drawn one"
+    );
+}
+
+#[gpui::test]
+fn an_owner_refill_of_a_hidden_body_changes_nothing(cx: &mut TestAppContext) {
+    let (view, cx) = seated(cx);
+    drag_all(cx);
+    assert_eq!(copied(cx).as_deref(), Some(ALL));
+    change(&view, cx, |body| {
+        body.shown = false;
+        body.late = true;
+    });
+    let late = cx.update(|_, app| view.read(app).seen.borrow().late.clone());
+    assert_eq!(
+        late,
+        vec![Vec::new(), Vec::new()],
+        "the hidden frame's seat takes no late fill"
+    );
+    change(&view, cx, |body| {
+        body.shown = true;
+        body.late = false;
+    });
+    assert_eq!(
+        copied(cx).as_deref(),
+        Some(ALL),
+        "the selection comes back whole"
+    );
+}
+
+#[gpui::test]
+fn a_prepaint_before_a_fill_lays_nothing(cx: &mut TestAppContext) {
+    let (view, cx) = seated(cx);
+    change(&view, cx, |body| body.look = Look::Placeholder);
+    let seat = cx.update(|_, app| view.read(app).seen.borrow().seats.last().cloned());
+    let seat = seat.expect("a seat handed out");
+    cx.update(|_, app| seat.prepainted(app));
+    drag_all(cx);
+    assert_eq!(
+        copied(cx).as_deref(),
+        Some("Before\nAfter"),
+        "no press reads an unfilled seat"
+    );
 }

@@ -119,7 +119,11 @@ impl RenderOnce for CodeBlock {
         };
         let lines = code.lines().count();
         let toggle = open.clone();
+        let select = self.select.clone();
         div()
+            .when_some(select, |block, select| {
+                block.on_children_prepainted(move |_, _, cx| select.prepainted(cx))
+            })
             .flex()
             .flex_col()
             .rounded(theme.radius(Radius::Md))
