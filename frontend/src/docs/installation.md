@@ -17,11 +17,11 @@ gpui = { package = "gpui-pre", version = "=0.3.16" }
 gpui_platform = { package = "gpui-pre-platform", version = "=0.3.16", features = ["font-kit", "wayland", "x11"] }
 
 [patch.crates-io]
-gpui-pre = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "95b1ddd314480b73d5e002a3918aef30c941d9cd" }
-gpui-pre-windows = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "95b1ddd314480b73d5e002a3918aef30c941d9cd" }
-gpui-pre-macos = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "95b1ddd314480b73d5e002a3918aef30c941d9cd" }
-gpui-pre-linux = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "95b1ddd314480b73d5e002a3918aef30c941d9cd" }
-gpui-pre-d3d11 = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "95b1ddd314480b73d5e002a3918aef30c941d9cd" }
+gpui-pre = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "b219c5923fd8069ce77a1008b34d3a6da07f2c9c" }
+gpui-pre-windows = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "b219c5923fd8069ce77a1008b34d3a6da07f2c9c" }
+gpui-pre-macos = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "b219c5923fd8069ce77a1008b34d3a6da07f2c9c" }
+gpui-pre-linux = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "b219c5923fd8069ce77a1008b34d3a6da07f2c9c" }
+gpui-pre-d3d11 = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "b219c5923fd8069ce77a1008b34d3a6da07f2c9c" }
 ```
 
 | Line | Why |
