@@ -596,3 +596,10 @@ The item stays open: the fix waits on the owner. Reviewed: the finding, the note
 ## T72a, 2026-12-09 (reviewer: codex gpt-6.2-sol, high)
 
 Round 1, FAIL on the working tree over 80f1f658: host runs at 323f5f7c against CI at 80f1f658 under an exact-head criterion; Omarchy's wasm32 evidence missing; `tasks/github.md` left out of the changed files; stale CI text; 323f5f7c's cancelled jobs misdescribed; #25 overstated; the T66a, T66b, T67 and T69b debt stale or misassigned. Round 2, FAIL on the working tree: the host clause named 354a7656, not 323f5f7c; T69b listed one of five open checks. Advisor (b): the text was written from memory, not from the records. Round 3, FAIL on the working tree: the table said verify reads `tasks/*.md` only for a warning, but `stories.py` and `stability.py` read `tasks/ch*.md`, `tasks/stability.md` and `tasks/signoffs/`. Pushed by the three-round rule.
+
+## T84 to T86, 2026-12-10
+
+PRs #35, #36 and #37 by icefery, merged in number order on `main`, reviewed as one batch.
+
+- Round 1, fbc7c694: T84 PASS. T85 PASS. T86 FAIL: a `LEADING_WIDE_CHAR_SPACER` at a wrapped row's end counted in the column sentinel, so a link ran into the blank column. Fixed in a7469760, with a failing test first and copy by the writer.
+- Round 2, a7469760: T86 PASS. `cargo verify` exit 0 on Windows.
