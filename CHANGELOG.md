@@ -4,6 +4,7 @@ What changes for an app built on Ely, newest first. An entry names the crates it
 
 ## Unreleased
 
+- `ely-terminal`: a link's text leaves out the filler column after a wide glyph, so a URL or path holding one links whole, and each linked column is the one the row draws; `Terminal::text()` no longer grows a space after each wide character.
 - `ely-editor`: a line with no bracket character is not lexed while the brackets are paired, so typing in a large file lexes only the lines that can hold one.
 - `ely-git`: `diff` marks a line whose text ends without a line end, and `DiffViewer` says "No newline at end of file" under it, unified or split, as git's own `\ No newline at end of file` does, so a change that only removed a file's last line end no longer reads as the same line removed and added back with nothing washed. Breaking: `DiffLine` gains the public field `no_newline`.
 - `ely-terminal`: `Terminal::shutdown()` stops handling the program's events and asks its reader to stop (once; repeat calls are no-ops, and drop calls it). Events already emitted can still reach subscribers. On Unix, the reader sends SIGHUP and waits; a program that ignores SIGHUP keeps running and keeps the pseudo-terminal open.

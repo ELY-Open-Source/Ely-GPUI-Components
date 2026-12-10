@@ -29,6 +29,8 @@ pub(crate) struct Row {
     pub runs: Vec<(usize, Style)>,
     /// Cells with combining marks, painted on their own at their column: the column, the cluster and its style.
     pub clusters: Vec<(usize, String, Style)>,
+    /// Columns a wide glyph's trailing half fills: they hold a space to paint at a column, not a character.
+    pub spacers: Vec<usize>,
 }
 
 /// Why cells are lit: selected, or a find match, the current one stronger.
@@ -50,13 +52,29 @@ pub(crate) struct Frame {
 }
 
 impl Row {
-    /// Each cell's text, a combining cluster whole.
-    pub(crate) fn cells(&self) -> Vec<String> {
-        let mut cells: Vec<String> = self.text.chars().map(String::from).collect();
-        for (column, cluster, _) in &self.clusters {
-            cells[*column] = cluster.clone();
+    /// The row's real text, and the column each of its characters starts at.
+    ///
+    /// A wide glyph's empty column is left out of the text but still counted in the columns, so a byte of the text maps back to the column a mouse reports. The last entry is the column past the row's last cell.
+    pub(crate) fn plain(&self) -> (String, Vec<usize>) {
+        let mut text = String::with_capacity(self.text.len());
+        let mut columns = Vec::with_capacity(self.text.len());
+        for (column, ch) in self.text.chars().enumerate() {
+            if self.spacers.contains(&column) {
+                continue;
+            }
+            match self.clusters.iter().find(|(at, _, _)| *at == column) {
+                Some((_, cluster, _)) => {
+                    columns.resize(columns.len() + cluster.chars().count(), column);
+                    text.push_str(cluster);
+                }
+                None => {
+                    columns.push(column);
+                    text.push(ch);
+                }
+            }
         }
-        cells
+        columns.push(self.text.chars().count());
+        (text, columns)
     }
 }
 
@@ -66,7 +84,7 @@ impl Frame {
         let lines: Vec<String> = self
             .rows
             .iter()
-            .map(|row| row.cells().concat().trim_end().to_string())
+            .map(|row| row.plain().0.trim_end().to_string())
             .collect();
         lines.join("\n").trim_end().to_string()
     }
@@ -113,6 +131,9 @@ pub(crate) fn frame<T: EventListener>(
             },
             look,
         );
+        if spacer {
+            rows[row].spacers.push(point.column.0);
+        }
         if let Some(cluster) = cluster {
             rows[row].clusters.push((point.column.0, cluster, look));
         }
@@ -248,5 +269,6 @@ mod tests {
             shown.rows[0].text.chars().take(3).collect::<String>(),
             "中 a"
         );
+        assert_eq!(shown.text(), "中a", "the empty column is no character");
     }
 }
