@@ -104,6 +104,39 @@ fn a_link_keeps_its_combining_marks(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_link_across_wide_characters_keeps_its_columns(cx: &mut TestAppContext) {
+    let (terminal, cx) = replayed("https://例え.jp/x".as_bytes(), cx);
+    terminal.read_with(cx, |terminal, _| {
+        let (_, columns, target) = terminal.link_at(0, 10).expect("a link under column 10");
+        assert_eq!(columns, 0..17);
+        assert_eq!(target, Target::Url("https://例え.jp/x".into()));
+    });
+}
+
+#[gpui::test]
+fn a_path_across_a_wide_character_keeps_its_columns(cx: &mut TestAppContext) {
+    let (terminal, cx) = replayed("src/项目/main.rs".as_bytes(), cx);
+    terminal.read_with(cx, |terminal, _| {
+        let wanted = Target::Path {
+            path: "src/项目/main.rs".into(),
+            line: None,
+            column: None,
+        };
+        for column in [0, 5] {
+            let (_, columns, target) = terminal.link_at(0, column).expect("a link over the path");
+            assert_eq!(columns, 0..16);
+            assert_eq!(target, wanted);
+        }
+    });
+}
+
+#[gpui::test]
+fn a_wide_character_adds_no_space_to_the_screen_text(cx: &mut TestAppContext) {
+    let (terminal, cx) = replayed("例x".as_bytes(), cx);
+    terminal.read_with(cx, |terminal, _| assert_eq!(terminal.text(), "例x"));
+}
+
+#[gpui::test]
 fn a_pixel_size_query_of_a_wide_grid_answers(cx: &mut TestAppContext) {
     use gpui::AppContext as _;
     cx.update(Theme::init);

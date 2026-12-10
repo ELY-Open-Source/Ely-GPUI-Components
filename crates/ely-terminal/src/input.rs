@@ -184,19 +184,9 @@ impl Terminal {
         row: usize,
         column: usize,
     ) -> Option<(usize, Range<usize>, Target)> {
-        let cells = self.shown.rows.get(row)?.cells();
-        let text = cells.concat();
-        let column_of = |byte: usize| {
-            let mut from = 0;
-            cells
-                .iter()
-                .position(|cell| {
-                    let past = from >= byte;
-                    from += cell.len();
-                    past
-                })
-                .unwrap_or(cells.len())
-        };
+        let shown = self.shown.rows.get(row)?;
+        let (text, columns) = shown.plain();
+        let column_of = |byte: usize| columns[text[..byte].chars().count()];
         links(&text).into_iter().find_map(|(bytes, target)| {
             let (start, end) = (column_of(bytes.start), column_of(bytes.end));
             (start..end)
