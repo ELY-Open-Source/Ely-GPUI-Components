@@ -54,6 +54,10 @@ pub(crate) fn brackets(buffer: &Buffer) -> Vec<Bracket> {
     for line in 0..buffer.lines() {
         let start = buffer.line_range(line).start;
         let text = buffer.line(line);
+        // A line with no bracket character adds none, so its lex is skipped.
+        if !text.contains(['(', ')', '[', ']', '{', '}']) {
+            continue;
+        }
         for (range, kind) in lex(text) {
             if kind != Kind::Mark {
                 continue;
