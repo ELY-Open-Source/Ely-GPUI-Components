@@ -4,6 +4,7 @@ What changes for an app built on Ely, newest first. An entry names the crates it
 
 ## Unreleased
 
+- `ely-git`: `diff` marks a line whose text ends without a line end, and `DiffViewer` says "No newline at end of file" under it, unified or split, as git's own `\ No newline at end of file` does, so a change that only removed a file's last line end no longer reads as the same line removed and added back with nothing washed. Breaking: `DiffLine` gains the public field `no_newline`.
 - `ely-terminal`: `Terminal::shutdown()` stops handling the program's events and asks its reader to stop (once; repeat calls are no-ops, and drop calls it). Events already emitted can still reach subscribers. On Unix, the reader sends SIGHUP and waits; a program that ignores SIGHUP keeps running and keeps the pseudo-terminal open.
 - `ely-git`: `DiffViewer::on_close` runs with the place of an opened stretch pressed closed, and a fold row stays above the lines it opened, so a hunk folded away can be folded again. A viewer without `on_close` draws as before.
 - `ely-terminal`: inherit the parent element's font weight and style into the terminal's code font (previously fixed at 400, upright). Bold runs add 300 to the base weight up to 900 (black), and non-italic runs keep the base style. Default parents render unchanged (bold 700, upright).

@@ -179,6 +179,10 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("git.diff.split", "Cạnh nhau"),
     ("git.diff.unchanged.one", "{n} dòng không đổi"),
     ("git.diff.unchanged.other", "{n} dòng không đổi"),
+    (
+        "git.diff.no_newline",
+        "Không có ký tự xuống dòng ở cuối tệp",
+    ),
     ("git.commit.commit_to", "Chuyển giao vào {branch}"),
     ("git.commit.amend_to", "Tu bổ {branch}"),
     ("git.commit.amend", "Tu bổ lần chuyển giao cuối"),

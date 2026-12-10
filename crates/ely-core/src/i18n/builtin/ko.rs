@@ -182,6 +182,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("git.diff.split", "나란히"),
     ("git.diff.unchanged.one", "바뀌지 않은 줄 {n}개"),
     ("git.diff.unchanged.other", "바뀌지 않은 줄 {n}개"),
+    ("git.diff.no_newline", "파일 끝에 줄바꿈 문자가 없습니다"),
     ("git.commit.commit_to", "{branch}에 커밋"),
     ("git.commit.amend_to", "{branch} 수정 커밋"),
     ("git.commit.amend", "마지막 커밋 수정"),

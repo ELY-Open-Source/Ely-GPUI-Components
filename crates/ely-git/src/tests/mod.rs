@@ -8,6 +8,7 @@ use super::DiffViewer;
 mod colors;
 mod commit;
 mod folds;
+mod no_newline;
 mod picking;
 use crate::{forms, lists::GitStatus, primitives::FocusNext, theme::Theme};
 

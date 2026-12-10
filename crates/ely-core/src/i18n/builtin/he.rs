@@ -179,6 +179,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("git.diff.split", "מפוצל"),
     ("git.diff.unchanged.one", "שורה {n} ללא שינוי"),
     ("git.diff.unchanged.other", "{n} שורות ללא שינוי"),
+    ("git.diff.no_newline", "אין ירידת שורה בסוף הקובץ"),
     ("git.commit.commit_to", "ביצוע commit ל־{branch}"),
     ("git.commit.amend_to", "תיקון {branch}"),
     ("git.commit.amend", "תיקון ה־commit האחרון"),

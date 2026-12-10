@@ -32,6 +32,11 @@ pub(super) enum Shown {
     Header(usize, SharedString),
     Line(Place, DiffLine),
     Pair(Option<(Place, DiffLine)>, Option<(Place, DiffLine)>),
+    /// A line that ended without a line end, said after it: the old side, the new side.
+    Note {
+        old: bool,
+        new: bool,
+    },
     /// A folded stretch, kept above its lines while they show.
     Fold(Fold),
 }
@@ -86,7 +91,23 @@ pub(super) fn shown(
             }
         }
     }
-    rows
+    // A line that ended without a line end is said after it.
+    let mut noted = Vec::with_capacity(rows.len());
+    for row in rows {
+        let (old, new) = match &row {
+            Shown::Line(_, line) => (line.no_newline, false),
+            Shown::Pair(left, right) => (
+                left.as_ref().is_some_and(|(_, line)| line.no_newline),
+                right.as_ref().is_some_and(|(_, line)| line.no_newline),
+            ),
+            _ => (false, false),
+        };
+        noted.push(row);
+        if old || new {
+            noted.push(Shown::Note { old, new });
+        }
+    }
+    noted
 }
 
 /// The wash behind a line, and behind its changed words.

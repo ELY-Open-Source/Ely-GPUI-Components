@@ -194,6 +194,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("git.diff.split", "分割"),
     ("git.diff.unchanged.one", "変更のない {n} 行"),
     ("git.diff.unchanged.other", "変更のない {n} 行"),
+    ("git.diff.no_newline", "ファイル末尾に改行がありません"),
     ("git.commit.commit_to", "{branch} にコミット"),
     ("git.commit.amend_to", "{branch} を修正"),
     ("git.commit.amend", "直前のコミットを修正"),
