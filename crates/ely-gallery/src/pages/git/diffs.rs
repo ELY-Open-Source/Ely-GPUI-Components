@@ -76,42 +76,59 @@ impl Palette {
 }
 "#;
 
+const ENDED: &str = "fn main() {\n    println!(\"Hello, world!\");\n}\n";
+const UNENDED: &str = "fn main() {\n    println!(\"Hello, world!\");\n}";
+
 pub fn viewer(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
     let layout = keep("git-layout", || DiffLayout::Unified, window, cx);
     let open = keep("git-open", Vec::<usize>::new, window, cx);
     let (now_layout, now_open) = (*layout.read(cx), open.read(cx).clone());
-    let (flip, unfold, collapse) = (layout.clone(), open.clone(), open.clone());
+    let (flip, reflip, unfold, collapse) =
+        (layout.clone(), layout.clone(), open.clone(), open.clone());
     let theme = cx.theme();
-    section(
-        "DiffViewer / InlineDiff",
-        "One file's changes, unified or side by side: each change in its context with old and new numbers, the words that changed washed, the stretches between folded until pressed. InlineDiff inside an editor is CodeEditor::set_diff.",
-        cx,
-    )
-    .child(probe(
-        "git-diff",
+    // A viewer in the story's frame.
+    let frame = |viewer: DiffViewer| {
         div()
             .w(px(840.))
-            .h(px(360.))
             .rounded(theme.radius(Radius::Md))
             .border_1()
             .border_color(theme.colors.border)
             .overflow_hidden()
-            .child(
-                DiffViewer::new("git-diff", "src/palette.rs", OLD, NEW)
-                    .layout(now_layout)
-                    .open(now_open)
-                    .on_layout(move |next, _, cx| set(&flip, next, cx))
-                    .on_open(move |stretch, _, cx| {
-                        let mut next = unfold.read(cx).clone();
-                        next.push(stretch);
-                        set(&unfold, next, cx)
-                    })
-                    .on_close(move |stretch, _, cx| {
-                        let mut next = collapse.read(cx).clone();
-                        next.retain(|open| *open != stretch);
-                        set(&collapse, next, cx)
-                    }),
-            ),
+            .child(viewer)
+    };
+    section(
+        "DiffViewer / InlineDiff",
+        "One file's changes, unified or side by side: each change in its context with old and new numbers, the words that changed washed, the stretches between folded until pressed. A file whose last line lost its line end says so under it. InlineDiff inside an editor is CodeEditor::set_diff.",
+        cx,
+    )
+    .child(probe(
+        "git-diff",
+        frame(
+            DiffViewer::new("git-diff", "src/palette.rs", OLD, NEW)
+                .layout(now_layout)
+                .open(now_open)
+                .on_layout(move |next, _, cx| set(&flip, next, cx))
+                .on_open(move |stretch, _, cx| {
+                    let mut next = unfold.read(cx).clone();
+                    next.push(stretch);
+                    set(&unfold, next, cx)
+                })
+                .on_close(move |stretch, _, cx| {
+                    let mut next = collapse.read(cx).clone();
+                    next.retain(|open| *open != stretch);
+                    set(&collapse, next, cx)
+                }),
+        )
+        .h(px(360.)),
+    ))
+    .child(probe(
+        "git-diff-unended",
+        frame(
+            DiffViewer::new("git-diff-unended", "src/main.rs", ENDED, UNENDED)
+                .layout(now_layout)
+                .on_layout(move |next, _, cx| set(&reflip, next, cx)),
+        )
+        .h(px(160.)),
     ))
 }
 

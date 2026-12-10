@@ -17,7 +17,7 @@ use crate::{
     i18n,
     primitives::FocusRing,
     theme::{ActiveTheme, ControlSize, TextSize},
-    typography::{LEADING, selection},
+    typography::{Ellipsis, LEADING, selection},
 };
 
 /// How a diff lays out.
@@ -273,6 +273,7 @@ impl RenderOnce for DiffViewer {
             self.on_line.clone(),
             self.hunk_action.clone(),
         );
+        let split = self.layout == DiffLayout::Split;
         let list = uniform_list(
             (self.id.clone(), "rows"),
             rows.len(),
@@ -318,15 +319,29 @@ impl RenderOnce for DiffViewer {
                         _ => element.id(own).role(Role::Label).aria_label(spoken(line)),
                     }
                 };
+                // A line that ended without a line end, said after it.
+                let note = |at: String| {
+                    let said = i18n::text(cx, "git.diff.no_newline", &[]);
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .id((id.clone(), format!("note-{at}")))
+                        .debug_selector(move || format!("diff-note-{at}"))
+                        .role(Role::Label)
+                        .aria_label(said.clone())
+                        .text_color(colors.fg_muted)
+                        .child(Ellipsis::new(said))
+                };
                 let side = |line: Option<&(Place, DiffLine)>,
                             shown: Option<usize>,
                             at: &str,
                             ix: usize,
                             selection: &gpui::Entity<selection::TextSelection>,
+                            noted: bool,
                             cx: &App|
                  -> AnyElement {
                     let (wash, _) = line.map_or(
-                        (Some(colors.hover.opacity(0.5)), colors.hover),
+                        ((!noted).then_some(colors.hover.opacity(0.5)), colors.hover),
                         |(_, line)| washes(line.kind, &colors),
                     );
                     let own = ElementId::from(SharedString::from(at.to_string()));
@@ -359,7 +374,8 @@ impl RenderOnce for DiffViewer {
                                         cx,
                                     ),
                                 ))
-                        }));
+                        }))
+                        .children(noted.then(|| note(at.to_string())));
                     match line {
                         Some((place, line)) => {
                             pick(element, own, *place, line, cx).into_any_element()
@@ -441,6 +457,7 @@ impl RenderOnce for DiffViewer {
                                         &format!("left-{ix}"),
                                         ix,
                                         &left_rows,
+                                        false,
                                         cx,
                                     ))
                                     .child(side(
@@ -449,10 +466,41 @@ impl RenderOnce for DiffViewer {
                                         &format!("right-{ix}"),
                                         ix,
                                         &right_rows,
+                                        false,
                                         cx,
                                     ))
                                     .into_any_element()
                             }
+                            Shown::Note { old, new } if split => row
+                                .id(ix)
+                                .gap_1()
+                                .child(side(
+                                    None,
+                                    None,
+                                    &format!("left-{ix}"),
+                                    ix,
+                                    &left_rows,
+                                    *old,
+                                    cx,
+                                ))
+                                .child(side(
+                                    None,
+                                    None,
+                                    &format!("right-{ix}"),
+                                    ix,
+                                    &right_rows,
+                                    *new,
+                                    cx,
+                                ))
+                                .into_any_element(),
+                            Shown::Note { .. } => row
+                                .id(ix)
+                                .gap_2()
+                                .child(number(None))
+                                .child(number(None))
+                                .child(div().flex_none().text_color(colors.fg_subtle).child(" "))
+                                .child(note(ix.to_string()))
+                                .into_any_element(),
                             Shown::Fold(fold) => {
                                 let (stretch, count, expanded) =
                                     (fold.stretch, fold.count, fold.expanded);

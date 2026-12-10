@@ -207,6 +207,7 @@ pub ely_git::DiffLayout::Split
 pub ely_git::DiffLayout::Unified
 pub ely_git::DiffLine::kind: ely_git::LineKind
 pub ely_git::DiffLine::new: core::option::Option<usize>
+pub ely_git::DiffLine::no_newline: bool
 pub ely_git::DiffLine::old: core::option::Option<usize>
 pub ely_git::DiffLine::text: gpui_shared_string::SharedString
 pub ely_git::DiffLine::words: alloc::vec::Vec<core::ops::range::Range<usize>>

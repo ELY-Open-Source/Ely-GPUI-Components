@@ -191,6 +191,10 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("git.diff.split", "Côte à côte"),
     ("git.diff.unchanged.one", "{n} ligne inchangée"),
     ("git.diff.unchanged.other", "{n} lignes inchangées"),
+    (
+        "git.diff.no_newline",
+        "Pas de retour à la ligne à la fin du fichier",
+    ),
     ("git.commit.commit_to", "Valider sur {branch}"),
     ("git.commit.amend_to", "Modifier {branch}"),
     ("git.commit.amend", "Modifier le dernier commit"),

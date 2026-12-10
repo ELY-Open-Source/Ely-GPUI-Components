@@ -188,6 +188,10 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("git.diff.split", "Dividir"),
     ("git.diff.unchanged.one", "{n} línea sin cambios"),
     ("git.diff.unchanged.other", "{n} líneas sin cambios"),
+    (
+        "git.diff.no_newline",
+        "No hay salto de línea al final del archivo",
+    ),
     ("git.commit.commit_to", "Confirmar en {branch}"),
     ("git.commit.amend_to", "Enmendar en {branch}"),
     ("git.commit.amend", "Enmendar la última confirmación"),

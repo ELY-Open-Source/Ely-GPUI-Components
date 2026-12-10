@@ -25,6 +25,8 @@ pub struct DiffLine {
     pub new: Option<usize>,
     /// Its text, without its line end.
     pub text: SharedString,
+    /// Whether it had no line end, as a text's last line may not.
+    pub no_newline: bool,
     /// The changed words, in bytes, after `mark_words`.
     pub words: Vec<Range<usize>>,
 }
@@ -49,6 +51,7 @@ fn same(text: &str, old: usize, new: usize) -> DiffLine {
         old: Some(old + 1),
         new: Some(new + 1),
         text: text.trim_end_matches(['\n', '\r']).to_string().into(),
+        no_newline: !text.ends_with(['\r', '\n']),
         words: Vec::new(),
     }
 }
@@ -98,6 +101,7 @@ pub fn diff(old: &str, new: &str, context: usize) -> Vec<Stretch> {
                     old: change.old_index().map(|ix| ix + 1),
                     new: change.new_index().map(|ix| ix + 1),
                     text: text.into(),
+                    no_newline: change.missing_newline(),
                     words: if kind == LineKind::Same {
                         Vec::new()
                     } else {
@@ -284,6 +288,7 @@ mod tests {
             old: None,
             new: None,
             text: text.to_string().into(),
+            no_newline: false,
             words: Vec::new(),
         };
         let mut lines = vec![
@@ -324,5 +329,64 @@ mod tests {
             panic!("one hunk, not {stretches:?}");
         };
         assert_eq!(header.as_ref(), "@@ -0,0 +1 @@");
+    }
+
+    // The hunk's lines: kind, text, whether each ended without a line end.
+    fn hunked(old: &str, new: &str) -> Vec<String> {
+        let stretches = diff(old, new, 3);
+        let [Stretch::Hunk { lines, .. }] = stretches.as_slice() else {
+            panic!("one hunk, not {stretches:?}");
+        };
+        lines
+            .iter()
+            .map(|line| format!("{:?} {} {}", line.kind, line.text, line.no_newline))
+            .collect()
+    }
+
+    #[test]
+    fn a_lost_line_end_marks_the_added_line() {
+        assert_eq!(hunked("a\n", "a"), ["Removed a false", "Added a true"]);
+    }
+
+    #[test]
+    fn a_lost_line_end_marks_only_the_last_line() {
+        assert_eq!(
+            hunked("a\nb\n", "a\nb"),
+            ["Same a false", "Removed b false", "Added b true"]
+        );
+    }
+
+    #[test]
+    fn a_changed_line_end_marks_no_line() {
+        assert_eq!(hunked("x\r\n", "x\n"), ["Removed x false", "Added x false"]);
+    }
+
+    #[test]
+    fn a_kept_line_end_shows_no_hunk() {
+        let stretches = diff("a\n", "a\n", 3);
+        let [Stretch::Folded(lines)] = stretches.as_slice() else {
+            panic!("a text that kept its end shows no hunk, not {stretches:?}")
+        };
+        assert_eq!((lines.len(), lines[0].no_newline), (1, false));
+    }
+
+    #[test]
+    fn a_found_line_end_marks_the_removed_line() {
+        assert_eq!(hunked("a", "a\n"), ["Removed a true", "Added a false"]);
+    }
+
+    #[test]
+    fn a_texts_last_line_is_marked_as_context_and_folded() {
+        assert_eq!(
+            hunked("b\nx", "c\nx"),
+            ["Removed b false", "Added c false", "Same x true"]
+        );
+        let stretches = diff("a\nb\nc\nd\nx", "a\nB\nc\nd\nx", 1);
+        let [Stretch::Hunk { lines, .. }, Stretch::Folded(folded)] = stretches.as_slice() else {
+            panic!("a hunk, then a fold, not {stretches:?}");
+        };
+        assert!(lines.iter().all(|line| !line.no_newline), "{lines:?}");
+        let marked: Vec<bool> = folded.iter().map(|line| line.no_newline).collect();
+        assert_eq!(marked, [false, true]);
     }
 }
