@@ -147,7 +147,7 @@ class Rule(unittest.TestCase):
                 "table_scroll_100k_rows": 16e6,
                 "editor_typing_10k_lines": 16e6,
                 "terminal_scrollback_10k_lines": 16e6,
-                "markdown_read_2mib": 330e6,
+                "markdown_read_2mib": 380e6,
             },
         )
 

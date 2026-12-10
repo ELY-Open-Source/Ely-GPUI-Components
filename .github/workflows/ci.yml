@@ -91,6 +91,11 @@ jobs:
           # The root is a package too, so the gallery and its dependencies need --workspace.
           arguments: --workspace --all-features
           command: check
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          # The gate crate is a workspace of its own.
+          manifest-path: scripts/verify/Cargo.toml
+          command: check
 
   msrv:
     # The workspace builds on the Rust its manifest declares, on each OS, since gpui's platform crates differ.

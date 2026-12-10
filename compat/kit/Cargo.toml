@@ -4,6 +4,7 @@ version = "0.0.0"
 edition = "2024"
 rust-version = "1.100"
 publish = false
+license = "MIT"
 description = "Ely and the newest GPUI Kit in one app and one window."
 
 [lib]

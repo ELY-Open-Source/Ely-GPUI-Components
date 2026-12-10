@@ -4,6 +4,7 @@ version = "0.0.0"
 edition = "2024"
 rust-version = "1.100"
 publish = false
+license = "MIT"
 description = "Ely's gate: every check a change must pass, one command on Windows, macOS and Linux."
 
 [dependencies]

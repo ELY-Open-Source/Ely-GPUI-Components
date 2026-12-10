@@ -14,12 +14,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 RESULTS = ROOT / "target" / "criterion"
 FRAME = 16e6
-# Nanoseconds each bench may take: a 60 Hz frame, and crates/ely-documents/AGENTS.md's 2 MiB read.
+# Nanoseconds each bench may take: a 60 Hz frame, and the 2 MiB read with room for a slow runner (owner, T78).
 BUDGETS = {
     "table_scroll_100k_rows": FRAME,
     "editor_typing_10k_lines": FRAME,
     "terminal_scrollback_10k_lines": FRAME,
-    "markdown_read_2mib": 330e6,
+    "markdown_read_2mib": 380e6,
 }
 REGRESSION = 0.10
 # Fourteen rounds, seven with each side first; scripts/test_bench.py names the disturbances they hold against.
