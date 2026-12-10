@@ -29,7 +29,7 @@ pub(crate) struct Row {
     pub runs: Vec<(usize, Style)>,
     /// Cells with combining marks, painted on their own at their column: the column, the cluster and its style.
     pub clusters: Vec<(usize, String, Style)>,
-    /// Wide-glyph spacer columns: they hold a placeholder space for layout, not a character of text.
+    /// Trailing-half spacer columns of wide glyphs drawn on this row: placeholder spaces for layout, not characters of text.
     pub spacers: Vec<usize>,
 }
 
@@ -54,7 +54,7 @@ pub(crate) struct Frame {
 impl Row {
     /// The row's real text, and the column each character starts at.
     ///
-    /// Wide-glyph spacer columns are left out of the text but still counted in `columns`, so each character index maps back to its screen column. The last entry is the column past the row's last cell.
+    /// Each wide glyph's trailing-half spacer is left out of the text but still counted in `columns`, so each character index maps back to its screen column; a wrapped glyph's leading blank stays a space. The last entry is the column past the row's last cell.
     pub(crate) fn plain(&self) -> (String, Vec<usize>) {
         let mut text = String::with_capacity(self.text.len());
         let mut columns = Vec::with_capacity(self.text.len());
@@ -131,7 +131,7 @@ pub(crate) fn frame<T: EventListener>(
             },
             look,
         );
-        if spacer {
+        if cell.flags.contains(Flags::WIDE_CHAR_SPACER) {
             rows[row].spacers.push(point.column.0);
         }
         if let Some(cluster) = cluster {

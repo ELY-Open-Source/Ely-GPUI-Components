@@ -131,6 +131,19 @@ fn a_path_across_a_wide_character_keeps_its_columns(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_link_ends_before_a_wide_character_wrapped_to_the_next_row(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    let (terminal, cx) =
+        cx.add_window_view(|_, cx| Terminal::replay("https://a.b/x例".as_bytes(), 14, 4, cx));
+    cx.run_until_parked();
+    terminal.read_with(cx, |terminal, _| {
+        let (_, columns, _) = terminal.link_at(0, 0).expect("a link at column 0");
+        assert_eq!(columns, 0..13);
+        assert!(terminal.link_at(0, 13).is_none(), "column 13 is blank");
+    });
+}
+
+#[gpui::test]
 fn a_wide_character_adds_no_space_to_the_screen_text(cx: &mut TestAppContext) {
     let (terminal, cx) = replayed("例x".as_bytes(), cx);
     terminal.read_with(cx, |terminal, _| assert_eq!(terminal.text(), "例x"));
