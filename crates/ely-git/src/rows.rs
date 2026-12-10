@@ -32,7 +32,7 @@ pub(super) enum Shown {
     Header(usize, SharedString),
     Line(Place, DiffLine),
     Pair(Option<(Place, DiffLine)>, Option<(Place, DiffLine)>),
-    /// A line that ended without a line end, said after it: the old side, the new side.
+    /// A "no newline" note drawn after a line without a line end: old side, new side.
     Note {
         old: bool,
         new: bool,

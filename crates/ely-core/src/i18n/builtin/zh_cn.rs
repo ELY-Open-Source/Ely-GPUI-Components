@@ -170,7 +170,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("git.diff.split", "并排"),
     ("git.diff.unchanged.one", "{n} 行未改动"),
     ("git.diff.unchanged.other", "{n} 行未改动"),
-    ("git.diff.no_newline", "文件末尾没有换行"),
+    ("git.diff.no_newline", "文件末尾没有换行符"),
     ("git.commit.commit_to", "提交到 {branch}"),
     ("git.commit.amend_to", "修改 {branch} 的最近提交"),
     ("git.commit.amend", "修改最近一次提交"),

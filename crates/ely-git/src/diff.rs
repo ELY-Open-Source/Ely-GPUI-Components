@@ -25,7 +25,7 @@ pub struct DiffLine {
     pub new: Option<usize>,
     /// Its text, without its line end.
     pub text: SharedString,
-    /// Whether it had no line end, as a text's last line may not.
+    /// Whether the line had no trailing line end.
     pub no_newline: bool,
     /// The changed words, in bytes, after `mark_words`.
     pub words: Vec<Range<usize>>,

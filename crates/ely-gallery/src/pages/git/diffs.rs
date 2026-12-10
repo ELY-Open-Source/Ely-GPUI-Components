@@ -98,7 +98,7 @@ pub fn viewer(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
     };
     section(
         "DiffViewer / InlineDiff",
-        "One file's changes, unified or side by side: each change in its context with old and new numbers, the words that changed washed, the stretches between folded until pressed. A file whose last line lost its line end says so under it. InlineDiff inside an editor is CodeEditor::set_diff.",
+        "One file's changes, unified or side by side: each change in its context with old and new numbers, the words that changed washed, the stretches between folded until pressed. A file whose last line has no line end says so under it. InlineDiff inside an editor is CodeEditor::set_diff.",
         cx,
     )
     .child(probe(
