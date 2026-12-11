@@ -62,8 +62,9 @@ impl MarkdownDocument {
     }
 
     /// A press left a field open; a drag may follow.
-    pub(super) fn pressed_open(&mut self) {
-        (self.aim, self.held, self.kept) = (None, Some((self.edits, self.typed)), None);
+    pub(super) fn pressed_open(&mut self, cx: &gpui::App) {
+        self.aim = None;
+        self.kept = Some((self.current_block(cx), self.edits, self.typed));
         self.drag = (self.open.as_ref())
             .filter(|open| open.cell.is_none())
             .map(|_| Drag::default());
@@ -160,6 +161,11 @@ impl MarkdownDocument {
         input.update(cx, |input, cx| input.select_from(ends(input).0, head, cx));
         if let Some(drag) = self.drag.as_mut() {
             drag.across = true;
+        }
+        // Growing the field upward moves its first block; keep tracking that press.
+        let now = self.current_block(cx);
+        if let Some(kept) = self.kept.as_mut() {
+            kept.0 = now;
         }
     }
 
@@ -292,18 +298,18 @@ impl MarkdownDocument {
         Some((input, place..place + target.len()))
     }
 
-    /// Runs on left-button release (or a move with the button already up): keeps a drag selection in place, centers a click.
+    /// Runs on left-button release: clears `kept` and centers when there is no selection; leaves a drag selection in place.
     fn lifted(&mut self, cx: &mut Context<Self>) {
         let picked =
             (self.open.as_ref()).is_some_and(|open| !open.input.read(cx).selection().is_empty());
-        if picked {
-            self.kept = Some((self.current_block(cx), self.edits, self.typed));
+        if !picked {
+            self.kept = None;
         }
-        (self.drag, self.held) = (None, None);
+        self.drag = None;
         cx.notify();
     }
 
-    /// Mounted in Visual: follows an active drag past its field, and ends a hold on left release or a move with no button down.
+    /// Mounted in Visual: follows an active drag past its field, ends the drag on a move with no button down, and calls `lifted` on left release.
     pub(super) fn drag_listener(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let document = cx.entity();
         canvas(
@@ -314,14 +320,10 @@ impl MarkdownDocument {
                     if phase != DispatchPhase::Bubble {
                         return;
                     }
-                    moved.update(cx, |document, cx| {
-                        let pressed = document.drag.is_some() || document.held.is_some();
-                        match (event.dragging(), pressed) {
-                            (true, _) => document.drag_to(event.position, window, cx),
-                            // A release we never heard.
-                            (false, true) => document.lifted(cx),
-                            (false, false) => {}
-                        }
+                    moved.update(cx, |document, cx| match event.dragging() {
+                        true => document.drag_to(event.position, window, cx),
+                        // A release we never heard.
+                        false => document.drag = None,
                     });
                 });
                 let lifted = document.clone();

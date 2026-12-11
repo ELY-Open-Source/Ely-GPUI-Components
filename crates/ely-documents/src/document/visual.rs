@@ -272,7 +272,7 @@ impl MarkdownDocument {
             .on_mouse_down(MouseButton::Right, point)
             .on_mouse_down(
                 MouseButton::Left,
-                cx.listener(|document, _: &MouseDownEvent, _, _| document.pressed_open()),
+                cx.listener(|document, _: &MouseDownEvent, _, cx| document.pressed_open(cx)),
             )
             .relative()
             .px_3()
@@ -329,7 +329,7 @@ impl MarkdownDocument {
                     window.prevent_default();
                     cx.stop_propagation();
                     document.open(ix, Landing::End, true, window, cx);
-                    document.pressed_open();
+                    document.pressed_open(cx);
                 }),
             )
             .on_mouse_down(

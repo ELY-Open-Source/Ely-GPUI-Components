@@ -159,7 +159,7 @@ impl MarkdownDocument {
                         (MouseButton::Right, true) => document.point_open(None, cx),
                         (MouseButton::Left, false) => {
                             document.open(ix, landing, true, window, cx);
-                            document.pressed_open();
+                            document.pressed_open(cx);
                         }
                         (MouseButton::Right, false) => document.point(ix, at, pointed, window, cx),
                         _ => {}

@@ -12,6 +12,10 @@ pub struct DocumentLook {
     /// All but the current block or line fade.
     pub focus: bool,
     /// The current block or line stays mid-view.
+    ///
+    /// A left press in visual mode holds the block in place until release; a plain click centers on release, while a drag selection stays put until the block, text, or typing changes or the next press.
+    ///
+    /// Limits: typing while the left button is still held centers immediately; if the window misses the release (for example after losing focus), a click's centering waits until typing or another block.
     pub typewriter: bool,
     /// The widest the text column grows.
     pub measure: Option<Rems>,
@@ -56,7 +60,7 @@ impl MarkdownDocument {
             editor.set_line_numbers(numbers, cx);
         });
         self.look = look;
-        self.centered = None;
+        (self.centered, self.kept) = (None, None);
         cx.notify();
     }
 
@@ -86,10 +90,6 @@ impl MarkdownDocument {
     /// The current block mid-view once it or its text moves.
     pub(super) fn center_current(&mut self, cx: &gpui::App) {
         if !self.look.typewriter || self.mode != MarkdownMode::Visual {
-            return;
-        }
-        // Edits or typing since the press end the wait.
-        if self.held == Some((self.edits, self.typed)) {
             return;
         }
         let ix = self.current_block(cx);
