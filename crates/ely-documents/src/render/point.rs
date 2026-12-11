@@ -17,7 +17,7 @@ pub(crate) fn nearest(layout: &TextLayout, position: Point<Pixels>) -> usize {
     let (mut top, mut start) = (bounds.top(), 0);
     for (line, written) in layout.line_layouts().iter().zip(text.split('\n')) {
         let bottom = top + line.size(height).height;
-        if position.y <= bottom {
+        if position.y < bottom {
             let inside = position - point(bounds.left(), top);
             return start + nearest_boundary(line, written, inside, height);
         }

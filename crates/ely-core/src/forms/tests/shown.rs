@@ -3,7 +3,10 @@ use gpui::{
     TestAppContext, VisualTestContext, Window, div, point, px,
 };
 
-use super::super::{Input, TextInput};
+use gpui::WrappedLine;
+use unicode_segmentation::UnicodeSegmentation as _;
+
+use super::super::{Input, TextInput, nearest_boundary};
 use super::setup;
 
 struct Narrow(Entity<TextInput>);
@@ -92,5 +95,64 @@ fn a_point_on_a_combining_mark_lands_on_its_grapheme_edge(cx: &mut TestAppContex
         let at = point(left + width * glyphs, edges[0].center().y);
         let found = field.read_with(cx, |input, _| input.offset_for_point(at));
         assert_eq!(found, landed, "{glyphs} glyphs in");
+    }
+}
+
+/// `text` shaped in one line `advances` glyphs wide, and the test text system's glyph advance.
+fn wrapped(text: &str, advances: f32, cx: &mut VisualTestContext) -> (WrappedLine, Pixels) {
+    cx.update(|window, _| {
+        let size = px(16.0);
+        let run = window.text_style().to_run(text.len());
+        let probe =
+            (window.text_system()).layout_line("m", size, &[window.text_style().to_run(1)], None);
+        let advance = probe.width;
+        let lines = (window.text_system())
+            .shape_text(
+                text.to_string().into(),
+                size,
+                &[run],
+                Some(advance * advances),
+                None,
+            )
+            .expect("shaped");
+        (lines.into_iter().next().expect("one line"), advance)
+    })
+}
+
+#[gpui::test]
+fn a_point_past_a_row_wrapped_inside_a_grapheme_lands_after_it(cx: &mut TestAppContext) {
+    let cx = cx.add_empty_window();
+    let (line, advance) = wrapped("e\u{301}x", 1.5, cx);
+    let height = px(20.0);
+    let inside = point(advance * 1.4, height / 2.0);
+    assert_eq!(nearest_boundary(&line, &line.text, inside, height), 3);
+}
+
+#[gpui::test]
+fn every_point_lands_on_a_grapheme_boundary(cx: &mut TestAppContext) {
+    let cx = cx.add_empty_window();
+    let height = px(20.0);
+    for text in [
+        "今天下午下了一场雨。",
+        "e\u{301}xe\u{301}",
+        "a👩\u{200d}👧b",
+        "two words",
+    ] {
+        let edges: Vec<usize> = (text.grapheme_indices(true).map(|(ix, _)| ix))
+            .chain([text.len()])
+            .collect();
+        for advances in [0.5, 1.5, 2.5, 40.0] {
+            let (line, advance) = wrapped(text, advances, cx);
+            for row in 0..8 {
+                for step in -2..60 {
+                    let inside = point(advance * (step as f32 / 4.0), height * (row as f32 + 0.5));
+                    let at = nearest_boundary(&line, text, inside, height);
+                    assert!(
+                        edges.contains(&at),
+                        "{text:?} at {advances} advances, row {row}, step {step}: {at}"
+                    );
+                }
+            }
+        }
     }
 }
