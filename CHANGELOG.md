@@ -4,6 +4,7 @@ What changes for an app built on Ely, newest first. An entry names the crates it
 
 ## Unreleased
 
+- `ely-editor`: `read_only_notice(false)` leaves a read-only editor's banner and its "Make editable" button out, for a preview that only reads; one that shows them is as before.
 - `ely-documents`: in `MarkdownDocument` typewriter mode, a left press holds the block's scroll position instead of re-centering while the button is down, so text stays under the pointer during a drag (including drags that grow the field upward). A plain click centers on left release; a drag selection stays put until the block, text, typing, mode, or look changes or the next press; typing centers as before (including while the button is still held; a missed release waits until typing or another block). Issue #38.
 - `ely-terminal`: a link's text leaves out the filler column after a wide glyph, so a URL or path holding one links whole and each linked column matches the column drawn; `Terminal::text()` no longer adds a space after each wide character.
 - `ely-editor`: bracket pairing skips lexing lines with no bracket character, so typing in a large file lexes only lines that can hold one.

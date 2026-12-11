@@ -174,6 +174,36 @@ fn enter_presses_the_banner_button_inside_the_editor(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_preview_without_the_notice_keeps_its_lock(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    let (editor, cx) = cx.add_window_view(|window, cx| {
+        CodeEditor::new("x", window, cx)
+            .read_only()
+            .read_only_notice(false)
+    });
+    cx.update(|window, cx| {
+        super::keys::bind_keys(cx);
+        window.refresh();
+    });
+    cx.run_until_parked();
+    let focus = editor.read_with(cx, |editor, _| editor.focus.clone());
+    cx.update(|window, cx| {
+        window.focus(&focus, cx);
+        window.focus_next(cx);
+    });
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.simulate_event(KeyUpEvent {
+        keystroke: Keystroke::parse("enter").expect("a key"),
+    });
+    cx.run_until_parked();
+    assert!(
+        editor.read_with(cx, |editor, _| editor.is_read_only()),
+        "without the notice there is no Make editable button to press"
+    );
+}
+
+#[gpui::test]
 fn a_hint_past_a_multi_line_ghost_stays_in_its_row(cx: &mut TestAppContext) {
     let (editor, cx) = editor("call(x)\nnext", cx);
     editor.update(cx, |editor, cx| {

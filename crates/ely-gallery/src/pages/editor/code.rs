@@ -299,6 +299,12 @@ pub fn changes(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
             .language("Rust")
             .read_only()
     });
+    let quiet = window.use_keyed_state("editor-preview", cx, |window, cx| {
+        CodeEditor::new(&SAMPLE[..at(SAMPLE, "impl Palette")], window, cx)
+            .language("Rust")
+            .read_only()
+            .read_only_notice(false)
+    });
     let open = editor.read(cx).chat_line().is_some();
     let chat_editor = editor.clone();
     let toggle = Button::new(
@@ -317,12 +323,13 @@ pub fn changes(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
     });
     section(
         "InlineDiff / GhostText / InlineChat / ReadOnlyBanner / VimModeIndicator",
-        "A changed line under the one it replaced; a suggestion in grey that Tab takes; a prompt between lines; a banner over code that cannot change here; and the mode of a modal editor.",
+        "A changed line under the one it replaced; a suggestion in grey that Tab takes; a prompt between lines; a banner over code that cannot change here, and a preview that leaves the banner out; and the mode of a modal editor.",
         cx,
     )
     .child(row().child(toggle))
     .child(framed(840.0, 300.0, cx).child(editor))
     .child(framed(840.0, 180.0, cx).child(readonly))
+    .child(framed(840.0, 180.0, cx).child(quiet))
     .child(
         row()
             .gap_4()

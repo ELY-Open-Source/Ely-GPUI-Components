@@ -69,6 +69,8 @@ pub(crate) struct Options {
     pub minimap: bool,
     pub sticky: bool,
     pub read_only: bool,
+    /// Whether a read-only editor names itself in a banner above the code.
+    pub read_only_notice: bool,
     pub tab: usize,
     pub highlighter: Option<super::prose::LineHighlighter>,
     /// Text size against the theme's.
@@ -240,6 +242,7 @@ impl CodeEditor {
                 minimap: false,
                 sticky: false,
                 read_only: false,
+                read_only_notice: true,
                 tab: 4,
                 highlighter: None,
                 scale: 1.0,
@@ -322,6 +325,12 @@ impl CodeEditor {
     /// Takes no typing.
     pub fn read_only(mut self) -> Self {
         self.options.read_only = true;
+        self
+    }
+
+    /// Whether a read-only editor shows the banner naming it and offering to unlock; shown unless turned off.
+    pub fn read_only_notice(mut self, shown: bool) -> Self {
+        self.options.read_only_notice = shown;
         self
     }
 
