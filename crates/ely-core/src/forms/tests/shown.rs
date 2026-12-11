@@ -78,3 +78,19 @@ fn a_point_lands_on_the_nearer_edge_of_the_last_character(cx: &mut TestAppContex
         assert_eq!(found, landed, "{glyphs} glyphs in");
     }
 }
+
+#[gpui::test]
+fn a_point_on_a_combining_mark_lands_on_its_grapheme_edge(cx: &mut TestAppContext) {
+    let (field, cx) = long_field(cx);
+    field.update(cx, |input, cx| input.set_text("e\u{301}x", cx));
+    cx.run_until_parked();
+    let edges = field.read_with(cx, |input, _| {
+        [0, 1].map(|at| input.bounds_for(at).expect("laid out"))
+    });
+    let (left, width) = (edges[0].left(), edges[1].left() - edges[0].left());
+    for (glyphs, landed) in [(0.75, 0), (1.25, 3)] {
+        let at = point(left + width * glyphs, edges[0].center().y);
+        let found = field.read_with(cx, |input, _| input.offset_for_point(at));
+        assert_eq!(found, landed, "{glyphs} glyphs in");
+    }
+}

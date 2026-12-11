@@ -211,7 +211,7 @@ impl Selection {
         let layout = self.texts[k].layout.as_ref()?;
         let bounds = layout.bounds();
         let across = point(position.x.clamp(bounds.left(), bounds.right()), position.y);
-        let at = super::point::nearest(layout, across);
+        let (Ok(at) | Err(at)) = layout.index_for_position(across);
         Some(Spot { text: k, at })
     }
 

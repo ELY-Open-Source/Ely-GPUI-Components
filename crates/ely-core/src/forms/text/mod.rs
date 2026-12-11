@@ -21,6 +21,8 @@ pub use actions::{Copy, Cut, Paste, SelectAll};
 pub(crate) use actions::{Left, Right};
 use edit::Snapshot;
 pub use edit::{History, from_utf16, to_utf16};
+#[doc(hidden)]
+pub use geometry::nearest_boundary;
 pub use highlight::Highlight;
 
 use crate::theme::ActiveTheme;

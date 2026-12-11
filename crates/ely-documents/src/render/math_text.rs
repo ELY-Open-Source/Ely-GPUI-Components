@@ -52,12 +52,16 @@ impl MathText {
         inline: Inline,
         (links, on_link): (Option<ElementId>, Option<OnLink>),
         found: Over,
-    ) -> (Self, impl Fn(Point<Pixels>) -> usize + 'static) {
+    ) -> (Self, impl Fn(Point<Pixels>) -> (usize, usize) + 'static) {
         let shown = Rc::new(RefCell::new(None));
         let read = shown.clone();
         let at = move |position| match &*read.borrow() {
-            Some(Shown { layout, swaps }) => back(swaps, super::point::nearest(layout, position)),
-            None => 0,
+            Some(Shown { layout, swaps }) => {
+                let (Ok(under) | Err(under)) = layout.index_for_position(position);
+                let caret = super::point::nearest(layout, position);
+                (back(swaps, caret), back(swaps, under))
+            }
+            None => (0, 0),
         };
         let text = Self {
             id,
@@ -321,7 +325,7 @@ mod tests {
         assert_eq!(forward(&swaps, 6), 3 + glue);
     }
 
-    type Read = Box<dyn Fn(Point<Pixels>) -> usize>;
+    type Read = Box<dyn Fn(Point<Pixels>) -> (usize, usize)>;
     type Found = Rc<RefCell<Option<(Rc<RefCell<Option<Shown>>>, Read)>>>;
 
     /// Draws `text` with `math` a formula, `width` wide.
@@ -389,7 +393,7 @@ mod tests {
         let (start, room) = place(layout, drawn, glue).expect("placed");
         assert!(room > gpui::px(10.0), "glue holds the picture's width");
         let middle = point(start.x + room / 2.0, start.y + layout.line_height() / 2.0);
-        assert_eq!(at(middle), 2, "a press on the picture is the formula");
+        assert_eq!(at(middle).0, 2, "a press on the picture is the formula");
     }
 
     #[gpui::test]
@@ -410,7 +414,7 @@ mod tests {
             point(layout.bounds().left(), layout.bounds().top() + line),
             "the picture starts the second line"
         );
-        assert_eq!(at(start + point(gpui::px(2.0), line / 2.0)), 11);
+        assert_eq!(at(start + point(gpui::px(2.0), line / 2.0)).0, 11);
     }
 
     #[gpui::test]

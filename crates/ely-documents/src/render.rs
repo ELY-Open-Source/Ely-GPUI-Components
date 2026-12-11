@@ -283,7 +283,10 @@ impl Draw<'_> {
             if let Some(select) = self.select {
                 select.push(&inline.text, layout.clone(), &inline.links);
             }
-            let at = move |position| point::nearest(&layout, position);
+            let at = move |position| {
+                let (Ok(under) | Err(under)) = layout.index_for_position(position);
+                (point::nearest(&layout, position), under)
+            };
             return self.point_text(drawn, at, inline);
         }
         let on_link = self.hooks.on_link.clone();

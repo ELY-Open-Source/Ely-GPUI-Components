@@ -159,6 +159,27 @@ fn a_secondary_press_on_a_link_names_its_address(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_secondary_press_on_the_right_half_of_a_links_last_glyph_names_it(cx: &mut TestAppContext) {
+    let (document, cx) = open(
+        "Go [there](https://ely.dev) now\n",
+        MarkdownMode::Visual,
+        cx,
+    );
+    let heard = heard(&document, cx);
+    let bounds = cx.debug_bounds("markdown-block-0").expect("drawn");
+    let (body, _) = sizes(cx);
+    // Glyph 7 is the link's last e; the caret rounds past it.
+    let x = bounds.left() + px(13.0) + body * 0.6 * 7.75;
+    press_at(x, bounds.top() + px(10.0), MouseButton::Right, cx);
+    let links: Vec<_> = heard
+        .borrow()
+        .iter()
+        .map(|target| target.link.clone())
+        .collect();
+    assert_eq!(links, [Some("https://ely.dev".into())]);
+}
+
+#[gpui::test]
 fn a_code_press_lands_in_its_code(cx: &mut TestAppContext) {
     let text = "```rust\nlet x = 1;\n```\n";
     let (document, cx) = open(text, MarkdownMode::Visual, cx);

@@ -4,7 +4,7 @@ What changes for an app built on Ely, newest first. An entry names the crates it
 
 ## Unreleased
 
-- `ely-documents`, `ely-core`: a press or drag head over `MarkdownDocument` text in visual mode, and a press in `TextInput`, now land on the nearest character boundary—including on the right half of a glyph and the left half of a line's last character (where gpui's `index_for_position` and `closest_index_for_position` previously jumped to the glyph start or line end). Issue #39.
+- `ely-documents`, `ely-core`: a press in `MarkdownDocument` visual mode or `TextInput` now places the caret at the nearer edge of the shaped cluster under the pointer (never inside a grapheme), including on the right half of a glyph and the left half of a line's last character; link lookups still use the glyph under the pointer. Issue #39.
 - `ely-editor`: `CodeEditor::read_only_notice(false)` hides a read-only editor's banner and "Make editable" button for read-only previews; read-only editors still show them by default.
 - `ely-documents`: in `MarkdownDocument` typewriter mode, a left press holds the block's scroll position instead of re-centering while the button is down, so text stays under the pointer during a drag (including drags that grow the field upward). A plain click centers on left release; a drag selection stays put until the block, text, typing, mode, or look changes or the next press; typing centers as before (including while the button is still held; a missed release waits until typing or another block). Issue #38.
 - `ely-terminal`: a link's text leaves out the filler column after a wide glyph, so a URL or path holding one links whole and each linked column matches the column drawn; `Terminal::text()` no longer adds a space after each wide character.

@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use gpui::{Bounds, Pixels, Point, WrappedLine};
+use gpui::{Bounds, Pixels, Point, WrappedLineLayout};
 use unicode_segmentation::UnicodeSegmentation as _;
 
 use super::{TextInput, element::selection_rects};
@@ -93,10 +93,7 @@ impl TextInput {
             let height = line.size(layout.line_height).height;
             if local.y < top + height {
                 let inside = gpui::point(local.x.max(Pixels::ZERO), local.y - top);
-                let index = match line.index_for_position(inside, layout.line_height) {
-                    Ok(at) => nearer(line, at, inside, layout.line_height),
-                    Err(index) => index,
-                };
+                let index = nearest_boundary(line, &line.text, inside, layout.line_height);
                 return self.content_offset(start + index.min(line.len()));
             }
             top += height;
@@ -105,13 +102,41 @@ impl TextInput {
     }
 }
 
-/// Glyph `at` under `inside`, or the boundary after it when `inside` lies in its right half; gpui's `closest_index_for_position` answers the line's end anywhere past its last glyph's start.
-fn nearer(line: &WrappedLine, at: usize, inside: Point<Pixels>, line_height: Pixels) -> usize {
-    let next = at + line.text[at..].graphemes(true).next().map_or(0, str::len);
+/// Nearer edge of the shaped cluster under `inside` on `line` (laid from `text`), never inside a grapheme; gpui's `closest_index_for_position` jumps to line end past the last glyph's start.
+#[doc(hidden)]
+pub fn nearest_boundary(
+    line: &WrappedLineLayout,
+    text: &str,
+    inside: Point<Pixels>,
+    line_height: Pixels,
+) -> usize {
+    let at = match line.index_for_position(inside, line_height) {
+        Ok(at) => at,
+        Err(edge) => return edge,
+    };
     let glyphs = &line.unwrapped_layout;
-    let half = (glyphs.x_for_index(next) - glyphs.x_for_index(at)) / 2.0;
-    match line.index_for_position(gpui::point(inside.x - half, inside.y), line_height) {
-        Ok(left) if left == at => next,
-        _ => at,
+    let starts: Vec<usize> = (glyphs.runs.iter())
+        .flat_map(|run| run.glyphs.iter().map(|glyph| glyph.index))
+        .collect();
+    let edges: Vec<usize> = (text.grapheme_indices(true).map(|(ix, _)| ix))
+        .chain([text.len()])
+        .collect();
+    let split = edges.partition_point(|&edge| edge <= at);
+    let start = edges[split - 1];
+    let end = (edges[split..].iter().copied())
+        .find(|&edge| edge == text.len() || starts.contains(&edge))
+        .unwrap_or(text.len());
+    let row = (inside.y / line_height) as usize;
+    let row_x = match row
+        .checked_sub(1)
+        .and_then(|row| line.wrap_boundaries.get(row))
+    {
+        Some(wrap) => glyphs.runs[wrap.run_ix].glyphs[wrap.glyph_ix].position.x,
+        None => Pixels::ZERO,
+    };
+    let x = inside.x + row_x;
+    match x - glyphs.x_for_index(start) > glyphs.x_for_index(end) - x {
+        true => end,
+        false => start,
     }
 }
