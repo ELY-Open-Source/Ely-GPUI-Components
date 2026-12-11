@@ -544,6 +544,7 @@ pub fn ely_editor::CodeEditor::position(&self) -> (usize, usize)
 pub fn ely_editor::CodeEditor::primary(&self) -> ely_editor::Selection
 pub fn ely_editor::CodeEditor::rainbow_brackets(self) -> Self
 pub fn ely_editor::CodeEditor::read_only(self) -> Self
+pub fn ely_editor::CodeEditor::read_only_notice(self, bool) -> Self
 pub fn ely_editor::CodeEditor::render(&mut self, &mut gpui::window::Window, &mut gpui::app::context::Context<'_, Self>) -> impl gpui::element::IntoElement
 pub fn ely_editor::CodeEditor::replace_and_mark_text_in_range(&mut self, core::option::Option<core::ops::range::Range<usize>>, &str, core::option::Option<core::ops::range::Range<usize>>, &mut gpui::window::Window, &mut gpui::app::context::Context<'_, Self>)
 pub fn ely_editor::CodeEditor::replace_text_in_range(&mut self, core::option::Option<core::ops::range::Range<usize>>, &str, &mut gpui::window::Window, &mut gpui::app::context::Context<'_, Self>)
