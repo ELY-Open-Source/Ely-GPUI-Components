@@ -4,6 +4,7 @@ What changes for an app built on Ely, newest first. An entry names the crates it
 
 ## Unreleased
 
+- `ely-documents`: in `MarkdownDocument` typewriter mode, pressing the left button no longer re-centers the block while held, so text stays under the pointer during a drag. A plain click centers on release; a drag selection holds its scroll position until the block, text, or typing changes or the next press; typing centers as before. Issue #38.
 - `ely-terminal`: a link's text leaves out the filler column after a wide glyph, so a URL or path holding one links whole and each linked column matches the column drawn; `Terminal::text()` no longer adds a space after each wide character.
 - `ely-editor`: bracket pairing skips lexing lines with no bracket character, so typing in a large file lexes only lines that can hold one.
 - `ely-git`: `diff` marks a line that ends without a newline, and `DiffViewer` shows "No newline at end of file" under it in unified and split layouts (like git's `\ No newline at end of file`). A change that only removes a file's final newline no longer reads as the same line removed and re-added with nothing washed. Breaking: `DiffLine` gains the public field `no_newline`.

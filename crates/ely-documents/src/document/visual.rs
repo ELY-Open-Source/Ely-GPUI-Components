@@ -520,7 +520,7 @@ impl Render for MarkdownDocument {
                 .px_2()
                 .py_3()
                 .child(blocks)
-                .when(self.drag.is_some(), |root| {
+                .when(self.drag.is_some() || self.held, |root| {
                     root.child(self.drag_listener(cx))
                 })
                 .into_any_element(),

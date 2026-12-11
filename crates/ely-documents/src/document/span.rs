@@ -63,7 +63,7 @@ impl MarkdownDocument {
 
     /// A press left a field open; a drag may follow.
     pub(super) fn pressed_open(&mut self) {
-        self.aim = None;
+        (self.aim, self.held, self.kept) = (None, true, None);
         self.drag = (self.open.as_ref())
             .filter(|open| open.cell.is_none())
             .map(|_| Drag::default());
@@ -292,6 +292,17 @@ impl MarkdownDocument {
         Some((input, place..place + target.len()))
     }
 
+    /// Runs on left-button release (or a move with the button already up): keeps a drag selection in place, centers a click.
+    fn lifted(&mut self, cx: &mut Context<Self>) {
+        let picked =
+            (self.open.as_ref()).is_some_and(|open| !open.input.read(cx).selection().is_empty());
+        if picked {
+            self.kept = Some((self.current_block(cx), self.edits, self.typed));
+        }
+        (self.drag, self.held) = (None, false);
+        cx.notify();
+    }
+
     /// Follows a drag past its field until the button lifts.
     pub(super) fn drag_listener(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let document = cx.entity();
@@ -306,7 +317,7 @@ impl MarkdownDocument {
                     moved.update(cx, |document, cx| match event.dragging() {
                         true => document.drag_to(event.position, window, cx),
                         // A release we never heard.
-                        false => document.drag = None,
+                        false => document.lifted(cx),
                     });
                 });
                 let lifted = document.clone();
@@ -314,7 +325,7 @@ impl MarkdownDocument {
                     if phase == DispatchPhase::Bubble {
                         lifted.update(cx, |document, cx| {
                             document.follow(event.position, window, cx);
-                            document.drag = None;
+                            document.lifted(cx);
                         });
                     }
                 });

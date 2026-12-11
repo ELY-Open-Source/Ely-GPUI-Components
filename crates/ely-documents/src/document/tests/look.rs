@@ -397,3 +397,88 @@ fn a_zoomed_task_box_matches_its_text(cx: &mut TestAppContext) {
         }
     }
 }
+
+/// Typewriter visual, the first block centered; block 4 below mid-view, and where to press it.
+fn below_middle(
+    cx: &mut TestAppContext,
+) -> (
+    gpui::Entity<super::MarkdownDocument>,
+    &mut gpui::VisualTestContext,
+    gpui::Point<gpui::Pixels>,
+) {
+    let (document, cx) = open(&long(), MarkdownMode::Visual, cx);
+    document.update(cx, |document, cx| document.set_look(typewriter(), cx));
+    frames(cx);
+    let off = off_middle(&document, 4, cx);
+    assert!(off > px(40.0), "block 4 is {off:?} off");
+    let block = cx.debug_bounds("markdown-block-4").expect("drawn");
+    let at = gpui::point(block.left() + px(4.0), block.top() + px(4.0));
+    (document, cx, at)
+}
+
+/// Where block 4's top is drawn: a scroll moves it, a field growing below it does not.
+fn top(cx: &mut gpui::VisualTestContext) -> gpui::Pixels {
+    cx.debug_bounds("markdown-block-4")
+        .or_else(|| cx.debug_bounds("markdown-open"))
+        .expect("drawn")
+        .top()
+}
+
+/// The open field's selection.
+fn picked(
+    document: &gpui::Entity<super::MarkdownDocument>,
+    cx: &mut gpui::VisualTestContext,
+) -> std::ops::Range<usize> {
+    document.read_with(cx, |document, cx| {
+        let open = document.open.as_ref().expect("a field is open");
+        open.input.read(cx).selection()
+    })
+}
+
+#[gpui::test]
+fn a_held_press_centers_on_its_release(cx: &mut TestAppContext) {
+    use gpui::{Modifiers, MouseButton};
+    let (document, cx, at) = below_middle(cx);
+    let before = top(cx);
+    cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::none());
+    frames(cx);
+    let held = top(cx);
+    assert!(
+        (held - before).abs() < px(1.0),
+        "{before:?} to {held:?} while held"
+    );
+    cx.simulate_mouse_up(at, MouseButton::Left, Modifiers::none());
+    frames(cx);
+    let off = off_middle(&document, 4, cx);
+    assert!(off < px(4.0), "{off:?} from the middle after the release");
+    assert!(picked(&document, cx).is_empty(), "a click leaves a caret");
+}
+
+#[gpui::test]
+fn a_drag_selection_stays_put_until_typing(cx: &mut TestAppContext) {
+    use gpui::{Modifiers, MouseButton};
+    let (document, cx, at) = below_middle(cx);
+    let before = top(cx);
+    cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::none());
+    cx.run_until_parked();
+    let next = cx.debug_bounds("markdown-block-6").expect("drawn").center();
+    cx.simulate_mouse_move(next, MouseButton::Left, Modifiers::none());
+    frames(cx);
+    let held = top(cx);
+    assert!(
+        (held - before).abs() < px(1.0),
+        "{before:?} to {held:?} while dragged"
+    );
+    cx.simulate_mouse_up(next, MouseButton::Left, Modifiers::none());
+    frames(cx);
+    assert!(!picked(&document, cx).is_empty(), "the drag selected");
+    let lifted = top(cx);
+    assert!(
+        (lifted - before).abs() < px(1.0),
+        "{before:?} to {lifted:?} after the drag"
+    );
+    cx.simulate_input("x");
+    frames(cx);
+    let typed = off_middle(&document, 4, cx);
+    assert!(typed < px(4.0), "{typed:?} from the middle after typing");
+}

@@ -116,6 +116,10 @@ pub struct MarkdownDocument {
     open: Option<Open>,
     /// A left press that may select across blocks.
     drag: Option<span::Drag>,
+    /// The left button is down after a press on the view.
+    held: bool,
+    /// Block index, edit count, and typing count of a drag selection: typewriter holds scroll while unchanged.
+    kept: Option<(usize, u64, u64)>,
     /// A Shift selection's head, placed once drawn.
     aim: Option<span::Aim>,
     /// A dropped block's focus, for the document to take.
@@ -224,6 +228,8 @@ impl MarkdownDocument {
             middle: None,
             typed: 0,
             centered: None,
+            held: false,
+            kept: None,
             room: Pixels::ZERO,
             focus,
             pointing: false,
