@@ -620,3 +620,5 @@ Issue #39, a Visual press before a closing `。`; PR #40, `CodeEditor::read_only
 - T88, round 1, 22a254d8: FAIL. The rounded byte also fed the link hit test, so the right half of a link's last glyph lost the link; grapheme edges taken from the glyph byte broke a ligature and could land inside a split cluster. Fixed in f07fb339.
 - T88, round 2, f07fb339: FAIL. gpui can wrap a row inside a grapheme, and the Err arm returned that byte unchecked. Advisor (b): gpui answers in glyph starts and each path trusted that byte as a caret stop; raise the Err arm to a boundary, not by the nearer-by-x choice. Taken. Fixed in 379f0874.
 - T88, round 3, 379f0874: PASS. The test shaper makes no ligatures; no test claims that case.
+- T90, round 1, d6dc07a5: FAIL. A `Pixels-accepted:` line would accept the next push's comparison, against 0d9ec566, unscoped; it cannot reach the failed one. Dropped in fa6d58d6.
+- T90, round 2, fa6d58d6: PASS. Only `ab_glyph` and `owned_ttf_parser` move in `Cargo.lock`, version and checksum.
