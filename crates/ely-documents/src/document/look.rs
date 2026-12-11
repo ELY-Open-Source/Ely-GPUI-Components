@@ -85,7 +85,11 @@ impl MarkdownDocument {
 
     /// The current block mid-view once it or its text moves.
     pub(super) fn center_current(&mut self, cx: &gpui::App) {
-        if !self.look.typewriter || self.mode != MarkdownMode::Visual || self.held {
+        if !self.look.typewriter || self.mode != MarkdownMode::Visual {
+            return;
+        }
+        // Edits or typing since the press end the wait.
+        if self.held == Some((self.edits, self.typed)) {
             return;
         }
         let ix = self.current_block(cx);
@@ -105,9 +109,11 @@ impl MarkdownDocument {
         let heights = [block.size.height, view.size.height, self.room]
             .map(|height| f32::from(height).round() as u64);
         let moved = (ix, self.edits, self.typed, heights);
-        if self.kept == Some((ix, self.edits, self.typed)) {
-            self.centered = Some(moved);
-            return;
+        if let Some(kept) = self.kept {
+            if kept == (ix, self.edits, self.typed) {
+                return;
+            }
+            self.kept = None;
         }
         if self.centered == Some(moved) {
             return;

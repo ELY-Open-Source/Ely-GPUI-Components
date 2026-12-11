@@ -116,8 +116,8 @@ pub struct MarkdownDocument {
     open: Option<Open>,
     /// A left press that may select across blocks.
     drag: Option<span::Drag>,
-    /// The left button is down after a press on the view.
-    held: bool,
+    /// Edit and typing counts when the left button went down on the view; centering waits until release, edit, or mode switch.
+    held: Option<(u64, u64)>,
     /// Block index, edit count, and typing count of a drag selection: typewriter holds scroll while unchanged.
     kept: Option<(usize, u64, u64)>,
     /// A Shift selection's head, placed once drawn.
@@ -228,7 +228,7 @@ impl MarkdownDocument {
             middle: None,
             typed: 0,
             centered: None,
-            held: false,
+            held: None,
             kept: None,
             room: Pixels::ZERO,
             focus,
@@ -272,6 +272,7 @@ impl MarkdownDocument {
     /// Shows `mode` at the same line; an open block writes.
     pub fn set_mode(&mut self, mode: MarkdownMode, window: &mut Window, cx: &mut Context<Self>) {
         self.commit(cx);
+        (self.held, self.kept) = (None, None);
         log::info!("markdown document: {:?} to {mode:?}", self.mode);
         if !self.read_now(cx) {
             self.reparse(true, cx);

@@ -228,6 +228,7 @@ Per-component lines live in `tasks/`. Tags there:
   - The lead, 2026-12-10: the three PRs share base 685bcba8 and touch `CHANGELOG.md` alone in common; they merge into `main` in number order and are reviewed as one batch. Their CI runs wait on `action_required`, a fork's first-run approval.
 - [ ] T87 Issue #38 (Raiden-MeixElysia, from ElyOffice#218) · ely-documents: `MarkdownDocument` in typewriter mode centres the pressed block while the left button is held, so the release selects the text the pointer crossed. Expected, from the issue: no centring while the button is held; a plain click centres on its release; a drag selection is not centred under the pointer; typing centres as before. Done when a test fails before the fix and passes after, `cargo test -p ely-documents --all-features` passes, `cargo verify` exits 0. Then a reply on #38 and it closes.
   - The lead, 2026-12-11: assumption, the issue does not say how long a drag selection stays put; it stays until its block, the text or the typing changes, or the next press.
+- [ ] T87a Found by the lead, 2026-12-11, while fixing T87 · ely-documents: in typewriter mode, after a drag selection opens one field over several blocks, opening a block further down leaves it 22 px off mid-view: the field closes after the centring, and the blocks above it shrink. The same 22 px shows on 504e21d4, before T87. Not in #38; open.
 
 ## T76 detail
 

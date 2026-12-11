@@ -482,3 +482,62 @@ fn a_drag_selection_stays_put_until_typing(cx: &mut TestAppContext) {
     let typed = off_middle(&document, 4, cx);
     assert!(typed < px(4.0), "{typed:?} from the middle after typing");
 }
+
+#[gpui::test]
+fn a_right_release_leaves_the_left_press_held(cx: &mut TestAppContext) {
+    use gpui::{Modifiers, MouseButton};
+    let (_, cx, at) = below_middle(cx);
+    let before = top(cx);
+    cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::none());
+    frames(cx);
+    cx.simulate_mouse_down(at, MouseButton::Right, Modifiers::none());
+    cx.simulate_mouse_up(at, MouseButton::Right, Modifiers::none());
+    frames(cx);
+    let held = top(cx);
+    assert!((held - before).abs() < px(1.0), "{before:?} to {held:?}");
+}
+
+#[gpui::test]
+fn a_mode_switch_ends_a_held_press(cx: &mut TestAppContext) {
+    use gpui::{Modifiers, MouseButton};
+    let (document, cx, at) = below_middle(cx);
+    cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::none());
+    frames(cx);
+    document.update_in(cx, |document, window, cx| {
+        document.set_mode(MarkdownMode::Source, window, cx)
+    });
+    frames(cx);
+    cx.simulate_mouse_up(at, MouseButton::Left, Modifiers::none());
+    document.update_in(cx, |document, window, cx| {
+        document.set_mode(MarkdownMode::Visual, window, cx)
+    });
+    frames(cx);
+    let ix = document.read_with(cx, |document, cx| document.current_block(cx));
+    let off = off_middle(&document, ix, cx);
+    assert!(off < px(4.0), "block {ix} is {off:?} from the middle");
+}
+
+#[gpui::test]
+fn a_kept_drag_lapses_once_another_block_opens(cx: &mut TestAppContext) {
+    use gpui::{Modifiers, MouseButton};
+    let (document, cx, at) = below_middle(cx);
+    cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::none());
+    cx.run_until_parked();
+    let next = cx.debug_bounds("markdown-block-6").expect("drawn").center();
+    cx.simulate_mouse_move(next, MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_up(next, MouseButton::Left, Modifiers::none());
+    frames(cx);
+    assert!(!picked(&document, cx).is_empty(), "the drag selected");
+    let kept = document.read_with(cx, |document, cx| document.current_block(cx));
+    for ix in [kept + 8, kept] {
+        document.update_in(cx, |document, window, cx| {
+            document.open(Some(ix), Landing::End, true, window, cx)
+        });
+        frames(cx);
+    }
+    let off = off_middle(&document, kept, cx);
+    assert!(
+        off < px(4.0),
+        "block {kept} is {off:?} from the middle on return"
+    );
+}

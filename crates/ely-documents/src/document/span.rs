@@ -3,8 +3,8 @@
 use std::{ops::Range, time::Duration};
 
 use gpui::{
-    Context, DispatchPhase, Entity, Focusable as _, IntoElement, MouseMoveEvent, MouseUpEvent,
-    Pixels, Point, Styled, Task, Window, canvas, point,
+    Context, DispatchPhase, Entity, Focusable as _, IntoElement, MouseButton, MouseMoveEvent,
+    MouseUpEvent, Pixels, Point, Styled, Task, Window, canvas, point,
 };
 
 use super::{MarkdownDocument, Open};
@@ -63,7 +63,7 @@ impl MarkdownDocument {
 
     /// A press left a field open; a drag may follow.
     pub(super) fn pressed_open(&mut self) {
-        (self.aim, self.held, self.kept) = (None, true, None);
+        (self.aim, self.held, self.kept) = (None, Some((self.edits, self.typed)), None);
         self.drag = (self.open.as_ref())
             .filter(|open| open.cell.is_none())
             .map(|_| Drag::default());
@@ -299,11 +299,11 @@ impl MarkdownDocument {
         if picked {
             self.kept = Some((self.current_block(cx), self.edits, self.typed));
         }
-        (self.drag, self.held) = (None, false);
+        (self.drag, self.held) = (None, None);
         cx.notify();
     }
 
-    /// Follows a drag past its field until the button lifts.
+    /// Mounted in Visual: follows an active drag past its field, and ends a hold on left release or a move with no button down.
     pub(super) fn drag_listener(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let document = cx.entity();
         canvas(
@@ -314,15 +314,19 @@ impl MarkdownDocument {
                     if phase != DispatchPhase::Bubble {
                         return;
                     }
-                    moved.update(cx, |document, cx| match event.dragging() {
-                        true => document.drag_to(event.position, window, cx),
-                        // A release we never heard.
-                        false => document.lifted(cx),
+                    moved.update(cx, |document, cx| {
+                        let pressed = document.drag.is_some() || document.held.is_some();
+                        match (event.dragging(), pressed) {
+                            (true, _) => document.drag_to(event.position, window, cx),
+                            // A release we never heard.
+                            (false, true) => document.lifted(cx),
+                            (false, false) => {}
+                        }
                     });
                 });
                 let lifted = document.clone();
                 window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
-                    if phase == DispatchPhase::Bubble {
+                    if phase == DispatchPhase::Bubble && event.button == MouseButton::Left {
                         lifted.update(cx, |document, cx| {
                             document.follow(event.position, window, cx);
                             document.lifted(cx);
