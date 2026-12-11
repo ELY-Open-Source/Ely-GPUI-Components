@@ -611,3 +611,12 @@ Issue #38, typewriter centring under a held press.
 - Round 1, 54858361: FAIL. A release before the next redraw was lost; a mode switch stranded `held`; a right release cleared it; `kept` revived on returning to a block and wrote `centered`. Fixed in 2ee2a3dd.
 - Round 2, 2ee2a3dd: FAIL. Any left release in the window could set `kept`; the edit and typing stamp did not cover a lost release and let typing centre mid-press; on Wayland a move after a right click ended the hold. Advisor (b): the document mirrored the button; one field, set by a press, ended by data. Fixed in 3a952a65.
 - Round 3, 3a952a65: FAIL. A press that writes back the previous block bumps `edits` after its own stamp, so the held press centres; a text over 128 KiB opens the pressed block later without the stamp. Marked [!] by the three-round rule.
+
+## T88 and T89, 2026-12-11
+
+Issue #39, a Visual press before a closing `。`; PR #40, `CodeEditor::read_only_notice`.
+
+- T89, round 1, 22a254d8: PASS. Only the banner's construction is gated; the editor keeps its Tab stop and its edit guard.
+- T88, round 1, 22a254d8: FAIL. The rounded byte also fed the link hit test, so the right half of a link's last glyph lost the link; grapheme edges taken from the glyph byte broke a ligature and could land inside a split cluster. Fixed in f07fb339.
+- T88, round 2, f07fb339: FAIL. gpui can wrap a row inside a grapheme, and the Err arm returned that byte unchecked. Advisor (b): gpui answers in glyph starts and each path trusted that byte as a caret stop; raise the Err arm to a boundary, not by the nearer-by-x choice. Taken. Fixed in 379f0874.
+- T88, round 3, 379f0874: PASS. The test shaper makes no ligatures; no test claims that case.
