@@ -2,11 +2,30 @@ use std::rc::Rc;
 
 use gpui::{
     AnyElement, App, Div, InteractiveElement, IntoElement as _, MouseButton, MouseDownEvent,
-    ParentElement as _, TextLayout, Window, div,
+    ParentElement as _, Pixels, Point, TextLayout, Window, div, point,
 };
+use unicode_segmentation::UnicodeSegmentation as _;
 
 use super::{Draw, table::CellAt};
 use crate::tree::Inline;
+
+/// The character boundary nearest `position` in `layout`; gpui's `index_for_position` answers the glyph under it.
+pub(crate) fn nearest(layout: &TextLayout, position: Point<Pixels>) -> usize {
+    let at = match layout.index_for_position(position) {
+        Ok(at) => at,
+        Err(near) => return near,
+    };
+    let text = layout.text();
+    let start = text[..at].rfind('\n').map_or(0, |line| line + 1);
+    let lines = layout.line_layouts();
+    let glyphs = &lines[text[..at].matches('\n').count()].unwrapped_layout;
+    let next = at + text[at..].graphemes(true).next().map_or(0, str::len);
+    let half = (glyphs.x_for_index(next - start) - glyphs.x_for_index(at - start)) / 2.0;
+    match layout.index_for_position(point(position.x - half, position.y)) {
+        Ok(left) if left == at => next,
+        _ => at,
+    }
+}
 
 /// Where a press fell, as the drawing knows it.
 pub(crate) enum Place {
@@ -110,9 +129,7 @@ pub(crate) fn point_lines(
 ) -> AnyElement {
     let text: Rc<str> = Rc::from(text);
     pointable(element, on_point, table, move |event| {
-        let at = layout
-            .index_for_position(event.position)
-            .unwrap_or_else(|near| near);
+        let at = nearest(&layout, event.position);
         Pointed {
             code: code.then(|| text.clone()),
             ..Pointed::at(Place::Lines {

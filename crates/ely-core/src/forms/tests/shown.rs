@@ -1,6 +1,6 @@
 use gpui::{
     AppContext as _, Context, Entity, IntoElement, ParentElement, Pixels, Render, Styled,
-    TestAppContext, VisualTestContext, Window, div, px,
+    TestAppContext, VisualTestContext, Window, div, point, px,
 };
 
 use super::super::{Input, TextInput};
@@ -61,4 +61,20 @@ fn a_one_line_field_takes_line_breaks_as_spaces(cx: &mut TestAppContext) {
         field.read_with(cx, |input, _| input.text().to_string()),
         "one two"
     );
+}
+
+#[gpui::test]
+fn a_point_lands_on_the_nearer_edge_of_the_last_character(cx: &mut TestAppContext) {
+    let (field, cx) = long_field(cx);
+    field.update(cx, |input, cx| input.set_text("雨。", cx));
+    cx.run_until_parked();
+    let edges = field.read_with(cx, |input, _| {
+        [0, 3, 6].map(|at| input.bounds_for(at).expect("laid out"))
+    });
+    let (left, width) = (edges[0].left(), edges[1].left() - edges[0].left());
+    for (glyphs, landed) in [(0.75, 3), (1.25, 3), (1.75, 6)] {
+        let at = point(left + width * glyphs, edges[0].center().y);
+        let found = field.read_with(cx, |input, _| input.offset_for_point(at));
+        assert_eq!(found, landed, "{glyphs} glyphs in");
+    }
 }

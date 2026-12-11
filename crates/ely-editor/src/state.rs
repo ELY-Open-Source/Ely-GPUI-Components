@@ -69,7 +69,7 @@ pub(crate) struct Options {
     pub minimap: bool,
     pub sticky: bool,
     pub read_only: bool,
-    /// Whether a read-only editor names itself in a banner above the code.
+    /// Whether a read-only editor shows the read-only banner above the code.
     pub read_only_notice: bool,
     pub tab: usize,
     pub highlighter: Option<super::prose::LineHighlighter>,
@@ -328,7 +328,7 @@ impl CodeEditor {
         self
     }
 
-    /// Whether a read-only editor shows the banner naming it and offering to unlock; shown unless turned off.
+    /// Whether a read-only editor shows the read-only banner and its unlock button; shown by default.
     pub fn read_only_notice(mut self, shown: bool) -> Self {
         self.options.read_only_notice = shown;
         self

@@ -56,12 +56,7 @@ impl MathText {
         let shown = Rc::new(RefCell::new(None));
         let read = shown.clone();
         let at = move |position| match &*read.borrow() {
-            Some(Shown { layout, swaps }) => back(
-                swaps,
-                layout
-                    .index_for_position(position)
-                    .unwrap_or_else(|near| near),
-            ),
+            Some(Shown { layout, swaps }) => back(swaps, super::point::nearest(layout, position)),
             None => 0,
         };
         let text = Self {
