@@ -603,3 +603,11 @@ PRs #35, #36 and #37 by icefery, merged in number order on `main`, reviewed as o
 
 - Round 1, fbc7c694: T84 PASS. T85 PASS. T86 FAIL: a `LEADING_WIDE_CHAR_SPACER` at a wrapped row's end counted in the column sentinel, so a link ran into the blank column. Fixed in a7469760, with a failing test first and copy by the writer.
 - Round 2, a7469760: T86 PASS. `cargo verify` exit 0 on Windows.
+
+## T87, 2026-12-11
+
+Issue #38, typewriter centring under a held press.
+
+- Round 1, 54858361: FAIL. A release before the next redraw was lost; a mode switch stranded `held`; a right release cleared it; `kept` revived on returning to a block and wrote `centered`. Fixed in 2ee2a3dd.
+- Round 2, 2ee2a3dd: FAIL. Any left release in the window could set `kept`; the edit and typing stamp did not cover a lost release and let typing centre mid-press; on Wayland a move after a right click ended the hold. Advisor (b): the document mirrored the button; one field, set by a press, ended by data. Fixed in 3a952a65.
+- Round 3, 3a952a65: FAIL. A press that writes back the previous block bumps `edits` after its own stamp, so the held press centres; a text over 128 KiB opens the pressed block later without the stamp. Marked [!] by the three-round rule.
