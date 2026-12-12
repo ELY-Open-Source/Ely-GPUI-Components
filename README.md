@@ -17,11 +17,11 @@ gpui_platform = { package = "gpui-pre-platform", version = "=0.3.16", features =
 
 # GPUI's fixes Ely needs, at the rev in Ely's own Cargo.toml; a patch does not reach a dependent.
 [patch.crates-io]
-gpui-pre = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "0a82813795f95dc1c66ac444c1dd4ee5f2b2eb56" }
-gpui-pre-windows = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "0a82813795f95dc1c66ac444c1dd4ee5f2b2eb56" }
-gpui-pre-macos = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "0a82813795f95dc1c66ac444c1dd4ee5f2b2eb56" }
-gpui-pre-linux = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "0a82813795f95dc1c66ac444c1dd4ee5f2b2eb56" }
-gpui-pre-d3d11 = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "0a82813795f95dc1c66ac444c1dd4ee5f2b2eb56" }
+gpui-pre = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "574a5d65c2af810fa252034a404efd0c366e7c22" }
+gpui-pre-windows = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "574a5d65c2af810fa252034a404efd0c366e7c22" }
+gpui-pre-macos = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "574a5d65c2af810fa252034a404efd0c366e7c22" }
+gpui-pre-linux = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "574a5d65c2af810fa252034a404efd0c366e7c22" }
+gpui-pre-d3d11 = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "574a5d65c2af810fa252034a404efd0c366e7c22" }
 ```
 
 ```rust
