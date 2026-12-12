@@ -9,7 +9,7 @@ use gpui::{
 use super::{
     badges::DiffStat,
     diff::{DiffLine, LineKind, Stretch, diff, side_numbers},
-    rows::{Place, Shown, code, shown, spoken, washes},
+    rows::{Place, Shown, ShownOptions, code, shown, spoken, washes},
 };
 use crate::{
     buttons::{Button, ButtonVariant, SegmentedControl},
@@ -62,6 +62,9 @@ pub struct DiffViewer {
     selected: Rc<Vec<Place>>,
     on_line: Option<OnLine>,
     hunk_action: Option<(SharedString, OnIndex)>,
+    no_newline_note: bool,
+    fold_controls: bool,
+    hunk_headers: bool,
 }
 
 impl DiffViewer {
@@ -88,6 +91,9 @@ impl DiffViewer {
             selected: Rc::default(),
             on_line: None,
             hunk_action: None,
+            no_newline_note: true,
+            fold_controls: true,
+            hunk_headers: true,
         }
     }
 
@@ -153,6 +159,24 @@ impl DiffViewer {
         self
     }
 
+    /// Whether a line that ended without a line end is said after it.
+    pub fn no_newline_note(mut self, show: bool) -> Self {
+        self.no_newline_note = show;
+        self
+    }
+
+    /// Whether folded stretches keep their rows and controls; off shows every line.
+    pub fn fold_controls(mut self, show: bool) -> Self {
+        self.fold_controls = show;
+        self
+    }
+
+    /// Whether hunk headers (`@@ … @@`) draw.
+    pub fn hunk_headers(mut self, show: bool) -> Self {
+        self.hunk_headers = show;
+        self
+    }
+
     /// Folded stretches shown in full, by their place.
     pub fn open(mut self, stretches: impl IntoIterator<Item = usize>) -> Self {
         self.open = stretches.into_iter().collect();
@@ -165,7 +189,7 @@ impl DiffViewer {
         self
     }
 
-    /// Runs with the place of an opened stretch pressed closed; its fold row stays above the lines it shows.
+    /// Runs with the place of an opened stretch pressed closed; its control stays above the lines it shows.
     pub fn on_close(mut self, handler: impl Fn(usize, &mut Window, &mut App) + 'static) -> Self {
         self.on_close = Some(Rc::new(handler));
         self
@@ -181,13 +205,31 @@ impl DiffViewer {
     }
 }
 
+/// A folded stretch's size, as the viewer says it.
+fn unchanged(cx: &App, count: usize) -> SharedString {
+    i18n::text(
+        cx,
+        if count == 1 {
+            "git.diff.unchanged.one"
+        } else {
+            "git.diff.unchanged.other"
+        },
+        &[("n", &count.to_string())],
+    )
+}
+
 impl RenderOnce for DiffViewer {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let rows = Rc::new(shown(
             &self.stretches,
-            self.layout,
-            &self.open,
-            self.on_close.is_some(),
+            ShownOptions {
+                layout: self.layout,
+                open: &self.open,
+                closable: self.on_close.is_some(),
+                notes: self.no_newline_note,
+                folds: self.fold_controls,
+                headers: self.hunk_headers,
+            },
         ));
         let document = |right: bool| {
             Rc::new(
@@ -397,8 +439,8 @@ impl RenderOnce for DiffViewer {
                             .when(button, |row| row.h(button_height).items_center());
                         match &rows[ix] {
                             Shown::Header(stretch, header) => {
+                                let stretch = *stretch;
                                 let action = hunk_action.clone().map(|(label, run)| {
-                                    let stretch = *stretch;
                                     Button::new((id.clone(), format!("hunk-{stretch}")), label)
                                         .variant(ButtonVariant::Ghost)
                                         .size(ControlSize::Sm)
@@ -421,8 +463,9 @@ impl RenderOnce for DiffViewer {
                                     LineKind::Added => "+",
                                     LineKind::Removed => "−",
                                 };
+                                let place = *place;
                                 let row = row.gap_2().when_some(wash, |row, wash| row.bg(wash));
-                                pick(row, ElementId::from(ix), *place, line, cx)
+                                pick(row, ElementId::from(ix), place, line, cx)
                                     .child(number(line.old))
                                     .child(number(line.new))
                                     .child(
@@ -509,15 +552,7 @@ impl RenderOnce for DiffViewer {
                                 } else {
                                     on_open.clone()
                                 };
-                                let said = i18n::text(
-                                    cx,
-                                    if count == 1 {
-                                        "git.diff.unchanged.one"
-                                    } else {
-                                        "git.diff.unchanged.other"
-                                    },
-                                    &[("n", &count.to_string())],
-                                );
+                                let said = unchanged(cx, count);
                                 let role = if run.is_some() {
                                     Role::Button
                                 } else {
