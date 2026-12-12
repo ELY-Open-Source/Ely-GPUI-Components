@@ -629,3 +629,10 @@ ely-gpui-pre `0.3.16` head 574a5d65, the Wayland `wl_seat` fix.
 
 - Round 1, bd65153f: FAIL. CHANGELOG.md's Wayland sentence claimed input on every compositor with extra seats; the patch picks the first seat by interface and version before capabilities, so it stops later seats replacing the first seat's pointer and keyboard and no more. Fixed in 526c41e9.
 - Round 2, 526c41e9: PASS. `Cargo.lock` changes only the five sources; every live pin names the new rev.
+
+## T92, 2026-12-12
+
+The ELYTerminal issue naming ely-gpui-pre 574a5d65.
+
+- Round 1, the draft: FAIL. `wayland.rs` lies beside the `wayland/` folder; the input loss is ElyOffice #220's, where `Cua-Agent-2` replaced both slots, not every setup's; the limit is the first seat at a supported version.
+- Round 2: PASS. Opened as ELYTerminal#157.
