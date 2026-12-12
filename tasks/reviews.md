@@ -622,3 +622,10 @@ Issue #39, a Visual press before a closing `。`; PR #40, `CodeEditor::read_only
 - T88, round 3, 379f0874: PASS. The test shaper makes no ligatures; no test claims that case.
 - T90, round 1, d6dc07a5: FAIL. A `Pixels-accepted:` line would accept the next push's comparison, against 0d9ec566, unscoped; it cannot reach the failed one. Dropped in fa6d58d6.
 - T90, round 2, fa6d58d6: PASS. Only `ab_glyph` and `owned_ttf_parser` move in `Cargo.lock`, version and checksum.
+
+## T91, 2026-12-11
+
+ely-gpui-pre `0.3.16` head 574a5d65, the Wayland `wl_seat` fix.
+
+- Round 1, bd65153f: FAIL. CHANGELOG.md's Wayland sentence claimed input on every compositor with extra seats; the patch picks the first seat by interface and version before capabilities, so it stops later seats replacing the first seat's pointer and keyboard and no more. Fixed in 526c41e9.
+- Round 2, 526c41e9: PASS. `Cargo.lock` changes only the five sources; every live pin names the new rev.
