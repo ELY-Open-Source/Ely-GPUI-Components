@@ -188,10 +188,7 @@ fn side_tag(side: Side) -> Cell {
 
 impl RenderOnce for OrderTable {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let zone = self
-            .zone
-            .clone()
-            .unwrap_or_else(|| system_zone("OrderTable"));
+        let zone = self.zone.clone().unwrap_or_else(system_zone);
         let columns = [
             Column::new("time", "Placed"),
             Column::new("symbol", "Symbol"),
@@ -297,10 +294,7 @@ impl TradeHistoryTable {
 
 impl RenderOnce for TradeHistoryTable {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
-        let zone = self
-            .zone
-            .clone()
-            .unwrap_or_else(|| system_zone("TradeHistoryTable"));
+        let zone = self.zone.clone().unwrap_or_else(system_zone);
         let columns = [
             Column::new("time", "Time"),
             Column::new("symbol", "Symbol"),

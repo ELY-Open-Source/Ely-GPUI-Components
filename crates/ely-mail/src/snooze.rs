@@ -78,9 +78,7 @@ impl SnoozePicker {
 
 impl RenderOnce for SnoozePicker {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let zone = self
-            .zone
-            .unwrap_or_else(|| format::system_zone("snooze picker"));
+        let zone = self.zone.unwrap_or_else(format::system_zone);
         let picking = picking(&self.id, window, cx);
         let menu = snoozes(ely_core::typography::format::now(), &zone)
             .into_iter()

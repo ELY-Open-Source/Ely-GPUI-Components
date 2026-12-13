@@ -416,9 +416,7 @@ impl ParentElement for MailReader {
 
 impl RenderOnce for MailReader {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let zone = self
-            .zone
-            .unwrap_or_else(|| format::system_zone("mail reader"));
+        let zone = self.zone.unwrap_or_else(format::system_zone);
         let theme = cx.theme();
         div()
             .debug_selector(|| "mail-reader".into())

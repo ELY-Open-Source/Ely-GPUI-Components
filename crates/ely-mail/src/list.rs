@@ -218,9 +218,7 @@ impl RenderOnce for MailList {
                 }
             })
         };
-        let zone = self
-            .zone
-            .unwrap_or_else(|| format::system_zone("mail list"));
+        let zone = self.zone.unwrap_or_else(format::system_zone);
         // Rows end before the bar's strip.
         let track = cx.theme().scrollbar_track().to_pixels(window.rem_size());
         let rows = {

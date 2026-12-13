@@ -39,7 +39,7 @@ pub enum Mode {
     Dark,
 }
 
-impl crate::primitives::Logged for Mode {}
+crate::logged_enum!(Mode { Light, Dark });
 
 impl From<WindowAppearance> for Mode {
     fn from(appearance: WindowAppearance) -> Self {

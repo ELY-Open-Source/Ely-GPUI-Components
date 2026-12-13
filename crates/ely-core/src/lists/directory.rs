@@ -72,7 +72,11 @@ enum Column {
     Modified,
 }
 
-impl crate::primitives::Logged for Column {}
+crate::logged_enum!(Column {
+    Name,
+    Size,
+    Modified
+});
 
 /// Each row's side padding and three gaps, in rems, as `ListItem` lays them.
 const ROW_CHROME: f32 = 3.75;

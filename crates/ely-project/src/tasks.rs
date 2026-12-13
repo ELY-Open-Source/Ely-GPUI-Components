@@ -22,9 +22,9 @@ use crate::{
 type OnTaskToggle = Rc<dyn Fn(&SharedString, bool, &mut Window, &mut App)>;
 
 /// Today by the clock, in the system's zone.
-pub(super) fn clock_today(user: &'static str) -> Date {
+pub(super) fn clock_today() -> Date {
     ely_core::typography::format::now()
-        .to_zoned(format::system_zone(user))
+        .to_zoned(format::system_zone())
         .date()
 }
 
@@ -154,7 +154,7 @@ impl RenderOnce for TaskItem {
             Some(day) => day,
             None => {
                 fresh((self.id.clone(), "clock"), window, cx);
-                clock_today("task item")
+                clock_today()
             }
         };
         self.item(today, cx)
@@ -237,7 +237,7 @@ impl RenderOnce for TaskList {
             Some(day) => day,
             None => {
                 fresh((self.id.clone(), "clock"), window, cx);
-                clock_today("task list")
+                clock_today()
             }
         };
         let list = self.tasks.into_iter().fold(

@@ -148,7 +148,7 @@ impl RenderOnce for MilestoneProgress {
             Some(day) => day,
             None => {
                 fresh((self.id.clone(), "clock"), window, cx);
-                clock_today("milestone progress")
+                clock_today()
             }
         };
         let done = self.done.min(self.total);

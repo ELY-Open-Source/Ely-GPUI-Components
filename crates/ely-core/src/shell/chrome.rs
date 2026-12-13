@@ -58,7 +58,11 @@ enum Control {
     Close,
 }
 
-impl crate::primitives::Logged for Control {}
+crate::logged_enum!(Control {
+    Minimize,
+    Maximize,
+    Close
+});
 
 pub(super) type OnClose = Rc<dyn Fn(&mut Window, &mut App)>;
 

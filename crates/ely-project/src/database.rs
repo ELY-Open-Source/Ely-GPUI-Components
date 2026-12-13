@@ -166,7 +166,7 @@ impl RenderOnce for DatabaseView {
             Some(day) => day,
             None => {
                 fresh((id.clone(), "clock"), window, cx);
-                clock_today("database view")
+                clock_today()
             }
         };
         let layout = use_seeded((id.clone(), "layout"), self.layout, window, cx);

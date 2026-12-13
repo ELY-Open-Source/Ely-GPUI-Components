@@ -217,10 +217,7 @@ impl Styled for CandlestickChart {
 
 impl RenderOnce for CandlestickChart {
     fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let zone = self
-            .zone
-            .clone()
-            .unwrap_or_else(|| system_zone("CandlestickChart"));
+        let zone = self.zone.clone().unwrap_or_else(system_zone);
         let sync = self.sync.clone();
         let stage: Entity<Stage> =
             window.use_keyed_state((self.id.clone(), "stage"), cx, |_, cx| Stage {

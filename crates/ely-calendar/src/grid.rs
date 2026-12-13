@@ -377,10 +377,7 @@ impl RenderOnce for TimeGrid {
         if self.now.is_none() {
             fresh((self.id.clone(), "clock"), window, cx);
         }
-        let zone = self
-            .zone
-            .clone()
-            .unwrap_or_else(|| format::system_zone("time grid"));
+        let zone = self.zone.clone().unwrap_or_else(format::system_zone);
         let now = self
             .now
             .unwrap_or_else(ely_core::typography::format::now)

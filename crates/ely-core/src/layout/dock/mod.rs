@@ -47,7 +47,31 @@ pub enum Spot {
     },
 }
 
-impl crate::primitives::Logged for Spot {}
+crate::logged_enum!(DockSide {
+    Left,
+    Right,
+    Top,
+    Bottom
+});
+
+impl crate::primitives::Logged for Spot {
+    fn show(&self, f: &mut std::fmt::Formatter<'_>, display: bool) -> std::fmt::Result {
+        match self {
+            Self::Docked(side) => {
+                f.write_str("Docked(")?;
+                side.show(f, display)?;
+                f.write_str(")")
+            }
+            Self::Floating { x, y } => {
+                f.write_str("Floating(")?;
+                x.show(f, display)?;
+                f.write_str(", ")?;
+                y.show(f, display)?;
+                f.write_str(")")
+            }
+        }
+    }
+}
 
 /// A panel a dock holds.
 #[derive(Clone, Debug)]

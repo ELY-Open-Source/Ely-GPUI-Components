@@ -61,9 +61,7 @@ impl EventCard {
 
 impl RenderOnce for EventCard {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let zone = self
-            .zone
-            .unwrap_or_else(|| format::system_zone("event card"));
+        let zone = self.zone.unwrap_or_else(format::system_zone);
         let theme = cx.theme();
         let colors = &theme.colors;
         let tint = tint(&self.event, cx);

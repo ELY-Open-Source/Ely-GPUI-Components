@@ -83,7 +83,7 @@ impl RenderOnce for IssueCard {
             Some(day) => day,
             None => {
                 fresh((self.id.clone(), "clock"), window, cx);
-                clock_today("issue card")
+                clock_today()
             }
         };
         let theme = cx.theme();

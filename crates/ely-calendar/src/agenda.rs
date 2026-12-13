@@ -114,9 +114,7 @@ impl RenderOnce for AgendaView {
         if self.today.is_none() {
             fresh((self.id.clone(), "clock"), window, cx);
         }
-        let zone = self
-            .zone
-            .unwrap_or_else(|| format::system_zone("agenda view"));
+        let zone = self.zone.unwrap_or_else(format::system_zone);
         let today = self.today.unwrap_or_else(|| {
             ely_core::typography::format::now()
                 .to_zoned(zone.clone())

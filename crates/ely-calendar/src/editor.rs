@@ -210,9 +210,7 @@ impl EventEditor {
 
 impl RenderOnce for EventEditor {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let zone = self
-            .zone
-            .unwrap_or_else(|| format::system_zone("event editor"));
+        let zone = self.zone.unwrap_or_else(format::system_zone);
         let seed = self.draft.clone();
         let editing = window.use_keyed_state(
             (self.id.clone(), "editing"),

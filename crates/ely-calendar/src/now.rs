@@ -48,9 +48,7 @@ impl CurrentTimeIndicator {
 
 impl RenderOnce for CurrentTimeIndicator {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let zone = self
-            .zone
-            .unwrap_or_else(|| format::system_zone("current time indicator"));
+        let zone = self.zone.unwrap_or_else(format::system_zone);
         if self.now.is_none() {
             fresh((self.id.clone(), "clock"), window, cx);
         }

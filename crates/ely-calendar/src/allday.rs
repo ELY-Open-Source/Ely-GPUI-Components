@@ -80,9 +80,7 @@ impl AllDayRow {
 
 impl RenderOnce for AllDayRow {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let zone = self
-            .zone
-            .unwrap_or_else(|| format::system_zone("all-day row"));
+        let zone = self.zone.unwrap_or_else(format::system_zone);
         let whole: Vec<Event> = self
             .events
             .into_iter()

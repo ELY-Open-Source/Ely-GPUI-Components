@@ -93,9 +93,7 @@ impl RenderOnce for ChatMessage {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = cx.theme();
         let colors = &theme.colors;
-        let zone = self
-            .zone
-            .unwrap_or_else(|| format::system_zone("chat message"));
+        let zone = self.zone.unwrap_or_else(format::system_zone);
         let joined = self.after.as_ref().is_some_and(|(author, then)| {
             continues((author, *then), (&self.author, self.at), &zone)
         });

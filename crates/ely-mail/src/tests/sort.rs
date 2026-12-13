@@ -200,7 +200,7 @@ fn the_dialog_takes_only_a_time_ahead_of_now(cx: &mut TestAppContext) {
     ] {
         press(key, cx);
     }
-    let today = Timestamp::now().to_zoned(system_zone("a test")).date();
+    let today = Timestamp::now().to_zoned(system_zone()).date();
     let ahead = at_hour(
         today.checked_add(2.days()).expect("a day"),
         0,

@@ -13,38 +13,38 @@ use crate::{
 /// Opens the system's file dialog; `then` gets the chosen paths back in the window.
 #[doc(hidden)]
 pub fn choose(
-    what: (&'static str, ElementId),
+    id: ElementId,
     options: PathPromptOptions,
     window: &mut Window,
     cx: &mut App,
     then: impl FnOnce(Vec<PathBuf>, &mut Window, &mut App) + 'static,
 ) {
     let chosen = cx.prompt_for_paths(options);
-    crate::info!("{} {:?}: dialog opened", what.0, what.1);
+    crate::info!("file dialog {:?}: opened", id);
     window
         .spawn(cx, async move |cx| {
             let paths = match chosen.await {
                 Ok(Ok(Some(paths))) => paths,
                 Ok(Ok(None)) => {
-                    crate::info!("{} {:?}: dialog cancelled", what.0, what.1);
+                    crate::info!("file dialog {:?}: cancelled", id);
                     return;
                 }
                 Ok(Err(_)) => {
-                    crate::error!("{} {:?}: dialog failed", what.0, what.1);
+                    crate::error!("file dialog {:?}: failed", id);
                     return;
                 }
                 Err(_) => {
-                    crate::error!("{} {:?}: dialog closed without an answer", what.0, what.1);
+                    crate::error!("file dialog {:?}: closed without an answer", id);
                     return;
                 }
             };
             if paths.is_empty() {
-                crate::error!("{} {:?}: dialog chose nothing", what.0, what.1);
+                crate::error!("file dialog {:?}: chose nothing", id);
                 return;
             }
-            crate::info!("{} {:?}: chose {} paths", what.0, what.1, paths.len());
+            crate::info!("file dialog {:?}: chose {} paths", id, paths.len());
             if cx.update(|window, cx| then(paths, window, cx)).is_err() {
-                crate::error!("{} {:?}: window closed first", what.0, what.1);
+                crate::error!("file dialog {:?}: window closed first", id);
             }
         })
         .detach();
@@ -124,7 +124,7 @@ impl RenderOnce for PathInput {
                             prompt: Some(i18n::text(cx, "input.choose", &[])),
                         };
                         choose(
-                            ("path input", id.clone()),
+                            id.clone(),
                             options,
                             window,
                             cx,

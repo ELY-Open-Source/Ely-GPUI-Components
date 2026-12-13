@@ -397,10 +397,7 @@ fn amount(value: f64, unit: &str) -> String {
 
 impl RenderOnce for TransactionList {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let zone = self
-            .zone
-            .clone()
-            .unwrap_or_else(|| system_zone("TransactionList"));
+        let zone = self.zone.clone().unwrap_or_else(system_zone);
         let theme = cx.theme();
         let colors = theme.colors.clone();
         div()

@@ -76,9 +76,7 @@ impl EventChip {
 
 impl RenderOnce for EventChip {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let zone = self
-            .zone
-            .unwrap_or_else(|| format::system_zone("event chip"));
+        let zone = self.zone.unwrap_or_else(format::system_zone);
         let focus = tab_stop(
             (self.id.clone(), "focus").into(),
             self.on_click.is_some(),

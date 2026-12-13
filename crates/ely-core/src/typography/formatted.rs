@@ -318,7 +318,7 @@ impl RenderOnce for DateTimeText {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
         let zone = match self.zone {
             Some(zone) => zone,
-            None => format::system_zone("DateTimeText"),
+            None => format::system_zone(),
         };
         let text = format::datetime(self.at, &zone, self.pattern)
             .unwrap_or_else(|error| panic!("DateTimeText pattern {:?}: {error}", self.pattern));

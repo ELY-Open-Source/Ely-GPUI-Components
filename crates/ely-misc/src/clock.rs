@@ -172,7 +172,7 @@ impl Clock {
 
 impl RenderOnce for Clock {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let zone = self.zone.unwrap_or_else(|| format::system_zone("clock"));
+        let zone = self.zone.unwrap_or_else(format::system_zone);
         if self.now.is_none() {
             each_second((self.id.clone(), "tick"), window, cx);
         }
@@ -254,9 +254,7 @@ impl WorldClock {
 
 impl RenderOnce for WorldClock {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let home = self
-            .home
-            .unwrap_or_else(|| format::system_zone("world clock"));
+        let home = self.home.unwrap_or_else(format::system_zone);
         if self.now.is_none() {
             each_second((self.id.clone(), "tick"), window, cx);
         }

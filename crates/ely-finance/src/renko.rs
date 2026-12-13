@@ -289,10 +289,7 @@ impl Styled for RenkoChart {
 
 impl RenderOnce for RenkoChart {
     fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let zone = self
-            .zone
-            .clone()
-            .unwrap_or_else(|| system_zone("RenkoChart"));
+        let zone = self.zone.clone().unwrap_or_else(system_zone);
         if !griddable(&self.candles, self.size) {
             return too_fine(&self.id, self.size, cx);
         }

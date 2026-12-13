@@ -268,16 +268,13 @@ pub fn freeze_now(at: Timestamp) {
     crate::info!("time: now frozen at {}", at);
 }
 
-/// The system's zone; an unknown one logs once, naming `user`, and reads as jiff's unknown zone.
+/// The system's zone; an unknown one logs once and reads as jiff's unknown zone.
 #[doc(hidden)]
-pub fn system_zone(user: &'static str) -> TimeZone {
+pub fn system_zone() -> TimeZone {
     TimeZone::try_system().unwrap_or_else(|_| {
         static TOLD: AtomicBool = AtomicBool::new(false);
         if !TOLD.swap(true, Ordering::Relaxed) {
-            crate::error!(
-                "{}: the system time zone is unknown; times show in UTC",
-                user
-            );
+            crate::error!("time zone: the system's zone is unknown; times show in UTC");
         }
         TimeZone::unknown()
     })

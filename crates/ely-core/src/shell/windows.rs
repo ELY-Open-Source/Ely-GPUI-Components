@@ -185,7 +185,12 @@ pub enum Corner {
     BottomRight,
 }
 
-impl crate::primitives::Logged for Corner {}
+crate::logged_enum!(Corner {
+    TopLeft,
+    TopRight,
+    BottomLeft,
+    BottomRight
+});
 
 /// A small window above all others, around a host view.
 ///

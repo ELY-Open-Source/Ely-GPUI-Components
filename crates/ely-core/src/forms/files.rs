@@ -64,7 +64,7 @@ pub(crate) fn taken(
 /// Opens the file dialog; what it brings goes to `then` once `taken` lets it through.
 #[doc(hidden)]
 pub fn browse(
-    what: (&'static str, ElementId),
+    what: ElementId,
     multiple: bool,
     kinds: &'static [&'static str],
     window: &mut Window,
@@ -79,12 +79,7 @@ pub fn browse(
         cx,
         move |paths, window, cx| match taken(&paths, multiple, kinds) {
             Ok(paths) => then(paths, window, cx),
-            Err(reason) => crate::info!(
-                "{} {:?}: refused a choice: {}",
-                refused.0,
-                refused.1,
-                reason
-            ),
+            Err(reason) => crate::info!("file dialog {:?}: refused a choice: {}", refused, reason),
         },
     );
 }
@@ -102,7 +97,7 @@ pub(super) fn hovering(style: StyleRefinement, takes: bool, cx: &App) -> StyleRe
 /// Wires a drop target: hover tint, the drop gate, and the handler.
 fn target(
     element: Stateful<Div>,
-    what: (&'static str, ElementId),
+    what: ElementId,
     (multiple, kinds): (bool, &'static [&'static str]),
     take: OnPaths,
 ) -> Stateful<Div> {
@@ -113,7 +108,7 @@ fn target(
         .on_drop(move |paths: &ExternalPaths, window, cx| {
             match taken(paths.paths(), multiple, kinds) {
                 Ok(paths) => take(paths, window, cx),
-                Err(reason) => crate::info!("{} {:?}: refused a drop: {}", what.0, what.1, reason),
+                Err(reason) => crate::info!("file drop {:?}: refused a drop: {}", what, reason),
             }
         })
 }
@@ -186,11 +181,11 @@ impl RenderOnce for FileInput {
             self.paths.len()
         );
         let focus = tab_stop((self.id.clone(), "focus").into(), true, window, cx);
-        let what = ("file input", self.id.clone());
+        let what = self.id.clone();
         let set: OnPaths = {
             let (what, on_change) = (what.clone(), self.on_change);
             Rc::new(move |paths, window, cx| {
-                crate::info!("{} {:?}: {} files", what.0, what.1, paths.len());
+                crate::info!("file input {:?}: {} files", what, paths.len());
                 if let Some(on_change) = &on_change {
                     on_change(paths, window, cx);
                 }
@@ -312,11 +307,11 @@ impl DropZone {
 
 impl RenderOnce for DropZone {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let what = ("drop zone", self.id.clone());
+        let what = self.id.clone();
         let take: OnPaths = {
             let (what, on_drop) = (what.clone(), self.on_drop);
             Rc::new(move |paths, window, cx| {
-                crate::info!("{} {:?}: took {} files", what.0, what.1, paths.len());
+                crate::info!("drop zone {:?}: took {} files", what, paths.len());
                 if let Some(on_drop) = &on_drop {
                     on_drop(paths, window, cx);
                 }

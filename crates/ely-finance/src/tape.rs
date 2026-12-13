@@ -84,10 +84,7 @@ impl TimeAndSales {
 
 impl RenderOnce for TimeAndSales {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let zone = self
-            .zone
-            .clone()
-            .unwrap_or_else(|| system_zone("TimeAndSales"));
+        let zone = self.zone.clone().unwrap_or_else(system_zone);
         let (rise, fall) = moves(self.red_up, cx);
         let theme = cx.theme();
         let colors = theme.colors.clone();

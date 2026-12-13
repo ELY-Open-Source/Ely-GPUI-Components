@@ -325,12 +325,7 @@ impl RenderOnce for ConversationList {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = cx.theme();
         let colors = theme.colors.clone();
-        let groups = grouped(
-            &self.conversations,
-            &self.query,
-            self.today,
-            &system_zone("conversation list"),
-        );
+        let groups = grouped(&self.conversations, &self.query, self.today, &system_zone());
         let empty = groups.is_empty();
         div()
             .id(self.id.clone())

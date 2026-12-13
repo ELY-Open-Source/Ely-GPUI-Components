@@ -16,7 +16,12 @@ pub enum Severity {
     Danger,
 }
 
-impl crate::primitives::Logged for Severity {}
+crate::logged_enum!(Severity {
+    Info,
+    Success,
+    Warning,
+    Danger
+});
 
 impl Severity {
     /// Its color in `colors`.

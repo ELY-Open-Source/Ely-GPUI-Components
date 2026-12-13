@@ -194,9 +194,7 @@ impl MailItem {
         let theme = cx.theme();
         let colors = &theme.colors;
         let mail = self.mail;
-        let zone = self
-            .zone
-            .unwrap_or_else(|| format::system_zone("mail item"));
+        let zone = self.zone.unwrap_or_else(format::system_zone);
         let date = mail
             .at
             .map(|at| say(when(at, ely_core::typography::format::now(), &zone), cx));

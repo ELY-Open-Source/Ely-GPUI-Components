@@ -132,7 +132,7 @@ impl RenderOnce for ImageUpload {
         let theme = cx.theme();
         let colors = theme.colors.clone();
         let replace = pick.map(|pick| {
-            let what = ("image upload", self.id.clone());
+            let what = self.id.clone();
             Button::new((self.id.clone(), "replace"), "Replace")
                 .size(ControlSize::Sm)
                 .on_click(move |_, window, cx| {

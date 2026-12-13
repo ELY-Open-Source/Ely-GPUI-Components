@@ -28,7 +28,7 @@ pub use zone::TimezoneSelect;
 
 /// The system's clock in its own zone, UTC when that zone is unknown.
 pub(crate) fn zoned_now() -> Zoned {
-    crate::typography::format::now().to_zoned(system_zone("date pickers"))
+    crate::typography::format::now().to_zoned(system_zone())
 }
 
 /// A day as the reader's language writes it.

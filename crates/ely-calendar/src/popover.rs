@@ -111,9 +111,7 @@ fn line(icon: IconName, words: String, cx: &App) -> AnyElement {
 
 impl RenderOnce for EventPopover {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
-        let zone = self
-            .zone
-            .unwrap_or_else(|| format::system_zone("event popover"));
+        let zone = self.zone.unwrap_or_else(format::system_zone);
         let (event, chip_zone) = (self.event.clone(), zone.clone());
         let (id, chip_id) = (self.id.clone(), (self.id.clone(), "chip"));
         let details = move |close: Run, _: &mut Window, cx: &mut App| {

@@ -25,7 +25,11 @@ pub enum Connectivity {
     Reconnecting,
 }
 
-impl crate::primitives::Logged for Connectivity {}
+crate::logged_enum!(Connectivity {
+    Online,
+    Offline,
+    Reconnecting
+});
 
 /// How long "Back online" stays.
 const HOLD: Duration = Duration::from_millis(2400);

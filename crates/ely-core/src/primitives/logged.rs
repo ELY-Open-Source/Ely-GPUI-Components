@@ -13,14 +13,53 @@ use jiff::{
     civil::{Date, DateTime, Time},
 };
 
-/// A value a log line may carry: a number, a flag, a word written in Ely's source, a size, a duration, a date, an enum whose fields are themselves `Logged`, or an element id as a hash; never a label, title, value, key, query, path or other text a host supplied or a person typed. Each impl writes only such values.
+/// A value a log line may carry: a number, a flag, a word written in Ely's source, a size, a duration, a date, a fieldless enum by [`logged_enum!`], or an element id as a hash; never a label, title, value, key, query, path or other text a host supplied or a person typed. An impl on any other type writes each field through its own `show`, never a derived `Debug`.
 #[doc(hidden)]
-pub trait Logged: fmt::Debug {
-    /// Writes the value for `{}` (`display`) or `{:?}`; the default writes its `Debug`.
-    fn show(&self, f: &mut fmt::Formatter<'_>, display: bool) -> fmt::Result {
-        let _ = display;
-        fmt::Debug::fmt(self, f)
-    }
+pub trait Logged {
+    /// Writes the value for `{}` (`display`) or `{:?}`.
+    fn show(&self, f: &mut fmt::Formatter<'_>, display: bool) -> fmt::Result;
+}
+
+/// Makes a fieldless enum `Logged` by its variants' names; every variant is listed, and one with fields does not compile.
+///
+/// ```
+/// enum Side { Left, Right }
+/// ely_core::logged_enum!(Side { Left, Right });
+/// ely_core::info!("dock: {:?}", Side::Left);
+/// ```
+///
+/// A variant that carries a value, text perhaps, is refused:
+///
+/// ```compile_fail,E0532
+/// enum Opened { Nothing, File(String) }
+/// ely_core::logged_enum!(Opened { Nothing, File });
+/// ```
+#[doc(hidden)]
+#[macro_export]
+macro_rules! logged_enum {
+    ($ty:ty { $($variant:ident),+ $(,)? }) => {
+        impl $crate::primitives::Logged for $ty {
+            fn show(
+                &self,
+                f: &mut ::std::fmt::Formatter<'_>,
+                _: bool,
+            ) -> ::std::fmt::Result {
+                f.write_str(match self {
+                    $(Self::$variant => stringify!($variant),)+
+                })
+            }
+        }
+    };
+}
+
+macro_rules! debugged {
+    ($($ty:ty),* $(,)?) => {
+        $(impl Logged for $ty {
+            fn show(&self, f: &mut fmt::Formatter<'_>, _: bool) -> fmt::Result {
+                fmt::Debug::fmt(self, f)
+            }
+        })*
+    };
 }
 
 /// An element of a logged slice or `Vec`: a number or a size, never a byte or a character of text.
@@ -65,14 +104,16 @@ displayed!(
     Timestamp,
 );
 
-impl Logged for EntityId {}
-impl Logged for WindowId {}
-impl Logged for Duration {}
-impl Logged for Point<Pixels> {}
-impl Logged for Size<Pixels> {}
-impl Logged for Bounds<Pixels> {}
-impl Logged for Axis {}
-impl Logged for ResizeEdge {}
+debugged!(
+    EntityId,
+    WindowId,
+    Duration,
+    Point<Pixels>,
+    Size<Pixels>,
+    Bounds<Pixels>,
+    Axis,
+    ResizeEdge,
+);
 
 impl Listed for usize {}
 impl Listed for f32 {}
