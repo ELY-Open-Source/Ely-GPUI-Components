@@ -159,19 +159,19 @@ impl DiffViewer {
         self
     }
 
-    /// Whether a line that ended without a line end is said after it.
+    /// Whether to show the "no newline" note after a line without a trailing line end; on by default.
     pub fn no_newline_note(mut self, show: bool) -> Self {
         self.no_newline_note = show;
         self
     }
 
-    /// Whether folded stretches keep their rows and controls; off shows every line.
+    /// Whether folded stretches keep their fold rows and controls; off expands every stretch; on by default.
     pub fn fold_controls(mut self, show: bool) -> Self {
         self.fold_controls = show;
         self
     }
 
-    /// Whether hunk headers (`@@ … @@`) draw.
+    /// Whether hunk headers (`@@ … @@`) and any `hunk_action` button on them draw; on by default.
     pub fn hunk_headers(mut self, show: bool) -> Self {
         self.hunk_headers = show;
         self

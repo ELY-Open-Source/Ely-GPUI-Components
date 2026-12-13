@@ -216,7 +216,7 @@ fn display(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
     let (unfold, collapse) = (open.clone(), open.clone());
     section(
         "DiffViewer / Display",
-        "Each display part on its own: the no-newline note, fold rows and their controls, and the hunk headers. The default keeps every part as the viewer draws it today.",
+        "Toggle each display part on its own: the no-newline note, fold rows and controls (off expands all stretches), and hunk headers. All three default to on.",
         cx,
     )
     .child(probe(
