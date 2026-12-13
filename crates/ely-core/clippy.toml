@@ -6,3 +6,6 @@ disallowed-macros = [
     { path = "log::error", reason = "log through `crate::error!`, which takes only `Logged` values (T96)" },
     { path = "log::log", reason = "log through Ely's own macros, which take only `Logged` values (T96)" },
 ]
+disallowed-methods = [
+    { path = "ely_core::primitives::logged::emit", reason = "only `logged_at!` writes a record, so every argument is `Logged` (T96)" },
+]

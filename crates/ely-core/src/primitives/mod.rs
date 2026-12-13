@@ -41,7 +41,7 @@ pub use icon::{Icon, IconName};
 pub use image::{Image, checked_ratio, framed};
 pub use layer::{Raised, raise};
 #[doc(hidden)]
-pub use logged::{LogLevel, Logged, Shown, emit, log_enabled};
+pub use logged::{Listed, LogLevel, Logged, Shown, emit, log_enabled};
 pub use measure::{IntersectionObserver, Measure};
 pub use pressable::Pressable;
 pub use retired::Retired;

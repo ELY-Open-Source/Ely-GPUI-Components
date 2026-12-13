@@ -73,14 +73,16 @@ fn sample(window: AnyWindowHandle, cx: AsyncApp, on_pick: Option<OnColor>) {
             b: b as f32,
             a: a as f32,
         };
-        crate::info!("eye dropper: picked {}", super::hex(rgba));
+        crate::info!("eye dropper: picked a color");
         let Some(on_pick) = on_pick else {
             return;
         };
         let mut cx = cx;
-        if let Err(error) = window.update(&mut cx, |_, window, cx| on_pick(rgba.into(), window, cx))
+        if window
+            .update(&mut cx, |_, window, cx| on_pick(rgba.into(), window, cx))
+            .is_err()
         {
-            crate::error!("eye dropper: the window closed first: {:#}", error);
+            crate::error!("eye dropper: the window closed first");
         }
     });
 }

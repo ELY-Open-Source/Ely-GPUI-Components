@@ -1,6 +1,11 @@
 //! Log lines that say what happened, never text a host supplied or a person typed.
 
-use std::{fmt, ops::Range, time::Duration};
+use std::{
+    fmt,
+    hash::{DefaultHasher, Hash, Hasher},
+    ops::Range,
+    time::Duration,
+};
 
 use gpui::{Axis, Bounds, ElementId, EntityId, Pixels, Point, ResizeEdge, Size, WindowId};
 use jiff::{
@@ -8,17 +13,35 @@ use jiff::{
     civil::{Date, DateTime, Time},
 };
 
-/// A value a log line may carry: a number, a flag, a fixed word, an id, a size, a duration or a fieldless enum; never a label, title, value, query, path or other text a host supplied or a person typed.
+/// A value a log line may carry: a number, a flag, a word written in Ely's source, a size, a duration, a date, an enum whose fields are themselves `Logged`, or an element id as a hash; never a label, title, value, key, query, path or other text a host supplied or a person typed. Each impl writes only such values.
 #[doc(hidden)]
-pub trait Logged {}
+pub trait Logged: fmt::Debug {
+    /// Writes the value for `{}` (`display`) or `{:?}`; the default writes its `Debug`.
+    fn show(&self, f: &mut fmt::Formatter<'_>, display: bool) -> fmt::Result {
+        let _ = display;
+        fmt::Debug::fmt(self, f)
+    }
+}
 
-macro_rules! logged {
+/// An element of a logged slice or `Vec`: a number or a size, never a byte or a character of text.
+#[doc(hidden)]
+pub trait Listed: Logged {}
+
+macro_rules! displayed {
     ($($ty:ty),* $(,)?) => {
-        $(impl Logged for $ty {})*
+        $(impl Logged for $ty {
+            fn show(&self, f: &mut fmt::Formatter<'_>, display: bool) -> fmt::Result {
+                if display {
+                    fmt::Display::fmt(self, f)
+                } else {
+                    fmt::Debug::fmt(self, f)
+                }
+            }
+        })*
     };
 }
 
-logged!(
+displayed!(
     u8,
     u16,
     u32,
@@ -35,43 +58,118 @@ logged!(
     f64,
     bool,
     &'static str,
-    ElementId,
-    EntityId,
-    Duration,
     Pixels,
-    Point<Pixels>,
-    Size<Pixels>,
-    Bounds<Pixels>,
     Date,
     Time,
     DateTime,
     Timestamp,
-    Axis,
-    ResizeEdge,
-    WindowId,
 );
 
-impl<T: Logged + ?Sized> Logged for &T {}
-impl<T: Logged> Logged for Option<T> {}
-impl<T: Logged> Logged for Range<T> {}
-impl<T: Logged> Logged for [T] {}
-impl<T: Logged> Logged for Vec<T> {}
-impl<A: Logged, B: Logged> Logged for (A, B) {}
-impl<A: Logged, B: Logged, C: Logged> Logged for (A, B, C) {}
+impl Logged for EntityId {}
+impl Logged for WindowId {}
+impl Logged for Duration {}
+impl Logged for Point<Pixels> {}
+impl Logged for Size<Pixels> {}
+impl Logged for Bounds<Pixels> {}
+impl Logged for Axis {}
+impl Logged for ResizeEdge {}
 
-/// A [`Logged`] argument, written as its own `Display` or `Debug`.
-#[doc(hidden)]
-pub struct Shown<'a, T: Logged + ?Sized>(pub &'a T);
+impl Listed for usize {}
+impl Listed for f32 {}
+impl Listed for f64 {}
+impl Listed for Pixels {}
+impl Listed for Option<Pixels> {}
 
-impl<T: Logged + fmt::Display + ?Sized> fmt::Display for Shown<'_, T> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt::Display::fmt(self.0, f)
+/// An element id may hold a host's name or path, so a line carries its hash.
+impl Logged for ElementId {
+    fn show(&self, f: &mut fmt::Formatter<'_>, _: bool) -> fmt::Result {
+        let mut hasher = DefaultHasher::new();
+        self.hash(&mut hasher);
+        write!(f, "#{:08x}", hasher.finish() as u32)
     }
 }
 
-impl<T: Logged + fmt::Debug + ?Sized> fmt::Debug for Shown<'_, T> {
+impl<T: Logged + ?Sized> Logged for &T {
+    fn show(&self, f: &mut fmt::Formatter<'_>, display: bool) -> fmt::Result {
+        (**self).show(f, display)
+    }
+}
+
+impl<T: Logged> Logged for Option<T> {
+    fn show(&self, f: &mut fmt::Formatter<'_>, display: bool) -> fmt::Result {
+        match self {
+            Some(value) => {
+                f.write_str("Some(")?;
+                value.show(f, display)?;
+                f.write_str(")")
+            }
+            None => f.write_str("None"),
+        }
+    }
+}
+
+impl<T: Logged> Logged for Range<T> {
+    fn show(&self, f: &mut fmt::Formatter<'_>, display: bool) -> fmt::Result {
+        self.start.show(f, display)?;
+        f.write_str("..")?;
+        self.end.show(f, display)
+    }
+}
+
+impl<T: Listed> Logged for [T] {
+    fn show(&self, f: &mut fmt::Formatter<'_>, display: bool) -> fmt::Result {
+        f.write_str("[")?;
+        for (ix, value) in self.iter().enumerate() {
+            if ix > 0 {
+                f.write_str(", ")?;
+            }
+            value.show(f, display)?;
+        }
+        f.write_str("]")
+    }
+}
+
+impl<T: Listed> Logged for Vec<T> {
+    fn show(&self, f: &mut fmt::Formatter<'_>, display: bool) -> fmt::Result {
+        self.as_slice().show(f, display)
+    }
+}
+
+impl<A: Logged, B: Logged> Logged for (A, B) {
+    fn show(&self, f: &mut fmt::Formatter<'_>, display: bool) -> fmt::Result {
+        f.write_str("(")?;
+        self.0.show(f, display)?;
+        f.write_str(", ")?;
+        self.1.show(f, display)?;
+        f.write_str(")")
+    }
+}
+
+impl<A: Logged, B: Logged, C: Logged> Logged for (A, B, C) {
+    fn show(&self, f: &mut fmt::Formatter<'_>, display: bool) -> fmt::Result {
+        f.write_str("(")?;
+        self.0.show(f, display)?;
+        f.write_str(", ")?;
+        self.1.show(f, display)?;
+        f.write_str(", ")?;
+        self.2.show(f, display)?;
+        f.write_str(")")
+    }
+}
+
+/// A [`Logged`] argument, written through its own [`Logged::show`].
+#[doc(hidden)]
+pub struct Shown<'a, T: Logged + ?Sized>(pub &'a T);
+
+impl<T: Logged + ?Sized> fmt::Display for Shown<'_, T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt::Debug::fmt(self.0, f)
+        self.0.show(f, true)
+    }
+}
+
+impl<T: Logged + ?Sized> fmt::Debug for Shown<'_, T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.show(f, false)
     }
 }
 
@@ -85,7 +183,7 @@ pub fn log_enabled(level: LogLevel) -> bool {
     level <= log::STATIC_MAX_LEVEL && level <= log::max_level()
 }
 
-/// Writes one record under the call site's module, file and line, as `log`'s own macros do.
+/// Writes one record under the call site's module, file and line, as `log`'s own macros do; only `logged_at!` calls it, and clippy refuses any other caller.
 #[doc(hidden)]
 pub fn emit(
     level: LogLevel,
@@ -120,6 +218,13 @@ pub fn emit(
 /// ely_core::info!("list: opened {}", label);
 /// ```
 ///
+/// So are a string's bytes:
+///
+/// ```compile_fail,E0277
+/// let label = String::from("Quarterly report");
+/// ely_core::info!("list: opened {:?}", label.as_bytes());
+/// ```
+///
 /// So is an inline capture, which would bypass the check:
 ///
 /// ```compile_fail
@@ -132,6 +237,7 @@ macro_rules! logged_at {
     ($level:ident, $format:literal $(, $arg:expr)* $(,)?) => {{
         let level = $crate::primitives::LogLevel::$level;
         if $crate::primitives::log_enabled(level) {
+            #[allow(clippy::disallowed_methods)]
             $crate::primitives::emit(
                 level,
                 module_path!(),
@@ -181,8 +287,9 @@ macro_rules! error {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Mutex;
+    use std::sync::{Arc, Mutex};
 
+    use gpui::ElementId;
     use log::{Log, Metadata, Record};
 
     /// Records kept as target, module path and message.
@@ -214,11 +321,28 @@ mod tests {
         log::set_logger(&Keep).expect("no other test sets a logger");
         log::set_max_level(log::LevelFilter::Trace);
         crate::warn!("logged test: {} of {}", 2usize, 5usize);
+        let named = ElementId::Name("Quarterly report.xlsx".into());
+        let child = ElementId::NamedChild(Arc::new(named.clone()), "C:/Reports".into());
+        crate::warn!(
+            "logged ids: {:?} {} {:?}",
+            named,
+            Some(child.clone()),
+            (child, 1usize)
+        );
         let seen = SEEN.lock().expect("no test panics holding the log");
         let module = module_path!().to_string();
         assert!(
             seen.contains(&(module.clone(), Some(module), "logged test: 2 of 5".into())),
             "{seen:?}"
         );
+        let ids = seen
+            .iter()
+            .find(|(_, _, line)| line.starts_with("logged ids: "))
+            .expect("the id line is kept");
+        assert!(
+            !ids.2.contains("Quarterly") && !ids.2.contains("Reports"),
+            "{ids:?}"
+        );
+        assert_eq!(ids.2.matches('#').count(), 3, "{ids:?}");
     }
 }
