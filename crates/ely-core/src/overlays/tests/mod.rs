@@ -622,12 +622,27 @@ fn a_dialog_larger_than_the_window_is_capped_to_it(cx: &mut TestAppContext) {
 fn a_fixed_height_body_scrolls_inside_the_card(cx: &mut TestAppContext) {
     let mut sized = Sized::new(480.0, Some(300.0));
     sized.tall = true;
-    let action = sized.action.clone();
-    let (size, _, _, _) = open_sized(sized, cx);
+    let (body, action) = (sized.body.clone(), sized.action.clone());
+    let (size, _, _, cx) = open_sized(sized, cx);
     let bottom = size.height / 2.0 + px(150.0) - px(24.0);
     assert!(
         action.get().bottom() <= bottom && action.get().size.height == px(32.0),
-        "a 2000 px body scrolls and leaves the actions inside a 300 px card"
+        "a 2000 px body leaves the actions inside a 300 px card"
+    );
+    let before = body.get();
+    assert_eq!(before.size.height, px(2000.0), "the body keeps its height");
+    cx.simulate_event(ScrollEvent {
+        position: point(size.width / 2.0, size.height / 2.0),
+        delta: ScrollDelta::Pixels(point(px(0.0), px(-300.0))),
+        modifiers: Modifiers::none(),
+        touch_phase: TouchPhase::Moved,
+        source: gpui::ScrollSource::Pointer,
+    });
+    settle(cx);
+    assert_eq!(
+        body.get().top(),
+        before.top() - px(300.0),
+        "a scroll moves the body inside the card"
     );
 }
 
