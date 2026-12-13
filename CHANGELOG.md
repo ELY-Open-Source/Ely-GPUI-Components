@@ -4,6 +4,8 @@ What changes for an app built on Ely, newest first. An entry names the crates it
 
 ## Unreleased
 
+- `ely-core`: `Dialog::close_button(true)` draws the close X in a non-fullscreen card's heading, as a fullscreen dialog already does; off by default.
+- `ely-core`: `Dialog::width` and `Dialog::height` size its card; the theme's dialog width and the content's height stay the defaults, both capped to the window. A fixed height makes the body take the space left by the title and actions and scroll inside it.
 - `ely-documents`, `ely-core`: a press in `MarkdownDocument` visual mode or `TextInput` now places the caret at the nearer edge of the shaped cluster under the pointer (never inside a grapheme), including on the right half of a glyph and the left half of a line's last character; link lookups still use the glyph under the pointer. Issue #39.
 - `ely-editor`: `CodeEditor::read_only_notice(false)` hides a read-only editor's banner and "Make editable" button for read-only previews; read-only editors still show them by default.
 - `ely-git`: `DiffViewer::no_newline_note`, `fold_controls` and `hunk_headers` let an owner leave out a diff's no-newline note, its fold rows or its hunk headers; all default to on, and a viewer that sets none of them draws as before.

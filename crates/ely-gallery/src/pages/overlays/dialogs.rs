@@ -8,7 +8,7 @@ use ely_gpui_component::{
 };
 use gpui::{
     AnyElement, App, Entity, IntoElement, ParentElement, SharedString, Styled, Window, div,
-    prelude::*,
+    prelude::*, px,
 };
 
 use crate::{
@@ -24,6 +24,7 @@ enum Open {
     Confirm,
     Prompt,
     Fullscreen,
+    Sized,
 }
 
 fn opener(
@@ -145,11 +146,29 @@ pub fn dialogs(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
                         .child(Caption::new("Overlays hand focus back on every close.")),
                 )
                 .into_any_element(),
+            Open::Sized => Dialog::new("sized", "Release notes", shut.clone())
+                .detail("Version 0.9 · September 2026")
+                .width(px(720.0))
+                .height(px(420.0))
+                .close_button(true)
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap_3()
+                        .child(Caption::new(
+                            "The card keeps the width and height its owner gave it.",
+                        ))
+                        .child(Caption::new(
+                            "A fixed height scrolls the body inside the card.",
+                        )),
+                )
+                .into_any_element(),
         }
     });
     section(
         "Dialog / Modal / AlertDialog / ConfirmDialog / PromptDialog / FullscreenDialog",
-        "A card over a scrim; Tab stays inside and focus returns on close. An alert holds until acknowledged, a confirm asks first, a prompt checks its one line, and a fullscreen dialog fills the window.",
+        "A card over a scrim; Tab stays inside and focus returns on close. An alert holds until acknowledged, a confirm asks first, a prompt checks its one line, a fullscreen dialog fills the window, and a sized dialog keeps the card width and height its owner gave it.",
         cx,
     )
     .child(specimen(
@@ -168,7 +187,8 @@ pub fn dialogs(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
                     }),
                 )
             })
-            .child(opener(&open, "fullscreen", "Release notes", Open::Fullscreen)),
+            .child(opener(&open, "fullscreen", "Release notes", Open::Fullscreen))
+            .child(opener(&open, "sized", "Sized notes", Open::Sized)),
         cx,
     ))
     .children(overlay)
