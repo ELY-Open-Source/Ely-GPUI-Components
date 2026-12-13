@@ -94,7 +94,7 @@ pub(crate) fn load_fonts(cx: &App) -> Result<()> {
             Assets::get(&name).with_context(|| format!("font {name} vanished from the bundle"))
         })
         .collect::<Result<Vec<_>>>()?;
-    log::info!("assets: registering {} fonts", fonts.len());
+    crate::info!("assets: registering {} fonts", fonts.len());
     cx.text_system().add_fonts(fonts)
 }
 

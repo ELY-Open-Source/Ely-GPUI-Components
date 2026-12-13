@@ -241,7 +241,7 @@ impl RenderOnce for Tree {
             }
             nav.update(cx, |nav, _| nav.asked.insert(key.clone()));
             if let Some(on_load) = self.on_load.clone() {
-                log::info!("tree {id:?}: asking for {key}'s children");
+                crate::info!("tree {:?}: asking for a row's children", id);
                 window.defer(cx, move |window, cx| on_load(&key, window, cx));
             }
         }
@@ -256,8 +256,9 @@ impl RenderOnce for Tree {
         let toggle: OnToggle = {
             let (opened, id, on_toggle) = (opened.clone(), id.clone(), self.on_toggle);
             Rc::new(move |key, open, cx| {
-                log::info!(
-                    "tree {id:?}: {} {key}",
+                crate::info!(
+                    "tree {:?}: {} a row",
+                    id,
                     if open { "opened" } else { "closed" }
                 );
                 opened.update(cx, |seeded, cx| {

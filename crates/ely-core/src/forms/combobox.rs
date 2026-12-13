@@ -165,7 +165,7 @@ impl RenderOnce for Combobox {
                     if let Some(label) = typing.restore.clone()
                         && input.read(cx).text() != label.as_ref()
                     {
-                        log::info!("combobox: kept {label:?}");
+                        crate::info!("combobox: kept its choice");
                         input.update(cx, |input, cx| input.set_text(label, cx));
                     }
                 });
@@ -198,7 +198,7 @@ impl RenderOnce for Combobox {
                 && !focused
                 && self.state.read(cx).text() != label.as_ref()
             {
-                log::info!("combobox {:?}: shows {label:?}", self.id);
+                crate::info!("combobox {:?}: shows its choice", self.id);
                 self.state.update(cx, |input, cx| input.set_text(label, cx));
             }
         }
@@ -255,10 +255,10 @@ impl RenderOnce for Combobox {
             );
             Rc::new(move |by: i8, window: &mut Window, cx: &mut App| {
                 let Some(value) = next(state.read(cx).text(), by) else {
-                    log::info!("combobox {id:?}: no value to step from");
+                    crate::info!("combobox {:?}: no value to step from", id);
                     return;
                 };
-                log::info!("combobox {id:?}: stepped to {value}");
+                crate::info!("combobox {:?}: stepped by {}", id, by);
                 state.update(cx, |input, cx| input.set_text(value.clone(), cx));
                 typing.update(cx, |typing, cx| {
                     typing.last = value.to_string();
@@ -283,7 +283,7 @@ impl RenderOnce for Combobox {
                 if choice.disabled {
                     return;
                 }
-                log::info!("combobox {id:?}: {}", choice.value);
+                crate::info!("combobox {:?}: picked row {} of {}", id, ix, rows.len());
                 state.update(cx, |input, cx| input.set_text(choice.label.clone(), cx));
                 typing.update(cx, |typing, cx| {
                     typing.last = choice.label.to_string();

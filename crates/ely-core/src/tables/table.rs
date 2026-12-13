@@ -209,7 +209,7 @@ impl RenderOnce for DataTable {
         match self.group_by.as_ref().and_then(|key| {
             let col = index(key);
             if col.is_none() {
-                log::error!("data table {id:?}: no column {key} to group by; ungrouped");
+                crate::error!("data table {:?}: no such column to group by; ungrouped", id);
             }
             col
         }) {
@@ -258,7 +258,7 @@ impl RenderOnce for DataTable {
                             view.anchor = position;
                         }
                     });
-                    log::info!("data table {id:?}: {} selected", next.len());
+                    crate::info!("data table {:?}: {} selected", id, next.len());
                     if let Some(on_select) = &on_select {
                         on_select(&next, window, cx);
                     }
@@ -465,7 +465,7 @@ impl RenderOnce for DataTable {
                         move |page, _, cx| {
                             view.update(cx, |view, cx| {
                                 view.page = page - 1;
-                                log::info!("data table {id:?}: page {page}");
+                                crate::info!("data table {:?}: page {}", id, page);
                                 cx.notify();
                             })
                         },

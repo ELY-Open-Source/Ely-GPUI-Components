@@ -47,8 +47,9 @@ impl Comparison {
     pub fn featured(mut self, ix: usize) -> Self {
         self.featured = (ix < self.columns.len()).then_some(ix);
         if self.featured.is_none() {
-            log::error!(
-                "comparison: column {ix} of {}; none featured",
+            crate::error!(
+                "comparison: column {} of {}; none featured",
+                ix,
                 self.columns.len()
             );
         }

@@ -197,12 +197,12 @@ impl PaneGroup {
     pub fn split(&mut self, pane: PaneId, axis: Axis, cx: &mut Context<Self>) -> Option<PaneId> {
         let new = self.next;
         if !self.root.split(pane, axis, new) {
-            log::error!("pane group: no pane {pane} to split");
+            crate::error!("pane group: no pane {} to split", pane);
             return None;
         }
         self.next = new.checked_add(1).expect("pane ids exhausted");
         self.focused = new;
-        log::info!("pane group: split {pane} -> {new} ({axis:?})");
+        crate::info!("pane group: split {} -> {} ({:?})", pane, new, axis);
         cx.notify();
         Some(new)
     }
@@ -210,24 +210,24 @@ impl PaneGroup {
     /// Closes `pane`; the last pane, or one already gone, stays as it is.
     pub fn close(&mut self, pane: PaneId, cx: &mut Context<Self>) {
         if self.panes().len() < 2 {
-            log::error!("pane group: pane {pane} is the last; it stays");
+            crate::error!("pane group: pane {} is the last; it stays", pane);
             return;
         }
         if !self.root.close(pane) {
-            log::error!("pane group: no pane {pane} to close");
+            crate::error!("pane group: no pane {} to close", pane);
             return;
         }
         if self.focused == pane {
             self.focused = self.panes()[0];
         }
-        log::info!("pane group: closed {pane}");
+        crate::info!("pane group: closed {}", pane);
         cx.notify();
     }
 
     /// Focuses `pane`; an unknown one logs and changes nothing.
     pub fn focus(&mut self, pane: PaneId, cx: &mut Context<Self>) {
         if !self.panes().contains(&pane) {
-            log::error!("pane group: no pane {pane} to focus");
+            crate::error!("pane group: no pane {} to focus", pane);
             return;
         }
         self.focused = pane;
@@ -246,7 +246,7 @@ impl PaneGroup {
         layout.panes(&mut ids);
         self.focused = ids[0];
         self.root = layout;
-        log::info!("pane group: restored {} panes", ids.len());
+        crate::info!("pane group: restored {} panes", ids.len());
         cx.notify();
         Ok(())
     }
@@ -272,7 +272,11 @@ impl PaneGroup {
                     .sizes(sizes)
                     .on_resize(cx.listener(move |group: &mut Self, shares: &[f32], _, _| {
                         if !group.root.set_sizes(&at, shares) {
-                            log::error!("pane group: no split at {at:?} for {shares:?}");
+                            crate::error!(
+                                "pane group: no split at {:?} for {} shares",
+                                at,
+                                shares.len()
+                            );
                         }
                     }));
                 for (ix, child) in children.iter().enumerate() {

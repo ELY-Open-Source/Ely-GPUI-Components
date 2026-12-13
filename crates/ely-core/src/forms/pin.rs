@@ -94,7 +94,7 @@ impl RenderOnce for PinInput {
             let events = cx.subscribe_in(&input, window, |pin, input, event, window, cx| {
                 let code = input.read(cx).text().to_uppercase();
                 if *event == InputEvent::Changed && code.chars().count() == pin.length {
-                    log::info!("pin input: complete");
+                    crate::info!("pin input: complete");
                     if let Some(done) = pin.on_complete.clone() {
                         done(&code, window, cx);
                     }
@@ -112,7 +112,7 @@ impl RenderOnce for PinInput {
             pin.on_complete = self.on_complete.clone();
             if pin.attempt != attempt {
                 pin.attempt = attempt;
-                log::info!("pin input: cleared for attempt {attempt}");
+                crate::info!("pin input: cleared for attempt {}", attempt);
                 pin.input.update(cx, |field, cx| field.set_text("", cx));
             }
         });

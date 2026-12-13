@@ -89,9 +89,9 @@ fn tick(
                 });
                 let Ok(Ok((over, done))) = woke else { break };
                 if let Some(done) = done {
-                    log::info!("countdown {id:?}: done");
-                    if let Err(error) = cx.update(|window, cx| done(window, cx)) {
-                        log::error!("countdown {id:?}: its window closed first: {error:#}");
+                    crate::info!("countdown {:?}: done", id);
+                    if cx.update(|window, cx| done(window, cx)).is_err() {
+                        crate::error!("countdown {:?}: its window closed first", id);
                     }
                 }
                 if over {

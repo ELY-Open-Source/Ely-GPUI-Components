@@ -258,7 +258,7 @@ impl RenderOnce for TimePicker {
         let commit: OnTime = {
             let (id, on_change) = (id.clone(), self.on_change);
             Rc::new(move |time, window, cx| {
-                log::info!("time picker {id:?}: {time}");
+                crate::info!("time picker {:?}: {}", id, time);
                 if let Some(on_change) = &on_change {
                     on_change(time, window, cx);
                 }
@@ -369,7 +369,7 @@ impl RenderOnce for DateTimePicker {
         let commit: OnDateTime = {
             let (id, on_change) = (id.clone(), self.on_change);
             Rc::new(move |at, window, cx| {
-                log::info!("date time picker {id:?}: {at}");
+                crate::info!("date time picker {:?}: {}", id, at);
                 if let Some(on_change) = &on_change {
                     on_change(at, window, cx);
                 }
@@ -515,7 +515,7 @@ impl RenderOnce for DurationPicker {
                         let mut next = now;
                         next[ix] = value as u64;
                         let total = Duration::from_secs(next[0] * 3600 + next[1] * 60 + next[2]);
-                        log::info!("duration picker {id:?}: {total:?}");
+                        crate::info!("duration picker {:?}: {:?}", id, total);
                         if let Some(on_change) = &on_change {
                             on_change(total, window, cx);
                         }

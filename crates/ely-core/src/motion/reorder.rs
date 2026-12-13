@@ -95,14 +95,14 @@ impl RenderOnce for Reorder {
         });
         let owner = hold.entity_id();
         if hold.read(cx).is_some() && !cx.has_active_drag() {
-            log::debug!("reorder {:?}: the drag ended elsewhere", self.id);
+            crate::debug!("reorder {:?}: the drag ended elsewhere", self.id);
             hold.update(cx, |hold, _| *hold = None);
         }
         let keys: Vec<SharedString> = self.rows.iter().map(|(key, _)| key.clone()).collect();
         let held = hold.read(cx).clone().and_then(|held| {
             let from = keys.iter().position(|key| *key == held.key);
             if from.is_none() {
-                log::info!("reorder: the held row {} left the list", held.key);
+                crate::info!("reorder: the held row left the list");
             }
             from.map(|from| (from, held.target.min(keys.len() - 1), held.top))
         });
@@ -155,7 +155,7 @@ impl RenderOnce for Reorder {
                         key: key.clone(),
                     },
                     move |drag, offset, _, cx| {
-                        log::info!("reorder: row {} lifted", drag.key);
+                        crate::info!("reorder: a row lifted");
                         grab.update(cx, |hold, cx| {
                             *hold = Some(Hold {
                                 key: drag.key.clone(),
@@ -212,7 +212,7 @@ impl RenderOnce for Reorder {
                 };
                 let target = held.target.min(dropped.len() - 1);
                 if from != target {
-                    log::info!("reorder: row {from} to {target}");
+                    crate::info!("reorder: row {} to {}", from, target);
                     if let Some(on_reorder) = &on_reorder {
                         on_reorder(from, target, window, cx);
                     }

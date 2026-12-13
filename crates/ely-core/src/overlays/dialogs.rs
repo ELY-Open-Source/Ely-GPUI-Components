@@ -199,7 +199,7 @@ impl RenderOnce for ConfirmDialog {
                 Button::new(confirm_id, label)
                     .variant(variant)
                     .on_click(move |_, window, cx| {
-                        log::info!("confirm dialog {id:?}: confirmed");
+                        crate::info!("confirm dialog {:?}: confirmed", id);
                         close(window, cx);
                         if let Some(on_confirm) = &on_confirm {
                             on_confirm(window, cx);
@@ -310,12 +310,12 @@ impl RenderOnce for PromptDialog {
             Rc::new(move |close, window, cx| {
                 let text = field.read(cx).text().to_string();
                 if let Some(check) = &check
-                    && let Err(reason) = check(&text)
+                    && let Err(_) = check(&text)
                 {
-                    log::info!("prompt dialog {id:?}: held back, {reason}");
+                    crate::info!("prompt dialog {:?}: held back by its check", id);
                     return;
                 }
-                log::info!("prompt dialog {id:?}: sent");
+                crate::info!("prompt dialog {:?}: sent", id);
                 close(window, cx);
                 if let Some(on_submit) = &on_submit {
                     on_submit(&text, window, cx);

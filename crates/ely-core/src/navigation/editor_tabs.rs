@@ -184,8 +184,14 @@ impl EditorTabs {
     }
 }
 
-fn run(handler: &Option<OnTab>, what: &str, id: &SharedString, window: &mut Window, cx: &mut App) {
-    log::info!("editor tabs: {what} {id}");
+fn run(
+    handler: &Option<OnTab>,
+    what: &'static str,
+    id: &SharedString,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    crate::info!("editor tabs: {} a tab", what);
     if let Some(handler) = handler {
         handler(id, window, cx);
     }
@@ -328,7 +334,7 @@ impl RenderOnce for EditorTabs {
                         el.on_mouse_down(MouseButton::Right, move |event, window, cx| {
                             window.prevent_default();
                             cx.stop_propagation();
-                            log::info!("editor tabs: context {context_id}");
+                            crate::info!("editor tabs: context on a tab");
                             context(&context_id, event.position, window, cx);
                         })
                     })
@@ -352,7 +358,7 @@ impl RenderOnce for EditorTabs {
                         })
                         .on_drop(move |drag: &TabDrag, window, cx| {
                             if drag.owner == owner && drag.from != ix {
-                                log::info!("editor tabs: move {} -> {ix}", drag.from);
+                                crate::info!("editor tabs: move {} -> {}", drag.from, ix);
                                 reorder(drag.from, ix, window, cx);
                             }
                         })
@@ -409,7 +415,7 @@ impl RenderOnce for EditorTabs {
                 .min_w_0()
                 .on_click(move |event, window, cx| {
                     if matches!(event, ClickEvent::Keyboard(_)) || event.click_count() == 2 {
-                        log::info!("editor tabs: empty");
+                        crate::info!("editor tabs: empty");
                         handler(window, cx);
                     }
                 })

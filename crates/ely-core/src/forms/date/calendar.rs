@@ -206,7 +206,7 @@ impl RenderOnce for Calendar {
                 if !enabled(date) {
                     return;
                 }
-                log::info!("calendar {id:?}: {date}");
+                crate::info!("calendar {:?}: {}", id, date);
                 cursor.update(cx, |cursor, _| cursor.value = date);
                 turn(date, cx);
                 if let Some(on_pick) = &on_pick {

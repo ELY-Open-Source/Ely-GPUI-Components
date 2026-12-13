@@ -1,0 +1,8 @@
+disallowed-macros = [
+    { path = "log::trace", reason = "log through Ely's own macros, which take only `Logged` values (T96)" },
+    { path = "log::debug", reason = "log through `crate::debug!`, which takes only `Logged` values (T96)" },
+    { path = "log::info", reason = "log through `crate::info!`, which takes only `Logged` values (T96)" },
+    { path = "log::warn", reason = "log through `crate::warn!`, which takes only `Logged` values (T96)" },
+    { path = "log::error", reason = "log through `crate::error!`, which takes only `Logged` values (T96)" },
+    { path = "log::log", reason = "log through Ely's own macros, which take only `Logged` values (T96)" },
+]

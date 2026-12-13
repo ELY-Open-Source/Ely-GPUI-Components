@@ -166,10 +166,12 @@ impl Suggestions {
             cx,
         );
         let scroll = picking.read(cx).scroll.clone();
-        log::debug!(
-            "suggestions {:?}: open {open}, {} rows, anchor {anchor:?}",
+        crate::debug!(
+            "suggestions {:?}: open {}, {} rows, anchor {:?}",
             self.id,
-            rows.len()
+            open,
+            rows.len(),
+            anchor
         );
         let (up, down, chosen, escape) =
             (picking.clone(), picking.clone(), picking.clone(), picking);
@@ -196,7 +198,7 @@ impl Suggestions {
                     cx.stop_propagation();
                     let at = chosen.read(cx).highlighted;
                     if enter_rows[at].disabled {
-                        log::info!("suggestions: enter on disabled row {at}");
+                        crate::info!("suggestions: enter on disabled row {}", at);
                     } else {
                         enter(at, window, cx);
                     }
@@ -322,7 +324,7 @@ impl RenderOnce for MentionInput {
                     return;
                 };
                 let name = &matches[pick];
-                log::info!("mention input: picked {trigger}{name}");
+                crate::info!("mention input: picked match {} of {}", pick, matches.len());
                 state.update(cx, |input, cx| {
                     input.select(ix..caret, cx);
                     input.insert(&format!("{trigger}{name} "), cx);

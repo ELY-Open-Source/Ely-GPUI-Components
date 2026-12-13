@@ -66,7 +66,7 @@ impl QuickLauncher {
             cx.new(|cx: &mut Context<QuickLauncher>| {
                 let away = cx.observe_window_activation(window, |_, window, _| {
                     if !window.is_window_active() {
-                        log::info!("quick launcher: closed on leaving");
+                        crate::info!("quick launcher: closed on leaving");
                         window.remove_window();
                     }
                 });
@@ -80,7 +80,7 @@ impl QuickLauncher {
         });
         cx.spawn(async move |_| {
             let handle = opening.await?;
-            log::info!("quick launcher: opened");
+            crate::info!("quick launcher: opened");
             Ok(handle)
         })
     }

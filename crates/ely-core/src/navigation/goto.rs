@@ -99,13 +99,13 @@ impl RenderOnce for GoToLine {
                 cx.stop_propagation();
                 match target(state.read(cx).text(), lines) {
                     Ok(Some((line, column))) => {
-                        log::info!("go to line {id:?}: {line}:{column:?}");
+                        crate::info!("go to line {:?}: {}:{:?}", id, line, column);
                         if let Some(on_jump) = &on_jump {
                             on_jump(line, column, window, cx);
                         }
                     }
                     Ok(None) => {}
-                    Err(problem) => log::info!("go to line {id:?}: {problem}"),
+                    Err(_) => crate::info!("go to line {:?}: not a line in range", id),
                 }
             })
             .child(

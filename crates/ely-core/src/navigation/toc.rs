@@ -170,9 +170,12 @@ impl RenderOnce for TableOfContents {
             viewport.top() + viewport.size.height / 4.0
         };
         let here = in_view(&tops, line);
-        log::debug!(
-            "table of contents {:?}: {here} in view, tops {tops:?} in {viewport:?}",
-            self.id
+        crate::debug!(
+            "table of contents {:?}: {} in view, tops {:?} in {:?}",
+            self.id,
+            here,
+            tops,
+            viewport
         );
         let values: Vec<SharedString> = self
             .entries
@@ -237,14 +240,15 @@ impl RenderOnce for TableOfContents {
                             (sections.scroll.clone(), sections.spot(&value))
                         };
                         let Some(spot) = spot else {
-                            log::error!("table of contents: no anchor {value} has drawn");
+                            crate::error!("table of contents: the anchor has not drawn");
                             return;
                         };
                         let offset = scroll.offset();
                         let lift = spot.top() - scroll.bounds().top();
                         scroll.set_offset(point(offset.x, offset.y - lift));
-                        log::info!(
-                            "table of contents: to {value}, lift {lift:?} from {:?} in {:?}",
+                        crate::info!(
+                            "table of contents: lift {:?} from {:?} in {:?}",
+                            lift,
                             offset.y,
                             scroll.bounds()
                         );

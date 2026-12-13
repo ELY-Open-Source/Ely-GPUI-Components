@@ -97,7 +97,7 @@ impl RenderOnce for CronEditor {
                 .variant(ButtonVariant::Outline)
                 .size(ControlSize::Sm)
                 .on_click(move |_, _, cx| {
-                    log::info!("cron editor: preset {preset}");
+                    crate::info!("cron editor: preset {}", preset);
                     state.update(cx, |input, cx| input.set_text(*preset, cx));
                 })
         });

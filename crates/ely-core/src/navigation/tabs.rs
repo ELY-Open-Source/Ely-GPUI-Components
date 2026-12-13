@@ -140,7 +140,7 @@ impl RenderOnce for Tabs {
             let (id, tabs, on_change) = (self.id.clone(), tabs.clone(), self.on_change);
             Rc::new(move |ix, window, cx| {
                 let value = &tabs[ix].value;
-                log::info!("tabs {id:?}: {value}");
+                crate::info!("tabs {:?}: picked a tab", id);
                 if let Some(on_change) = &on_change {
                     on_change(value, window, cx);
                 }
@@ -239,7 +239,7 @@ impl RenderOnce for Tabs {
                         item.on_mouse_down(MouseButton::Right, move |event, window, cx| {
                             window.prevent_default();
                             cx.stop_propagation();
-                            log::info!("tabs: context on {value}");
+                            crate::info!("tabs: context on a tab");
                             context(&value, event.position, window, cx);
                         })
                     })

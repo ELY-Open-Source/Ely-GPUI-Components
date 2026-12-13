@@ -104,7 +104,7 @@ impl RenderOnce for Pagination {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let valid = (1..=self.pages).contains(&self.page);
         if !valid {
-            log::error!(
+            crate::error!(
                 "pagination {:?}: page {} of {}; none marked",
                 self.id,
                 self.page,
@@ -119,7 +119,7 @@ impl RenderOnce for Pagination {
         let go = {
             let (id, on_change) = (self.id.clone(), self.on_change);
             Rc::new(move |to: usize, window: &mut Window, cx: &mut App| {
-                log::info!("pagination {id:?}: page {to}");
+                crate::info!("pagination {:?}: page {}", id, to);
                 if let Some(on_change) = &on_change {
                     on_change(to, window, cx);
                 }
@@ -299,7 +299,7 @@ impl RenderOnce for LoadMore {
                     Button::new((self.id.clone(), "button"), "Load more")
                         .loading(self.loading)
                         .on_click(move |_, window, cx| {
-                            log::info!("load more {id:?}: asked");
+                            crate::info!("load more {:?}: asked", id);
                             if let Some(on_load) = &on_load {
                                 on_load(window, cx);
                             }

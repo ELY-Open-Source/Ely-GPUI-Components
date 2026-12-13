@@ -94,7 +94,7 @@ impl RenderOnce for Rating {
         let rate: OnRate = {
             let (id, on_change) = (self.id.clone(), self.on_change);
             Rc::new(move |next, window, cx| {
-                log::info!("rating {id:?}: {next}");
+                crate::info!("rating {:?}: {}", id, next);
                 if let Some(on_change) = &on_change {
                     on_change(next, window, cx);
                 }

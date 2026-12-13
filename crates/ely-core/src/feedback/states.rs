@@ -309,7 +309,7 @@ impl RenderOnce for ErrorBoundary {
         let chain = format!("{error:#}");
         let logged = window.use_keyed_state((self.id.clone(), "logged"), cx, |_, _| None::<String>);
         if logged.read(cx).as_deref() != Some(chain.as_str()) {
-            log::error!("error boundary {:?}: {chain}", self.id);
+            crate::error!("error boundary {:?}: caught an error", self.id);
             logged.update(cx, |logged, _| *logged = Some(chain.clone()));
         }
         let retry = (self.id.clone(), "retry");

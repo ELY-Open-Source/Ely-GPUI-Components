@@ -60,7 +60,7 @@ pub(super) fn rows(items: &[OwnedMenuItem], window: &Window) -> Menu {
             }
             .disabled(*disabled)
             .on_click(move |window, cx| {
-                log::info!(
+                crate::info!(
                     "menu bar: {}, focus held: {}",
                     action.name(),
                     window.focused(cx).is_some()

@@ -39,6 +39,8 @@ pub enum Mode {
     Dark,
 }
 
+impl crate::primitives::Logged for Mode {}
+
 impl From<WindowAppearance> for Mode {
     fn from(appearance: WindowAppearance) -> Self {
         match appearance {
@@ -132,14 +134,14 @@ impl Theme {
 
     /// Cross-fades the palette to `mode`.
     pub fn set_mode(mode: Mode, cx: &mut App) {
-        log::info!("theme: mode -> {mode:?}");
+        crate::info!("theme: mode -> {:?}", mode);
         cx.global_mut::<Theme>().mode = mode;
         Self::fade_to_target(cx);
     }
 
     /// Sets `mode` at once, stopping any fade under way.
     pub fn set_mode_now(mode: Mode, cx: &mut App) {
-        log::info!("theme: mode -> {mode:?}, at once");
+        crate::info!("theme: mode -> {:?}, at once", mode);
         let theme = cx.global_mut::<Theme>();
         theme.mode = mode;
         theme.transition += 1;
@@ -149,22 +151,23 @@ impl Theme {
 
     /// Turns high contrast on or off with a fade; it strengthens Ely's own palettes alone.
     pub fn set_high_contrast(on: bool, cx: &mut App) {
-        log::info!("theme: high contrast -> {on}");
+        crate::info!("theme: high contrast -> {}", on);
         cx.global_mut::<Theme>().high_contrast = on;
         Self::fade_to_target(cx);
     }
 
     /// Chart hues that stay apart for color-blind eyes, in Ely's own palettes.
     pub fn set_color_blind_safe(on: bool, cx: &mut App) {
-        log::info!("theme: color-blind safe charts -> {on}");
+        crate::info!("theme: color-blind safe charts -> {}", on);
         cx.global_mut::<Theme>().color_blind_safe = on;
         Self::fade_to_target(cx);
     }
 
     /// The owner's palette for `mode`, as an edited or imported theme gives, or none to bring Ely's back. The colors fade to it when `mode` shows. High contrast and color-blind safe charts change Ely's own palettes alone.
     pub fn set_palette(mode: Mode, palette: Option<Palette>, cx: &mut App) {
-        log::info!(
-            "theme: {mode:?} palette -> {}",
+        crate::info!(
+            "theme: {:?} palette -> {}",
+            mode,
             if palette.is_some() {
                 "the owner's"
             } else {

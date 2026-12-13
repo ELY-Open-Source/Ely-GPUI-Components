@@ -39,7 +39,7 @@ struct Pop {
 }
 
 fn close(state: &Entity<Pop>, window: &mut Window, cx: &mut App) {
-    log::info!("popover: closed");
+    crate::info!("popover: closed");
     let takeover = state.update(cx, |pop, cx| {
         pop.open = false;
         cx.notify();
@@ -135,7 +135,7 @@ impl RenderOnce for Popover {
                 if open {
                     close(&state, window, cx);
                 } else {
-                    log::info!("popover: open");
+                    crate::info!("popover: open");
                     state.update(cx, |pop, cx| {
                         pop.open = true;
                         cx.notify();
@@ -185,7 +185,7 @@ impl RenderOnce for Popover {
             state.update(cx, |pop, _| pop.takeover = Some(takeover));
         }
         if !focus.contains_focused(window, cx) {
-            log::info!("popover {:?}: focus left", self.id);
+            crate::info!("popover {:?}: focus left", self.id);
             close(&state, window, cx);
             return host;
         }

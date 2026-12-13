@@ -117,7 +117,7 @@ impl RenderOnce for TabOverflowMenu {
             Rc::new(self.tabs),
             self.selected.as_ref(),
             move |value, window, cx| {
-                log::info!("tab overflow menu {id:?}: {value}");
+                crate::info!("tab overflow menu {:?}: picked a tab", id);
                 if let Some(on_select) = &on_select {
                     on_select(value, window, cx);
                 }

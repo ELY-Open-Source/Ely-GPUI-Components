@@ -64,7 +64,7 @@ impl Editing {
     #[doc(hidden)]
     pub fn give_back(&mut self, window: &mut Window, cx: &mut App) {
         if let Some(back) = self.back.take() {
-            log::info!("inline edit: focus handed back");
+            crate::info!("inline edit: focus handed back");
             window.focus(&back, cx);
         }
     }
@@ -81,10 +81,10 @@ impl Editing {
             return;
         };
         if cancel {
-            log::info!("inline edit: cancelled");
+            crate::info!("inline edit: cancelled");
         } else {
             let text = SharedString::from(field.read(cx).text().to_string());
-            log::info!("inline edit: kept");
+            crate::info!("inline edit: kept");
             if let Some(commit) = self.on_commit.clone() {
                 commit(&text, window, cx);
             }
@@ -215,7 +215,7 @@ impl RenderOnce for InlineEdit {
             .text_color(if empty { colors.fg_subtle } else { colors.fg })
             .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
             .on_click(move |_, window, cx| {
-                log::info!("inline edit: editing");
+                crate::info!("inline edit: editing");
                 start.update(cx, |editing, _| editing.returning(back.clone()));
                 Editing::begin(&start, value.to_string(), window, cx);
             })

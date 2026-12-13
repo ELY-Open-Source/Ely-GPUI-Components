@@ -368,7 +368,7 @@ fn ramp(
                 linear_color_stop(at(b), 1.0),
             ),
         ),
-        Err(error) => log::error!("shimmer: a band failed to build: {error:#}"),
+        Err(_) => crate::error!("shimmer: a band failed to build"),
     }
 }
 

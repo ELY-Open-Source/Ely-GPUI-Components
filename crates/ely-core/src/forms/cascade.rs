@@ -221,7 +221,7 @@ impl RenderOnce for Cascader {
                     .iter()
                     .map(|node| node.value.clone())
                     .collect();
-                log::info!("cascader {id:?}: {path:?}");
+                crate::info!("cascader {:?}: a path {} deep", id, path.len());
                 show(&state, false, trail, cx);
                 if let Some(on_change) = &on_change {
                     on_change(&path, window, cx);

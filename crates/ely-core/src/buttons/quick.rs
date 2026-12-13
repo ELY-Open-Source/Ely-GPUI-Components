@@ -93,7 +93,7 @@ struct Pick {
 }
 
 fn run(action: &QuickAction, window: &mut Window, cx: &mut App) {
-    log::info!("quick actions: {}", action.label);
+    crate::info!("quick actions: ran one");
     (action.run)(window, cx);
 }
 

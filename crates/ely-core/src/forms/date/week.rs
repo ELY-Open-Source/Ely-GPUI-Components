@@ -95,7 +95,7 @@ impl RenderOnce for WeekPicker {
                         .on_mouse_down_out(move |_, window, cx| out(window, cx))
                         .child(calendar.on_escape(escape).on_pick(move |date, window, cx| {
                             let week = date.iso_week_date();
-                            log::info!("week picker: {}-W{:02}", week.year(), week.week());
+                            crate::info!("week picker: {}-W{:02}", week.year(), week.week());
                             if let Some(on_change) = &on_change {
                                 on_change((week.year(), week.week()), window, cx);
                             }

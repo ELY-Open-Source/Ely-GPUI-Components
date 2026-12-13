@@ -61,10 +61,10 @@ impl RenderOnce for EyeDropper {
 /// Opens AppKit's color sampler; its answer comes back on the main thread.
 #[cfg(target_os = "macos")]
 fn sample(window: AnyWindowHandle, cx: AsyncApp, on_pick: Option<OnColor>) {
-    log::info!("eye dropper: sampling");
+    crate::info!("eye dropper: sampling");
     crate::platform::mac::sample(move |picked| {
         let Some([r, g, b, a]) = picked else {
-            log::info!("eye dropper: no color");
+            crate::info!("eye dropper: no color");
             return;
         };
         let rgba = gpui::Rgba {
@@ -73,14 +73,14 @@ fn sample(window: AnyWindowHandle, cx: AsyncApp, on_pick: Option<OnColor>) {
             b: b as f32,
             a: a as f32,
         };
-        log::info!("eye dropper: picked {}", super::hex(rgba));
+        crate::info!("eye dropper: picked {}", super::hex(rgba));
         let Some(on_pick) = on_pick else {
             return;
         };
         let mut cx = cx;
         if let Err(error) = window.update(&mut cx, |_, window, cx| on_pick(rgba.into(), window, cx))
         {
-            log::error!("eye dropper: the window closed first: {error:#}");
+            crate::error!("eye dropper: the window closed first: {:#}", error);
         }
     });
 }

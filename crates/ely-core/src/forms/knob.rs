@@ -141,7 +141,7 @@ impl RenderOnce for Knob {
                 if next == value {
                     return;
                 }
-                log::debug!("knob {id:?}: {next}");
+                crate::debug!("knob {:?}: {}", id, next);
                 if let Some(on_change) = &on_change {
                     on_change(next, window, cx);
                 }

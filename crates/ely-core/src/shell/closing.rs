@@ -39,7 +39,7 @@ pub(super) fn close(window: &mut Window, cx: &mut App) {
     if let Some(check) = check
         && !check(window, cx)
     {
-        log::info!("window controls: the close check kept the window");
+        crate::info!("window controls: the close check kept the window");
         return;
     }
     window.remove_window();

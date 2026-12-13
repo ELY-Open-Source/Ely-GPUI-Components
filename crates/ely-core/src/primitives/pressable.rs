@@ -90,8 +90,8 @@ impl RenderOnce for Pressable {
                             })
                             .map(|fire| fire.then(|| handler(window, cx)))
                         });
-                        if let Err(error) = fired.and_then(|inner| inner) {
-                            log::error!("pressable: long press lost its window: {error:#}");
+                        if fired.and_then(|inner| inner).is_err() {
+                            crate::error!("pressable: long press lost its window");
                         }
                     })
                 });

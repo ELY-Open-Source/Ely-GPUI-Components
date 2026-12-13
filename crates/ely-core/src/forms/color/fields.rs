@@ -49,7 +49,7 @@ pub(crate) fn format_select(id: &ElementId, format: Format, set: SetFormat, cx: 
             .into_iter()
             .find(|format| format.label() == label.as_ref())
             .expect("a label from the list");
-        log::info!("color picker: typed as {}", format.label());
+        crate::info!("color picker: typed as {}", format.label());
         set(format, window, cx);
     })
 }

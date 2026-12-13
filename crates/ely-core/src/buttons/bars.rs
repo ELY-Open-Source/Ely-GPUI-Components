@@ -173,7 +173,7 @@ impl RenderOnce for BulkActionBar {
                         .size(ControlSize::Sm)
                         .tooltip("Clear selection")
                         .on_click(move |_, window, cx| {
-                            log::info!("bulk action bar: cleared");
+                            crate::info!("bulk action bar: cleared");
                             clear(window, cx)
                         }),
                 )

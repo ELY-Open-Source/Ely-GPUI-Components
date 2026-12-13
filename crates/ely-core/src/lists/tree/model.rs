@@ -264,6 +264,8 @@ pub enum DropAt {
     After,
 }
 
+impl crate::primitives::Logged for DropAt {}
+
 /// The place a pointer `share` of the way down a row picks: the edges for siblings, the middle of a node that opens for inside.
 pub(crate) fn place_at(share: f32, opens: bool) -> DropAt {
     match (share, opens) {

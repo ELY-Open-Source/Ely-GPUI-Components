@@ -161,11 +161,9 @@ impl RenderOnce for PageTransition {
         if was.shown != self.key {
             let next = was.switch(self.key.clone(), at, length);
             let places = takeoff(&seen, &next, &was.shown, cx);
-            log::info!(
-                "page transition {:?}: {} to {}, from {:.2}, {} shared",
+            crate::info!(
+                "page transition {:?}: from {:.2}, {} shared",
                 self.id,
-                was.shown,
-                next.shown,
                 next.start,
                 places.len()
             );

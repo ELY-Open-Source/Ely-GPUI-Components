@@ -210,7 +210,7 @@ impl RenderOnce for PropertyGrid {
             .children(self.groups.into_iter().enumerate().map(
                 |(ix, PropertyGroup { title, rows, .. })| {
                     let shown = folds[ix].read(cx).value;
-                    let (toggle, key) = (folds[ix].clone(), title.clone());
+                    let toggle = folds[ix].clone();
                     let chevron = Disclosure::new((id.clone(), format!("chevron-{title}")), shown);
                     div()
                         .when(ix > 0, |group| {
@@ -229,8 +229,8 @@ impl RenderOnce for PropertyGrid {
                                 .text_color(colors.fg)
                                 .hover(|style| style.bg(colors.hover))
                                 .on_click(move |_, _, cx| {
-                                    log::info!(
-                                        "property grid: {key} {}",
+                                    crate::info!(
+                                        "property grid: {} a group",
                                         if shown { "folded" } else { "opened" }
                                     );
                                     toggle.update(cx, |fold, cx| {

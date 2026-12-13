@@ -208,7 +208,7 @@ impl RenderOnce for SegmentedControl {
                         segment.on_mouse_down(MouseButton::Right, move |event, window, cx| {
                             window.prevent_default();
                             cx.stop_propagation();
-                            log::info!("segmented control: context on {pressed}");
+                            crate::info!("segmented control: context on a segment");
                             context(&pressed, event.position, window, cx);
                         })
                     })
@@ -216,7 +216,7 @@ impl RenderOnce for SegmentedControl {
                         if on {
                             return;
                         }
-                        log::info!("segmented control: {value}");
+                        crate::info!("segmented control: picked a segment");
                         if let Some(change) = &change {
                             change(&value, window, cx);
                         }

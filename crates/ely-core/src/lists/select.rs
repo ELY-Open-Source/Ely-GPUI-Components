@@ -252,7 +252,7 @@ impl RenderOnce for SelectableList {
                     cursor.sent = Some(next.clone());
                     cx.notify();
                 });
-                log::info!("selectable list {id:?}: {next:?}");
+                crate::info!("selectable list {:?}: {} selected", id, next.len());
                 if let Some(on_change) = &on_change {
                     on_change(&next, window, cx);
                 }
@@ -261,7 +261,7 @@ impl RenderOnce for SelectableList {
         let activate: OnActivate = {
             let (id, on_activate) = (self.id.clone(), self.on_activate);
             Rc::new(move |key, window, cx| {
-                log::info!("selectable list {id:?}: activated {key}");
+                crate::info!("selectable list {:?}: activated a row", id);
                 if let Some(on_activate) = &on_activate {
                     on_activate(key, window, cx);
                 }

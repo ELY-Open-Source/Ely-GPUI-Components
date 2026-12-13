@@ -71,7 +71,7 @@ impl RenderOnce for IconPicker {
         let (id, on_change) = (self.id.clone(), self.on_change);
         let pick: Pick = Rc::new(move |ix, window, cx| {
             let icon = picked[ix];
-            log::info!("icon picker {id:?}: {}", icon.name());
+            crate::info!("icon picker {:?}: {}", id, icon.name());
             if let Some(on_change) = &on_change {
                 on_change(icon, window, cx);
             }
@@ -184,7 +184,7 @@ impl RenderOnce for EmojiPicker {
         let (id, on_change) = (self.id.clone(), self.on_change);
         let pick: Pick = Rc::new(move |ix, window, cx| {
             let emoji = picked[ix];
-            log::info!("emoji picker {id:?}: {}", emoji.name());
+            crate::info!("emoji picker {:?}: {}", id, emoji.name());
             if let Some(on_change) = &on_change {
                 on_change(emoji.as_str(), window, cx);
             }

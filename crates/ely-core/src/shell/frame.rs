@@ -196,7 +196,7 @@ impl RenderOnce for ResizeBorder {
                                 return;
                             }
                             if let Some(edge) = resize_edge(event.position, inset, size, tiling) {
-                                log::info!("window: resize from {edge:?}");
+                                crate::info!("window: resize from {:?}", edge);
                                 cx.stop_propagation();
                                 window.start_window_resize(edge);
                             }

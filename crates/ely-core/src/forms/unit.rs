@@ -84,7 +84,10 @@ impl RenderOnce for UnitInput {
         let next = match self.units.iter().position(|unit| *unit == self.unit) {
             Some(at) => self.units[(at + 1) % self.units.len()].clone(),
             None => {
-                log::error!("unit input: {} is not among {:?}", self.unit, self.units);
+                crate::error!(
+                    "unit input: its unit is not among its {} units",
+                    self.units.len()
+                );
                 self.units[0].clone()
             }
         };
@@ -99,7 +102,7 @@ impl RenderOnce for UnitInput {
             .hover(|style| style.bg(hover))
             .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
             .on_click(move |_, window, cx| {
-                log::info!("unit input: {next}");
+                crate::info!("unit input: switched unit");
                 if let Some(on_unit) = &on_unit {
                     on_unit(&next, window, cx);
                 }

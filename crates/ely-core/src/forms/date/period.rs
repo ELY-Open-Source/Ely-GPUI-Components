@@ -334,7 +334,7 @@ impl RenderOnce for MonthPicker {
                 columns: 3,
             }),
             pick: Rc::new(move |year, ix, window, cx| {
-                log::info!("month picker: {year}-{:02}", ix + 1);
+                crate::info!("month picker: {}-{:02}", year, ix + 1);
                 if let Some(on_change) = &on_change {
                     on_change((year, ix as i8 + 1), window, cx);
                 }
@@ -421,7 +421,7 @@ impl RenderOnce for QuarterPicker {
                 columns: 4,
             }),
             pick: Rc::new(move |year, ix, window, cx| {
-                log::info!("quarter picker: {year} Q{}", ix + 1);
+                crate::info!("quarter picker: {} Q{}", year, ix + 1);
                 if let Some(on_change) = &on_change {
                     on_change((year, ix as i8 + 1), window, cx);
                 }
@@ -494,7 +494,7 @@ impl RenderOnce for YearPicker {
             }),
             pick: Rc::new(move |first, ix, window, cx| {
                 let year = first + ix as i16;
-                log::info!("year picker: {year}");
+                crate::info!("year picker: {}", year);
                 if let Some(on_change) = &on_change {
                     on_change(year, window, cx);
                 }

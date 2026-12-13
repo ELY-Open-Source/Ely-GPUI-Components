@@ -121,7 +121,7 @@ impl RenderOnce for ChoiceChips {
                             })
                             .on_click(move |_, window, cx| {
                                 let next = chosen(&choices, &selected, ix, multiple);
-                                log::info!("choice chips {id:?}: {next:?}");
+                                crate::info!("choice chips {:?}: {} chosen", id, next.len());
                                 if let Some(on_change) = &on_change {
                                     on_change(&next, window, cx);
                                 }

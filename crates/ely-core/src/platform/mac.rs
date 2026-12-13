@@ -62,7 +62,7 @@ pub(crate) fn share(
     let [x, y, width, height] = rect;
     let rect = NSRect::new(NSPoint::new(x, y), NSSize::new(width, height));
     picker.showRelativeToRect_ofView_preferredEdge(rect, view, NSRectEdge::MinY);
-    log::info!("share button: picker shown for {} items", items.len());
+    crate::info!("share button: picker shown for {} items", items.len());
     Ok(Picker { _shown: picker })
 }
 
@@ -87,13 +87,13 @@ pub(crate) fn sample(on_color: impl FnOnce(Option<[f64; 4]>) + 'static) {
         let picked = color.and_then(|color| {
             let read = srgb(color);
             if read.is_none() {
-                log::error!("eye dropper: the color has no sRGB form");
+                crate::error!("eye dropper: the color has no sRGB form");
             }
             read
         });
         match once.borrow_mut().take() {
             Some(on_color) => on_color(picked),
-            None => log::error!("eye dropper: AppKit answered twice"),
+            None => crate::error!("eye dropper: AppKit answered twice"),
         }
     });
     // AppKit keeps the sampler until its session ends.

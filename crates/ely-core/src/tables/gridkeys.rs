@@ -102,7 +102,7 @@ pub(crate) fn fit(sheet: &mut Sheet, size: (usize, usize)) -> bool {
     let (cursor, anchor) = (inside(sheet.cursor), inside(sheet.anchor));
     let moved = (cursor, anchor) != (sheet.cursor, sheet.anchor);
     if moved {
-        log::info!("grid: now {size:?}; the cursor moved to {cursor:?}");
+        crate::info!("grid: now {:?}; the cursor moved to {:?}", size, cursor);
         (sheet.cursor, sheet.anchor, sheet.fill) = (cursor, anchor, None);
     }
     moved
@@ -172,7 +172,7 @@ pub(crate) fn begin(
     let moved = sheet.clone();
     editor.update(cx, |editing, _| {
         editing.on_commit = Some(Rc::new(move |text, window, cx| {
-            log::info!("grid: {cell:?} is now {text}");
+            crate::info!("grid: {:?} changed", cell);
             if let Some(on_change) = &on_change {
                 on_change(&[(cell.0, cell.1, text.clone())], window, cx);
             }
@@ -294,11 +294,11 @@ pub(crate) fn keys(
                     .spawn(cx, async move |cx| {
                         let item = read.await.map_err(|error| anyhow!("{error:?}"))?;
                         let Some(text) = item.and_then(|item| item.text()) else {
-                            log::info!("grid: the clipboard holds no text to paste");
+                            crate::info!("grid: the clipboard holds no text to paste");
                             return Ok(());
                         };
                         let edits = pasted(&text, (row, col), (rows, cols));
-                        log::info!("grid: pasted {} cells", edits.len());
+                        crate::info!("grid: pasted {} cells", edits.len());
                         if let Some(on_change) = on_change {
                             cx.update(|window, cx| on_change(&edits, window, cx))?;
                         }
@@ -359,7 +359,7 @@ pub(crate) fn fill(
             }
         }
     }
-    log::info!("grid: filled {} cells", edits.len());
+    crate::info!("grid: filled {} cells", edits.len());
     if let Some(on_change) = on_change.as_ref().filter(|_| !edits.is_empty()) {
         on_change(&edits, window, cx);
     }

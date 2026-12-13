@@ -329,7 +329,7 @@ impl TextInput {
         if self.rows.is_some() {
             self.replace(self.selection.clone(), "\n", false, cx);
         } else {
-            log::info!("text input: submitted");
+            crate::info!("text input: submitted");
             cx.emit(InputEvent::Submit);
         }
     }
@@ -341,7 +341,7 @@ impl TextInput {
     }
 
     fn submit(&mut self, _: &Submit, _: &mut Window, cx: &mut Context<Self>) {
-        log::info!("text input: submitted");
+        crate::info!("text input: submitted");
         cx.emit(InputEvent::Submit);
     }
 

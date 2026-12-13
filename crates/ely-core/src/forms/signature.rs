@@ -193,7 +193,7 @@ impl RenderOnce for SignaturePad {
         let set: OnStrokes = {
             let (id, strokes, on_change) = (self.id.clone(), strokes.clone(), self.on_change);
             Rc::new(move |next, window, cx| {
-                log::info!("signature pad {id:?}: {} strokes", next.len());
+                crate::info!("signature pad {:?}: {} strokes", id, next.len());
                 strokes.update(cx, |strokes, cx| {
                     strokes.value = next.to_vec();
                     cx.notify();

@@ -157,9 +157,11 @@ impl RenderOnce for GradientEditor {
                 self.on_change,
             );
             Rc::new(move |next, ix, window, cx| {
-                log::info!(
-                    "gradient editor {id:?}: {} stops, stop {ix} chosen",
-                    next.len()
+                crate::info!(
+                    "gradient editor {:?}: {} stops, stop {} chosen",
+                    id,
+                    next.len(),
+                    ix
                 );
                 chosen.update(cx, |chosen, cx| {
                     *chosen = ix;

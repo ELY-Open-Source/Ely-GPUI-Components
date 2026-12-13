@@ -99,7 +99,7 @@ impl RenderOnce for ConfirmationCard {
         let run = |handler: Option<Run>, what: &'static str| {
             let id = id.clone();
             move |_: &gpui::ClickEvent, window: &mut Window, cx: &mut App| {
-                log::info!("confirmation {id:?}: {what}");
+                crate::info!("confirmation {:?}: {}", id, what);
                 if let Some(handler) = &handler {
                     handler(window, cx);
                 }

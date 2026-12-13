@@ -123,7 +123,7 @@ impl RenderOnce for ListBox {
                     cx.notify();
                 });
                 let next = chosen(&choices, &selected, ix, multiple);
-                log::info!("list box {id:?}: {next:?}");
+                crate::info!("list box {:?}: {} chosen", id, next.len());
                 if let Some(on_change) = &on_change {
                     on_change(&next, window, cx);
                 }

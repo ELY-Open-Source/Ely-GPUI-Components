@@ -145,7 +145,7 @@ impl RenderOnce for FontPicker {
                 .filter(|family| !family.starts_with('.'))
                 .map(|family| Choice::new(family.clone(), family))
                 .collect();
-            log::info!("font picker: {} families", found.len());
+            crate::info!("font picker: {} families", found.len());
             found
         });
         let theme = cx.theme();

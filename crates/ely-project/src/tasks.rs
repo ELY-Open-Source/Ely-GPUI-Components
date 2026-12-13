@@ -22,7 +22,7 @@ use crate::{
 type OnTaskToggle = Rc<dyn Fn(&SharedString, bool, &mut Window, &mut App)>;
 
 /// Today by the clock, in the system's zone.
-pub(super) fn clock_today(user: &str) -> Date {
+pub(super) fn clock_today(user: &'static str) -> Date {
     ely_core::typography::format::now()
         .to_zoned(format::system_zone(user))
         .date()

@@ -78,7 +78,7 @@ impl RenderOnce for ShareButton {
             let bounds = open.read(cx).bounds;
             match show(&items, bounds, window) {
                 Ok(picker) => open.update(cx, |anchor, _| anchor.picker = Some(picker)),
-                Err(error) => log::error!("share button: {error:#}"),
+                Err(error) => crate::error!("share button: {:#}", error),
             }
         });
         #[cfg(not(target_os = "macos"))]

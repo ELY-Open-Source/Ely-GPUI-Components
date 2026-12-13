@@ -35,15 +35,15 @@ fn settle_after(state: &Entity<Hover>, after: Duration, window: &mut Window, cx:
             weak.update(cx, |hover, cx| {
                 let shown = hover.on_trigger || hover.on_card;
                 if hover.shown != shown {
-                    log::info!("hover card: {}", if shown { "shown" } else { "hidden" });
+                    crate::info!("hover card: {}", if shown { "shown" } else { "hidden" });
                     hover.shown = shown;
                     cx.notify();
                 }
                 hover._pending = None;
             })
         });
-        if let Err(error) = done.and_then(|inner| inner) {
-            log::error!("hover card: trigger vanished: {error:#}");
+        if done.and_then(|inner| inner).is_err() {
+            crate::error!("hover card: trigger vanished");
         }
     });
     state.update(cx, |hover, _| hover._pending = Some(task));

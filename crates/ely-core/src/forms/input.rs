@@ -248,7 +248,7 @@ impl RenderOnce for PasswordInput {
                 .on_click(move |_, _, cx| {
                     toggle.update(cx, |input, cx| {
                         let masked = input.is_masked();
-                        log::info!(
+                        crate::info!(
                             "password input: {}",
                             if masked { "shown" } else { "hidden" }
                         );

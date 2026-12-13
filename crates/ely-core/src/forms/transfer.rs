@@ -120,7 +120,7 @@ impl RenderOnce for TransferList {
                     marks.read(cx).right.clone()
                 };
                 let next = moved(&choices, &chosen, &marked, add);
-                log::info!("transfer list {id:?}: {} chosen", next.len());
+                crate::info!("transfer list {:?}: {} chosen", id, next.len());
                 marks.update(cx, |marks, cx| {
                     *marks = Marks::default();
                     cx.notify();

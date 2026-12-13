@@ -145,7 +145,7 @@ impl RenderOnce for Carousel {
                             let turned = deck.update(cx, |deck, cx| {
                                 if !deck.hovered && !deck.focused {
                                     deck.go(deck.at + 1);
-                                    log::debug!("carousel {name:?}: autoplay to {}", deck.at);
+                                    crate::debug!("carousel {:?}: autoplay to {}", name, deck.at);
                                     cx.notify();
                                 }
                             });
@@ -177,8 +177,9 @@ impl RenderOnce for Carousel {
             Rc::new(move |delta, cx| {
                 deck.update(cx, |deck, cx| {
                     deck.go(deck.at + delta);
-                    log::info!(
-                        "carousel {id:?}: slide {}",
+                    crate::info!(
+                        "carousel {:?}: slide {}",
+                        id,
                         deck.at.rem_euclid(count as isize)
                     );
                     cx.notify();

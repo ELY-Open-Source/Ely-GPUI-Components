@@ -65,7 +65,7 @@ impl RenderOnce for VirtualList {
             .clone();
         let known = state.item_count();
         if known != count {
-            log::debug!("virtual list {:?}: {known} rows to {count}", self.id);
+            crate::debug!("virtual list {:?}: {} rows to {}", self.id, known, count);
             if count > known {
                 state.splice(known..known, count - known);
             } else {
@@ -153,12 +153,19 @@ impl RenderOnce for InfiniteList {
             (false, false) => {
                 let (id, on_more) = (self.id.clone(), self.on_more);
                 Some(
-                    IntersectionObserver::new((self.id, format!("end-{count}")), move |seen, window, cx| {
-                        if seen && let Some(on_more) = &on_more {
-                            log::info!("infinite list {id:?}: the end came into view after {count} rows");
-                            on_more(window, cx);
-                        }
-                    })
+                    IntersectionObserver::new(
+                        (self.id, format!("end-{count}")),
+                        move |seen, window, cx| {
+                            if seen && let Some(on_more) = &on_more {
+                                crate::info!(
+                                    "infinite list {:?}: the end came into view after {} rows",
+                                    id,
+                                    count
+                                );
+                                on_more(window, cx);
+                            }
+                        },
+                    )
                     .h_1()
                     .into_any_element(),
                 )

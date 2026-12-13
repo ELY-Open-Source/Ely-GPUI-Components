@@ -47,7 +47,7 @@ impl AttachmentButton {
 
 impl RenderOnce for AttachmentButton {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
-        let pick = self.on_pick;
+        let (pick, what) = (self.on_pick, ("attachment button", self.id.clone()));
         IconButton::new(self.id, IconName::Paperclip)
             .variant(ButtonVariant::Ghost)
             .size(ControlSize::Sm)
@@ -61,7 +61,7 @@ impl RenderOnce for AttachmentButton {
                     prompt: Some("Attach".into()),
                 };
                 choose(
-                    "attachment button".into(),
+                    what.clone(),
                     options,
                     window,
                     cx,

@@ -73,7 +73,7 @@ impl RenderOnce for Form {
             .when_some(self.on_submit, |form, submit| {
                 form.capture_action(move |_: &Submit, window, cx| {
                     cx.stop_propagation();
-                    log::info!("form {id:?}: submitted");
+                    crate::info!("form {:?}: submitted", id);
                     submit(window, cx);
                 })
             })

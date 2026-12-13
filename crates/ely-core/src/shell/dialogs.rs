@@ -216,7 +216,7 @@ impl SplashScreen {
         });
         cx.spawn(async move |_| {
             let handle = opening.await?;
-            log::info!("splash: shown");
+            crate::info!("splash: shown");
             Ok(handle)
         })
     }

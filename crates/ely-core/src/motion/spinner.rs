@@ -129,7 +129,7 @@ pub(crate) fn arc(
     }
     match path.build() {
         Ok(path) => window.paint_path(path, color),
-        Err(error) => log::error!("spinner: an arc failed to build: {error:#}"),
+        Err(_) => crate::error!("spinner: an arc failed to build"),
     }
 }
 

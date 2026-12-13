@@ -178,8 +178,8 @@ pub(crate) fn shown(
         )
         .into(),
         Ok(None) => SharedString::default(),
-        Err(error) => {
-            log::debug!("spreadsheet: {} failed: {error}", name(row, col));
+        Err(_) => {
+            crate::debug!("spreadsheet: cell ({}, {}) failed", row, col);
             "#ERR".into()
         }
     }

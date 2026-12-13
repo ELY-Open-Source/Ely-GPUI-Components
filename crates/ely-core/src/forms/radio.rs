@@ -247,7 +247,7 @@ impl RenderOnce for RadioGroup {
         let pick: OnValue = {
             let (id, on_change) = (self.id.clone(), self.on_change);
             Rc::new(move |value, window, cx| {
-                log::info!("radio group {id:?}: {value}");
+                crate::info!("radio group {:?}: picked a choice", id);
                 if let Some(on_change) = &on_change {
                     on_change(value, window, cx);
                 }

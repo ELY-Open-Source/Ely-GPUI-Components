@@ -232,12 +232,11 @@ impl RenderOnce for ColorPalette {
             .enumerate()
             .map(|(ix, (name, color))| {
                 let (id, on_change) = (self.id.clone(), self.on_change.clone());
-                let label = name.clone();
                 ColorSwatch::new((self.id.clone(), format!("swatch-{ix}")), color)
                     .tooltip(name)
                     .selected(self.selected == Some(color))
                     .on_click(move |window, cx| {
-                        log::info!("color palette {id:?}: {label}");
+                        crate::info!("color palette {:?}: swatch {}", id, ix);
                         if let Some(on_change) = &on_change {
                             on_change(color, window, cx);
                         }

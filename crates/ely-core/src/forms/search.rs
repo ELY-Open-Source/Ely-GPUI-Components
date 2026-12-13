@@ -85,7 +85,7 @@ impl RenderOnce for SearchInput {
         let (state, history, on_pick) = (self.state.clone(), self.history, self.on_pick);
         let pick = Rc::new(move |ix: usize, window: &mut Window, cx: &mut App| {
             let query = history[ix].clone();
-            log::info!("search input: recent {query}");
+            crate::info!("search input: recent query {} of {}", ix, history.len());
             state.update(cx, |input, cx| input.set_text(query.to_string(), cx));
             if let Some(on_pick) = &on_pick {
                 on_pick(&query, window, cx);

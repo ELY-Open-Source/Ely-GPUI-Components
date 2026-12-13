@@ -71,7 +71,7 @@ impl Picking {
         let value: Hsla = color.to_rgba().into();
         self.color = color;
         self.committed = value;
-        log::debug!("color picker: {}", hex(color.to_rgba()));
+        crate::debug!("color picker: picked a color");
         if let Some(on_change) = self.on_change.clone() {
             on_change(value, window, cx);
         }
@@ -99,8 +99,8 @@ fn picking(id: &ElementId, value: Hsla, window: &mut Window, cx: &mut App) -> En
                         let color = Hsva::from_rgba(rgba, picking.color.h);
                         picking.commit(color, window, cx);
                     }
-                    Err(problem) => {
-                        log::info!("color picker: {problem}; kept the last color");
+                    Err(_) => {
+                        crate::info!("color picker: not a color; kept the last color");
                         let shown = hex(picking.color.to_rgba());
                         field.update(cx, |field, cx| field.set_text(shown, cx));
                     }

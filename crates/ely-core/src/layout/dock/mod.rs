@@ -47,6 +47,8 @@ pub enum Spot {
     },
 }
 
+impl crate::primitives::Logged for Spot {}
+
 /// A panel a dock holds.
 #[derive(Clone, Debug)]
 pub struct DockPanel {
@@ -179,7 +181,7 @@ impl Dock {
         if let Spot::Docked(side) = spot {
             self.active[side.index()] = Some(ix);
         }
-        log::info!("dock: {id} {from:?} -> {spot:?}");
+        crate::info!("dock: panel {} {:?} -> {:?}", ix, from, spot);
         cx.notify();
     }
 
@@ -255,7 +257,7 @@ impl Dock {
         self.spots = spots;
         self.active = active;
         self.sizes = layout.sizes.map(gpui::rems);
-        log::info!("dock: restored {} panel spots", layout.spots.len());
+        crate::info!("dock: restored {} panel spots", layout.spots.len());
         cx.notify();
         Ok(())
     }

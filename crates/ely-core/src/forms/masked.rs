@@ -109,7 +109,10 @@ fn masking(
             }));
             input.set_text(raw, cx);
         });
-        log::info!("masked input: mask {mask}");
+        crate::info!(
+            "masked input: a mask of {} characters",
+            mask.chars().count()
+        );
     }
     let hint = mask_hint(mask);
     if state.read(cx).placeholder_text().as_ref() != hint {
@@ -259,7 +262,7 @@ impl RenderOnce for PhoneInput {
         let on_country = self.on_country;
         let pick = Rc::new(move |ix: usize, window: &mut Window, cx: &mut App| {
             let code = COUNTRIES[ix].0;
-            log::info!("phone input: country {code}");
+            crate::info!("phone input: country {}", code);
             close.update(cx, |picker, cx| {
                 picker.open = false;
                 cx.notify();

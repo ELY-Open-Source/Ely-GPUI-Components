@@ -98,7 +98,7 @@ fn reveal(
     let scroll = view.read(cx).sideways.clone();
     view.update(cx, |view, _| view.revealed = Some(key.clone()));
     if bring_into_view(&scroll, head, Axis::Horizontal) {
-        log::info!("data table: header {key} scrolled into view");
+        crate::info!("data table: a header scrolled into view");
         window.request_animation_frame();
     }
 }
@@ -153,7 +153,7 @@ pub(crate) fn header(
                     let join = event.modifiers().shift;
                     sorter.update(cx, |sorting, cx| {
                         sorting.value = next_sort(&sorting.value, &key, join);
-                        log::info!("data table: sort {:?}", sorting.value);
+                        crate::info!("data table: sorted by {} columns", sorting.value.len());
                         cx.notify();
                     });
                     pager.update(cx, |view, _| view.page = 0);
@@ -174,7 +174,7 @@ pub(crate) fn header(
                 }
                 mover.update(cx, |view, cx| {
                     view.order = moved(&view.order, &drag.key, &key);
-                    log::info!("data table: moved {} before {key}", drag.key);
+                    crate::info!("data table: moved a column");
                     cx.notify();
                 })
             }

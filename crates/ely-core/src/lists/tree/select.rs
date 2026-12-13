@@ -136,7 +136,7 @@ impl RenderOnce for TreeSelect {
             list,
             trigger,
             move |key, window, cx| {
-                log::info!("tree select {id:?}: {key}");
+                crate::info!("tree select {:?}: picked a row", id);
                 if let Some(on_change) = &on_change {
                     on_change(key, window, cx);
                 }

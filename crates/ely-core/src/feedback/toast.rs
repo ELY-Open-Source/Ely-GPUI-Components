@@ -106,7 +106,7 @@ impl Toaster {
         let id = self.next;
         self.next += 1;
         // Titles may quote user content: never logged.
-        log::info!("toast {id}: {:?}", toast.severity);
+        crate::info!("toast {}: {:?}", id, toast.severity);
         let mut live = Live {
             id,
             left: toast.stay.unwrap_or_default(),
@@ -143,10 +143,10 @@ impl Toaster {
             .iter_mut()
             .find(|live| live.id == id && !live.leaving)
         else {
-            log::debug!("toast {id}: already gone");
+            crate::debug!("toast {}: already gone", id);
             return;
         };
-        log::info!("toast {id}: dismissed");
+        crate::info!("toast {}: dismissed", id);
         live.leaving = true;
         let exit = motion::duration(motion::BASE, cx);
         live._timer = Some(cx.spawn(async move |toaster, cx| {
@@ -158,8 +158,8 @@ impl Toaster {
                 }
                 cx.notify();
             });
-            if let Err(error) = gone {
-                log::error!("toast {id}: the toaster went first: {error:#}");
+            if gone.is_err() {
+                crate::error!("toast {}: the toaster went first", id);
             }
         }));
         cx.notify();
@@ -175,7 +175,7 @@ impl Toaster {
             return;
         }
         self.held = held;
-        log::debug!("toasts: {}", if held { "held" } else { "running" });
+        crate::debug!("toasts: {}", if held { "held" } else { "running" });
         let now = cx.background_executor().now();
         for live in self.live.iter_mut().filter(|live| !live.leaving) {
             if !held {
@@ -199,8 +199,11 @@ fn run(live: &mut Live, cx: &mut Context<Toaster>) {
     live.runs += 1;
     live._timer = Some(cx.spawn(async move |toaster, cx| {
         cx.background_executor().timer(left).await;
-        if let Err(error) = toaster.update(cx, |toaster, cx| toaster.dismiss(id, cx)) {
-            log::error!("toast {id}: the toaster went first: {error:#}");
+        if toaster
+            .update(cx, |toaster, cx| toaster.dismiss(id, cx))
+            .is_err()
+        {
+            crate::error!("toast {}: the toaster went first", id);
         }
     }));
 }
@@ -289,7 +292,7 @@ fn card(
         let toaster = toaster.clone();
         move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
             if !toaster.read(cx).staying().any(|live| live.id == id) {
-                log::debug!("toast {id}: pressed while leaving");
+                crate::debug!("toast {}: pressed while leaving", id);
                 return;
             }
             if let Some(run) = &run {

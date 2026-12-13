@@ -76,7 +76,7 @@ impl Peek {
     }
 
     fn close(&mut self, cx: &mut Context<Self>) -> Option<FocusHandle> {
-        log::info!("layout: edge panel hidden");
+        crate::info!("layout: edge panel hidden");
         self.open = false;
         self.seen.set(None);
         cx.notify();
@@ -264,7 +264,7 @@ fn show(state: &Entity<Peek>, focus: bool, window: &mut Window, cx: &mut App) {
     let inside = panel.contains_focused(window, cx);
     state.update(cx, |peek, cx| {
         if !peek.open {
-            log::info!("layout: edge panel shown");
+            crate::info!("layout: edge panel shown");
             peek.open = true;
             cx.notify();
         }

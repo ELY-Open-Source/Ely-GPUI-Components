@@ -135,7 +135,7 @@ impl RenderOnce for CrashReporter {
                             .variant(ButtonVariant::Ghost)
                             .icon(IconName::Copy)
                             .on_click(move |_, _, cx| {
-                                log::info!("crash reporter: report copied");
+                                crate::info!("crash reporter: report copied");
                                 cx.write_to_clipboard(ClipboardItem::new_string(
                                     report.to_string(),
                                 ));

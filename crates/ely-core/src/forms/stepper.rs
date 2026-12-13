@@ -78,7 +78,7 @@ impl RenderOnce for Stepper {
             let (id, on_change) = (self.id.clone(), self.on_change.clone());
             move |_: &gpui::ClickEvent, window: &mut Window, cx: &mut App| {
                 let next = (value + by).clamp(min, max);
-                log::info!("stepper {id:?}: {next}");
+                crate::info!("stepper {:?}: {}", id, next);
                 if let Some(on_change) = &on_change {
                     on_change(next, window, cx);
                 }

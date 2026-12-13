@@ -236,7 +236,7 @@ fn row(rows: &Rows, ix: usize, window: &mut Window, cx: &mut App) -> AnyElement 
             row.on_mouse_down(MouseButton::Right, move |event, window, cx| {
                 window.prevent_default();
                 cx.stop_propagation();
-                log::info!("tree: context on {key}");
+                crate::info!("tree: context on a row");
                 context(&key, event.position, window, cx);
             })
         })
@@ -292,7 +292,7 @@ fn row(rows: &Rows, ix: usize, window: &mut Window, cx: &mut App) -> AnyElement 
                 if let (Some((target, at)), Some(on_move)) = (landed, &on_move)
                     && target == dropped_on
                 {
-                    log::info!("tree: {} dropped {at:?} {target}", drag.key);
+                    crate::info!("tree: a row dropped {:?} another", at);
                     on_move(&drag.key, &target, at, window, cx);
                 }
             }

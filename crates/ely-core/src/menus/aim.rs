@@ -45,7 +45,7 @@ pub(super) fn hover(
         .zip(shown.filter(|panel| *panel != Bounds::default()))
         .is_some_and(|(from, panel)| toward(from, at, panel));
     if aimed {
-        log::debug!("menu: row {} of level {depth} waits on the aim", cell.0);
+        crate::debug!("menu: row {} of level {} waits on the aim", cell.0, depth);
         return later(state, menu, (depth, cell), HOLD, cx);
     }
     state.update(cx, |open, _| open.pending = None);
@@ -77,7 +77,7 @@ fn later(
         cx.background_executor().timer(wait).await;
         cx.update(|cx| {
             if state_.read(cx).over != Some((depth, cell)) {
-                return log::debug!("menu: the pointer left row {} before it opened", cell.0);
+                return crate::debug!("menu: the pointer left row {} before it opened", cell.0);
             }
             state_.update(cx, |open, _| open.pending = None);
             mark(&state_, &menu, depth, cell, true, cx);

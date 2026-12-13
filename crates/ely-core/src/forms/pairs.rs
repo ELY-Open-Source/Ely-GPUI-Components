@@ -160,7 +160,7 @@ impl RenderOnce for FieldArray {
                         .size(ControlSize::Sm)
                         .tooltip("Remove")
                         .on_click(move |_, window, cx| {
-                            log::info!("field array {id:?}: removed row {ix}");
+                            crate::info!("field array {:?}: removed row {}", id, ix);
                             if let Some(remove) = &remove {
                                 remove(ix, window, cx);
                             }
@@ -181,7 +181,7 @@ impl RenderOnce for FieldArray {
                         .variant(ButtonVariant::Ghost)
                         .icon(IconName::Plus)
                         .on_click(move |_, window, cx| {
-                            log::info!("field array {id:?}: added a row");
+                            crate::info!("field array {:?}: added a row", id);
                             if let Some(add) = &add {
                                 add(window, cx);
                             }

@@ -75,11 +75,11 @@ impl AvatarUpload {
 impl RenderOnce for AvatarUpload {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let focus = tab_stop((self.id.clone(), "focus").into(), true, window, cx);
-        let what = SharedString::from(format!("avatar upload {:?}", self.id));
+        let what = ("avatar upload", self.id.clone());
         let take: OnPicture = {
             let (what, on_change) = (what.clone(), self.on_change);
             Rc::new(move |path, window, cx| {
-                log::info!("{what}: took {}", path.display());
+                crate::info!("{} {:?}: took a picture", what.0, what.1);
                 if let Some(on_change) = &on_change {
                     on_change(path, window, cx);
                 }
@@ -140,7 +140,9 @@ impl RenderOnce for AvatarUpload {
                     cx,
                     move |paths, window, cx| match picture(&paths) {
                         Ok(path) => pick(path, window, cx),
-                        Err(reason) => log::warn!("{what}: refused a pick: {reason}"),
+                        Err(reason) => {
+                            crate::warn!("{} {:?}: refused a pick: {}", what.0, what.1, reason)
+                        }
                     },
                 );
             })
@@ -150,7 +152,12 @@ impl RenderOnce for AvatarUpload {
             .on_drop(
                 move |paths: &ExternalPaths, window, cx| match picture(paths.paths()) {
                     Ok(path) => drop_in(path, window, cx),
-                    Err(reason) => log::info!("{what_drop}: refused a drop: {reason}"),
+                    Err(reason) => crate::info!(
+                        "{} {:?}: refused a drop: {}",
+                        what_drop.0,
+                        what_drop.1,
+                        reason
+                    ),
                 },
             )
     }

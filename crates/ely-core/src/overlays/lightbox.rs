@@ -144,20 +144,22 @@ impl RenderOnce for Lightbox {
         let close: Run = {
             let (id, on_close) = (self.id.clone(), self.on_close);
             Rc::new(move |window, cx| {
-                log::info!("lightbox {id:?}: closed");
+                crate::info!("lightbox {:?}: closed", id);
                 give_back(&takeover, window, cx);
                 on_close(window, cx)
             })
         };
         if count == 0 {
-            log::info!("lightbox {:?}: no pictures left", self.id);
+            crate::info!("lightbox {:?}: no pictures left", self.id);
             window.defer(cx, move |window, cx| close(window, cx));
             return div().into_any_element();
         }
         if at >= count {
-            log::error!(
-                "lightbox {:?}: slide {at} of {count} is gone; closing",
-                self.id
+            crate::error!(
+                "lightbox {:?}: slide {} of {} is gone; closing",
+                self.id,
+                at,
+                count
             );
             window.defer(cx, move |window, cx| close(window, cx));
             return div().into_any_element();
@@ -165,7 +167,7 @@ impl RenderOnce for Lightbox {
         let step: OnStep = {
             let (id, on_step) = (self.id.clone(), self.on_step);
             Rc::new(move |to, window, cx| {
-                log::info!("lightbox {id:?}: slide {to}");
+                crate::info!("lightbox {:?}: slide {}", id, to);
                 if let Some(on_step) = &on_step {
                     on_step(to, window, cx);
                 }

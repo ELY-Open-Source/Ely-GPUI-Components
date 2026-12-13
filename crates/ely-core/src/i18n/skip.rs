@@ -46,9 +46,9 @@ impl RenderOnce for SkipLink {
         let handle = tab_stop(self.id.clone(), true, window, cx);
         let shown = handle.is_focused(window);
         let theme = cx.theme();
-        let (target, label) = (self.target, self.label.clone());
+        let target = self.target;
         let skip = move |window: &mut Window, cx: &mut App| {
-            log::info!("skip link {label:?}: focus to its target");
+            crate::info!("skip link: focus to its target");
             window.focus(&target, cx);
         };
         let press = skip.clone();

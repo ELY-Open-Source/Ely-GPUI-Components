@@ -114,8 +114,8 @@ fn expire(
                 }
             })
         });
-        if let Err(error) = cleared.and_then(|inner| inner) {
-            log::error!("confirm button: state gone before it expired: {error:#}");
+        if cleared.and_then(|inner| inner).is_err() {
+            crate::error!("confirm button: state gone before it expired");
         }
     })
 }
@@ -126,7 +126,7 @@ fn confirm_now(
     window: &mut Window,
     cx: &mut App,
 ) {
-    log::info!("confirm button: confirmed");
+    crate::info!("confirm button: confirmed");
     state.update(cx, |confirm, _| {
         confirm.holding = false;
         confirm.armed = false;
@@ -226,8 +226,8 @@ impl RenderOnce for ConfirmButton {
                             confirm_now(&state, &handler, window, cx);
                         }
                     });
-                    if let Err(error) = held {
-                        log::error!("confirm button: window gone during a hold: {error:#}");
+                    if held.is_err() {
+                        crate::error!("confirm button: window gone during a hold");
                     }
                 });
                 press.update(cx, |confirm, cx| {
@@ -245,7 +245,7 @@ impl RenderOnce for ConfirmButton {
                     confirm_now(&click, &click_handler, window, cx);
                     return;
                 }
-                log::info!("confirm button: armed");
+                crate::info!("confirm button: armed");
                 click.update(cx, |confirm, _| {
                     confirm.armed = true;
                     confirm.generation += 1;
@@ -296,7 +296,7 @@ fn let_go(state: &gpui::Entity<Confirm>, cx: &mut App) {
     if !state.read(cx).holding {
         return;
     }
-    log::info!("confirm button: released early");
+    crate::info!("confirm button: released early");
     state.update(cx, |confirm, cx| {
         confirm.holding = false;
         confirm.generation += 1;

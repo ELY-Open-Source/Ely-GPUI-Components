@@ -51,7 +51,7 @@ impl Tags {
         }
         let mut next = self.tags.clone();
         next.push(value.into());
-        log::info!("tag input: {} tags", next.len());
+        crate::info!("tag input: {} tags", next.len());
         if let Some(on_change) = self.on_change.clone() {
             on_change(next, window, cx);
         }
@@ -209,7 +209,7 @@ impl RenderOnce for TagInput {
             let (rows, state) = (rows.clone(), state.clone());
             Rc::new(move |ix, window, cx| {
                 let value = rows[ix].value.to_string();
-                log::info!("tag input: suggestion {value}");
+                crate::info!("tag input: suggestion {} of {}", ix, rows.len());
                 state.update(cx, |tags, cx| tags.add(value, window, cx));
             })
         };
@@ -232,7 +232,7 @@ impl RenderOnce for TagInput {
                 .on_remove(move |window, cx| {
                     let mut next = tags.clone();
                     next.remove(ix);
-                    log::info!("tag input: removed one, {} left", next.len());
+                    crate::info!("tag input: removed one, {} left", next.len());
                     if let Some(on_change) = &on_change {
                         on_change(next, window, cx);
                     }
@@ -316,7 +316,7 @@ impl RenderOnce for TagInput {
                 cx.stop_propagation();
                 let mut next = tags.clone();
                 next.pop();
-                log::info!("tag input: backspace dropped the last tag");
+                crate::info!("tag input: backspace dropped the last tag");
                 if let Some(on_change) = &on_change {
                     on_change(next, window, cx);
                 }

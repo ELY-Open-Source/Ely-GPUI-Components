@@ -117,7 +117,7 @@ fn stroke(points: &[Point<Pixels>], width: Pixels, color: Hsla, window: &mut Win
     }
     match path.build() {
         Ok(path) => window.paint_path(path, color),
-        Err(error) => log::error!("result mark: a stroke failed to build: {error:#}"),
+        Err(_) => crate::error!("result mark: a stroke failed to build"),
     }
 }
 

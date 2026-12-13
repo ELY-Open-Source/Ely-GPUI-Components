@@ -190,8 +190,8 @@ impl Element for TextElement {
                     .iter()
                     .map(|line| line.wrap_boundaries().len() + 1)
                     .sum(),
-                Err(error) => {
-                    log::error!("text input: shaping failed: {error:#}");
+                Err(_) => {
+                    crate::error!("text input: shaping failed");
                     1
                 }
             };
@@ -228,8 +228,8 @@ impl Element for TextElement {
         let shaped = window
             .text_system()
             .shape_text(text.clone().into(), font_size, &runs, wrap, None)
-            .unwrap_or_else(|error| {
-                log::error!("text input: shaping failed: {error:#}");
+            .unwrap_or_else(|_| {
+                crate::error!("text input: shaping failed");
                 Default::default()
             });
         let lines: Rc<[(usize, WrappedLine)]> =
@@ -318,8 +318,8 @@ impl Element for TextElement {
             for ((_, line), origin) in prepaint.lines.iter().zip(&origins) {
                 let washed =
                     line.paint_background(*origin, line_height, TextAlign::Left, None, window, cx);
-                if let Err(error) = washed {
-                    log::error!("text input: wash paint failed: {error:#}");
+                if washed.is_err() {
+                    crate::error!("text input: wash paint failed");
                 }
             }
             for rect in prepaint.selections.drain(..) {
@@ -327,8 +327,8 @@ impl Element for TextElement {
             }
             for ((_, line), origin) in prepaint.lines.iter().zip(&origins) {
                 let painted = line.paint(*origin, line_height, TextAlign::Left, None, window, cx);
-                if let Err(error) = painted {
-                    log::error!("text input: paint failed: {error:#}");
+                if painted.is_err() {
+                    crate::error!("text input: paint failed");
                 }
             }
             if let Some(caret) = prepaint.caret.take() {

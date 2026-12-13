@@ -25,6 +25,8 @@ pub enum Connectivity {
     Reconnecting,
 }
 
+impl crate::primitives::Logged for Connectivity {}
+
 /// How long "Back online" stays.
 const HOLD: Duration = Duration::from_millis(2400);
 
@@ -99,12 +101,12 @@ impl RenderOnce for OfflineIndicator {
             let hide = returned.then(|| {
                 window.spawn(cx, async move |cx| {
                     cx.background_executor().timer(HOLD).await;
-                    if let Err(error) = cx.update(|window, _| window.refresh()) {
-                        log::error!("offline indicator: window gone before hiding: {error:#}");
+                    if cx.update(|window, _| window.refresh()).is_err() {
+                        crate::error!("offline indicator: window gone before hiding");
                     }
                 })
             });
-            log::info!("connectivity: {:?} -> {state:?}", seen.read(cx).last);
+            crate::info!("connectivity: {:?} -> {:?}", seen.read(cx).last, state);
             seen.update(cx, |seen, _| {
                 seen.last = state;
                 seen.back_at = returned.then(Instant::now);
@@ -223,7 +225,7 @@ impl ZoomControl {
 
 fn apply(percent: u32, window: &mut Window, cx: &mut App) {
     let base = cx.theme().base_rem();
-    log::info!("zoom: {percent}%");
+    crate::info!("zoom: {}%", percent);
     window.set_rem_size(base * (percent as f32 / 100.0));
     window.refresh();
 }

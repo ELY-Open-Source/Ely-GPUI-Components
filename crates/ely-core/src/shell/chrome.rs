@@ -58,10 +58,12 @@ enum Control {
     Close,
 }
 
+impl crate::primitives::Logged for Control {}
+
 pub(super) type OnClose = Rc<dyn Fn(&mut Window, &mut App)>;
 
 fn run(control: Control, on_close: Option<&OnClose>, window: &mut Window, cx: &mut App) {
-    log::info!("window controls: {control:?}");
+    crate::info!("window controls: {:?}", control);
     match (control, on_close) {
         (Control::Minimize, _) => window.minimize_window(),
         (Control::Maximize, _) => window.zoom_window(),
@@ -307,7 +309,7 @@ pub(super) fn route_close(
             let Some(close) = handler else {
                 return true;
             };
-            log::info!("title bar: system close routed to on_close");
+            crate::info!("title bar: system close routed to on_close");
             close(window, cx);
             false
         });

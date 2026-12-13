@@ -273,7 +273,7 @@ impl RenderOnce for Spotlight {
         let close: Run = {
             let (id, on_close) = (self.id.clone(), self.on_close);
             Rc::new(move |window, cx| {
-                log::info!("spotlight {id:?}: closed");
+                crate::info!("spotlight {:?}: closed", id);
                 give_back(&takeover, window, cx);
                 on_close(window, cx)
             })
@@ -374,7 +374,7 @@ impl RenderOnce for Tour {
         let close: Run = {
             let (id, on_close) = (self.id.clone(), self.on_close);
             Rc::new(move |window, cx| {
-                log::info!("tour {id:?}: closed at step {at}");
+                crate::info!("tour {:?}: closed at step {}", id, at);
                 give_back(&takeover, window, cx);
                 on_close(window, cx)
             })
@@ -382,14 +382,19 @@ impl RenderOnce for Tour {
         let step: OnStep = {
             let (id, on_step) = (self.id.clone(), self.on_step);
             Rc::new(move |to, window, cx| {
-                log::info!("tour {id:?}: step {to}");
+                crate::info!("tour {:?}: step {}", id, to);
                 if let Some(on_step) = &on_step {
                     on_step(to, window, cx);
                 }
             })
         };
         if at >= count {
-            log::error!("tour {:?}: step {at} of {count} is gone; closing", self.id);
+            crate::error!(
+                "tour {:?}: step {} of {} is gone; closing",
+                self.id,
+                at,
+                count
+            );
             window.defer(cx, move |window, cx| close(window, cx));
             return div().into_any_element();
         }

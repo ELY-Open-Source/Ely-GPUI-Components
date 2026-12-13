@@ -60,7 +60,11 @@ pub(crate) fn slide(
         state.update(cx, |slide, _| slide.spans = vec![None; values.len()]);
     }
     let Some(chosen) = values.iter().position(|value| value == selected) else {
-        log::error!("slide {id:?}: no item {selected} among {values:?}; nothing marked");
+        crate::error!(
+            "slide {:?}: its item is not among its {}; nothing marked",
+            id,
+            values.len()
+        );
         return (state, None);
     };
     if state.read(cx).last.as_ref() != Some(selected) {

@@ -126,11 +126,11 @@ impl RenderOnce for FocusScope {
                 _lost: cx.on_focus_lost(window, move |_: &mut Root, window, cx| {
                     match dropped_overlay(window, cx) {
                         Some(previous) => {
-                            log::info!("focus: an overlay left unclosed; focus goes back");
+                            crate::info!("focus: an overlay left unclosed; focus goes back");
                             window.focus(&previous, cx);
                         }
                         None => {
-                            log::info!("focus: its element left the tree; the root takes it");
+                            crate::info!("focus: its element left the tree; the root takes it");
                             window.focus(&handle, cx);
                         }
                     }
@@ -187,7 +187,7 @@ fn step(scope: &FocusHandle, trap: bool, forward: bool, window: &mut Window, cx:
             first = focused;
         }
     }
-    log::warn!("focus scope: trap holds no tab stop; focus stays");
+    crate::warn!("focus scope: trap holds no tab stop; focus stays");
     if let Some(origin) = origin {
         window.focus(&origin, cx);
     }
@@ -253,7 +253,7 @@ pub fn take_focus(
         returned: false,
         _lost: cx.on_focus_lost(window, |takeover: &mut Takeover, window, cx| {
             if !takeover.returned {
-                log::info!("focus: its element left the tree; the overlay takes it back");
+                crate::info!("focus: its element left the tree; the overlay takes it back");
                 window.focus(&takeover.focus, cx);
             }
         }),
@@ -311,9 +311,9 @@ pub fn give_back(state: &Entity<Takeover>, window: &mut Window, cx: &mut App) {
     match previous {
         Some(previous) => {
             window.focus(&previous, cx);
-            log::info!("focus: handed back after an overlay");
+            crate::info!("focus: handed back after an overlay");
         }
-        None => log::info!("focus: overlay closed, nothing was focused before"),
+        None => crate::info!("focus: overlay closed, nothing was focused before"),
     }
 }
 
@@ -340,7 +340,7 @@ pub fn hold_focus(
     });
     let (focus, was_on) = (held.read(cx).focus.clone(), held.read(cx).was_on);
     if on && !was_on && !focus.contains_focused(window, cx) {
-        log::info!("focus: a mode takes it, so Escape reaches it");
+        crate::info!("focus: a mode takes it, so Escape reaches it");
         let previous = window.focused(cx);
         window.focus(&focus, cx);
         held.update(cx, |held, _| held.previous = previous);
@@ -355,7 +355,7 @@ pub fn hold_focus(
 #[doc(hidden)]
 pub fn hand_back(held: &Entity<Held>, window: &mut Window, cx: &mut App) {
     if let Some(previous) = held.update(cx, |held, _| held.previous.take()) {
-        log::info!("focus: handed back after a mode");
+        crate::info!("focus: handed back after a mode");
         window.focus(&previous, cx);
     }
 }

@@ -72,6 +72,8 @@ enum Column {
     Modified,
 }
 
+impl crate::primitives::Logged for Column {}
+
 /// Each row's side padding and three gaps, in rems, as `ListItem` lays them.
 const ROW_CHROME: f32 = 3.75;
 
@@ -173,8 +175,8 @@ impl DirectoryListing {
     pub fn selected(mut self, name: impl Into<SharedString>) -> Self {
         let name = name.into();
         if !self.entries.iter().any(|entry| entry.name == name) {
-            log::error!(
-                "directory listing {:?}: no entry {name}; none picked",
+            crate::error!(
+                "directory listing {:?}: no such entry; none picked",
                 self.id
             );
         }
@@ -237,7 +239,7 @@ impl RenderOnce for DirectoryListing {
                         } else {
                             (this, true)
                         };
-                        log::info!(
+                        crate::info!(
                             "directory listing: sorted by {:?}, {}",
                             order.0,
                             if order.1 { "rising" } else { "falling" }

@@ -62,16 +62,17 @@ impl RenderOnce for BackForwardNavigation {
         let (current, last) = (self.current, self.places.len() - 1);
         let valid = current <= last;
         if !valid {
-            log::error!(
-                "history {:?}: place {current} of {}; none marked",
+            crate::error!(
+                "history {:?}: place {} of {}; none marked",
                 self.id,
+                current,
                 last + 1
             );
         }
         let go: OnGo = {
             let (id, on_go) = (self.id.clone(), self.on_go);
             Rc::new(move |to, window, cx| {
-                log::info!("history {id:?}: go to {to}");
+                crate::info!("history {:?}: go to {}", id, to);
                 if let Some(on_go) = &on_go {
                     on_go(to, window, cx);
                 }

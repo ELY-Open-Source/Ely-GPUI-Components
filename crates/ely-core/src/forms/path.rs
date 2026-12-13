@@ -1,8 +1,6 @@
 use std::{path::PathBuf, rc::Rc};
 
-use gpui::{
-    App, ElementId, Entity, IntoElement, PathPromptOptions, RenderOnce, SharedString, Window,
-};
+use gpui::{App, ElementId, Entity, IntoElement, PathPromptOptions, RenderOnce, Window};
 
 use super::{Input, TextInput};
 use crate::{
@@ -15,38 +13,38 @@ use crate::{
 /// Opens the system's file dialog; `then` gets the chosen paths back in the window.
 #[doc(hidden)]
 pub fn choose(
-    what: SharedString,
+    what: (&'static str, ElementId),
     options: PathPromptOptions,
     window: &mut Window,
     cx: &mut App,
     then: impl FnOnce(Vec<PathBuf>, &mut Window, &mut App) + 'static,
 ) {
     let chosen = cx.prompt_for_paths(options);
-    log::info!("{what}: dialog opened");
+    crate::info!("{} {:?}: dialog opened", what.0, what.1);
     window
         .spawn(cx, async move |cx| {
             let paths = match chosen.await {
                 Ok(Ok(Some(paths))) => paths,
                 Ok(Ok(None)) => {
-                    log::info!("{what}: dialog cancelled");
+                    crate::info!("{} {:?}: dialog cancelled", what.0, what.1);
                     return;
                 }
-                Ok(Err(error)) => {
-                    log::error!("{what}: dialog failed: {error:#}");
+                Ok(Err(_)) => {
+                    crate::error!("{} {:?}: dialog failed", what.0, what.1);
                     return;
                 }
                 Err(_) => {
-                    log::error!("{what}: dialog closed without an answer");
+                    crate::error!("{} {:?}: dialog closed without an answer", what.0, what.1);
                     return;
                 }
             };
             if paths.is_empty() {
-                log::error!("{what}: dialog chose nothing");
+                crate::error!("{} {:?}: dialog chose nothing", what.0, what.1);
                 return;
             }
-            log::info!("{what}: chose {} paths", paths.len());
-            if let Err(error) = cx.update(|window, cx| then(paths, window, cx)) {
-                log::error!("{what}: window closed first: {error:#}");
+            crate::info!("{} {:?}: chose {} paths", what.0, what.1, paths.len());
+            if cx.update(|window, cx| then(paths, window, cx)).is_err() {
+                crate::error!("{} {:?}: window closed first", what.0, what.1);
             }
         })
         .detach();
@@ -100,8 +98,12 @@ impl PathInput {
 impl RenderOnce for PathInput {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let subtle = cx.theme().colors.fg_subtle;
-        let (state, directories, on_choose) =
-            (self.state.clone(), self.directories, self.on_choose);
+        let (state, directories, on_choose, id) = (
+            self.state.clone(),
+            self.directories,
+            self.on_choose,
+            self.id.clone(),
+        );
         let icon = if directories {
             IconName::Folder
         } else {
@@ -122,7 +124,7 @@ impl RenderOnce for PathInput {
                             prompt: Some(i18n::text(cx, "input.choose", &[])),
                         };
                         choose(
-                            "path input".into(),
+                            ("path input", id.clone()),
                             options,
                             window,
                             cx,
@@ -148,9 +150,8 @@ fn picked(
     }
     match path.to_str() {
         Some(text) => state.update(cx, |input, cx| input.set_text(text, cx)),
-        None => log::error!(
-            "path input: {} is not UTF-8, so the field keeps its text",
-            path.display()
-        ),
+        None => {
+            crate::error!("path input: the chosen path is not UTF-8, so the field keeps its text")
+        }
     }
 }

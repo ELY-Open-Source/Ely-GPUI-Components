@@ -133,7 +133,7 @@ impl RenderOnce for ActivityBar {
                 .cursor_pointer()
                 .tooltip(Tooltip::text(item.label.clone()))
                 .on_click(move |_, window, cx| {
-                    log::info!("activity bar: {id}");
+                    crate::info!("activity bar: picked an item");
                     if let Some(select) = &on_select {
                         select(&id, window, cx);
                     }

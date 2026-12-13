@@ -378,7 +378,10 @@ fn resizing(
             return;
         }
         let Some(press) = *pressed.read(cx) else {
-            log::error!("column shell: a drag on column {ix} with no press behind it");
+            crate::error!(
+                "column shell: a drag on column {} with no press behind it",
+                ix
+            );
             return;
         };
         let moved = event.event.position.x - press.at;

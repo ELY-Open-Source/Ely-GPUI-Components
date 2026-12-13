@@ -122,7 +122,7 @@ impl RenderOnce for MultiSelect {
         let commit: OnValues = {
             let (id, on_change) = (self.id.clone(), self.on_change);
             Rc::new(move |next, window, cx| {
-                log::info!("multi select {id:?}: {next:?}");
+                crate::info!("multi select {:?}: {} chosen", id, next.len());
                 if let Some(on_change) = &on_change {
                     on_change(next, window, cx);
                 }

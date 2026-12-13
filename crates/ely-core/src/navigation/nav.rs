@@ -121,7 +121,7 @@ impl RenderOnce for NavItem {
             })
             .when_some(self.on_click, |item, click| {
                 item.on_click(move |_, window, cx| {
-                    log::info!("nav item {id:?}: open");
+                    crate::info!("nav item {:?}: open", id);
                     click(window, cx)
                 })
             })
@@ -241,7 +241,7 @@ impl RenderOnce for NavGroup {
                     .hover(|style| style.text_color(colors.fg_muted))
                     .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
                     .on_click(move |_, window, cx| {
-                        log::info!("nav group {id:?}: open {}", !open);
+                        crate::info!("nav group {:?}: open {}", id, !open);
                         if let Some(toggle) = &toggle {
                             toggle(!open, window, cx);
                         }

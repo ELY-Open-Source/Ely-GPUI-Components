@@ -169,7 +169,7 @@ impl RenderOnce for Dialog {
         let close: Run = {
             let (id, on_close) = (self.id.clone(), self.on_close);
             Rc::new(move |window, cx| {
-                log::info!("dialog {id:?}: closed");
+                crate::info!("dialog {:?}: closed", id);
                 give_back(&takeover, window, cx);
                 on_close(window, cx)
             })

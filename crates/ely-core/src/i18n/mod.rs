@@ -81,7 +81,7 @@ impl I18n {
             "no catalog for {}",
             locale.tag
         );
-        log::info!("i18n: locale {} to {}", i18n.locale.tag, locale.tag);
+        crate::info!("i18n: locale {} to {}", i18n.locale.tag, locale.tag);
         if i18n.locale != locale {
             TURNS.set(TURNS.get() + 1);
         }

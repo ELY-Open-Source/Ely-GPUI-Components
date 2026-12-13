@@ -52,9 +52,11 @@ impl RenderOnce for Gallery {
         let show = |at: Option<usize>| {
             let (open, id) = (open.clone(), self.id.clone());
             move |cx: &mut App| {
-                log::info!(
-                    "gallery {id:?}: {}",
-                    at.map_or("closed".into(), |at| format!("opened {at}"))
+                crate::info!(
+                    "gallery {:?}: {} {:?}",
+                    id,
+                    at.map_or("closed", |_| "opened"),
+                    at
                 );
                 open.update(cx, |open, cx| {
                     *open = at;
@@ -104,9 +106,10 @@ impl RenderOnce for Gallery {
         }
         let at = clamp(*open.read(cx), self.slides.len());
         if at != *open.read(cx) {
-            log::info!(
-                "gallery {:?}: pictures went away; open is now {at:?}",
-                self.id
+            crate::info!(
+                "gallery {:?}: pictures went away; open is now {:?}",
+                self.id,
+                at
             );
             open.update(cx, |open, _| *open = at);
         }

@@ -117,11 +117,11 @@ fn found(source: &dyn AssetSource, path: &str) -> bool {
     match source.load(path) {
         Ok(Some(_)) => true,
         Ok(None) => {
-            log::error!("ely: icon {path} is not in the app's asset source");
+            crate::error!("ely: an app icon is not in the app's asset source");
             false
         }
-        Err(error) => {
-            log::error!("ely: icon {path} failed to load: {error:#}");
+        Err(_) => {
+            crate::error!("ely: an app icon failed to load");
             false
         }
     }

@@ -93,7 +93,7 @@ pub fn open_hosted<T: IntoElement + Clone + 'static>(
     });
     cx.spawn(async move |_| {
         let handle = opening.await?;
-        log::info!("window: opened {title}");
+        crate::info!("window: opened");
         Ok(handle)
     })
 }
@@ -148,7 +148,7 @@ impl WindowManager {
                 }
             });
             let handle = opened?;
-            log::info!("window manager: opened {title}");
+            crate::info!("window manager: opened a window");
             Ok(handle)
         })
     }
@@ -167,7 +167,7 @@ impl WindowManager {
 
     /// Brings `handle`'s window to the front.
     pub fn focus(handle: AnyWindowHandle, cx: &mut App) -> anyhow::Result<()> {
-        log::info!("window manager: focus {:?}", handle.window_id());
+        crate::info!("window manager: focus {:?}", handle.window_id());
         handle.update(cx, |_, window, _| window.activate_window())
     }
 }
@@ -184,6 +184,8 @@ pub enum Corner {
     /// The bottom-right corner.
     BottomRight,
 }
+
+impl crate::primitives::Logged for Corner {}
 
 /// A small window above all others, around a host view.
 ///
@@ -244,7 +246,7 @@ impl MiniWindow {
         });
         cx.spawn(async move |_| {
             let handle = opening.await?;
-            log::info!("mini window: opened {title} at {corner:?}");
+            crate::info!("mini window: opened at {:?}", corner);
             Ok(handle)
         })
     }
@@ -299,10 +301,8 @@ impl Render for MiniWindow {
                                     window.remove_window();
                                     let returned =
                                         back.update(cx, |_, window, _| window.activate_window());
-                                    if let Err(error) = returned {
-                                        log::warn!(
-                                            "mini window: no window to return to: {error:#}"
-                                        );
+                                    if returned.is_err() {
+                                        crate::warn!("mini window: no window to return to");
                                     }
                                 }),
                         )

@@ -45,10 +45,7 @@ impl Crumb {
             .iter()
             .any(|sibling| sibling.value == self.value)
         {
-            log::error!(
-                "crumb {} is not among its siblings; none marked",
-                self.value
-            );
+            crate::error!("crumb: not among its siblings; none marked");
         }
         self
     }
@@ -157,7 +154,7 @@ impl RenderOnce for Breadcrumb {
             let on_select = self.on_select.clone();
             let (id, value) = (self.id.clone(), crumb.value.clone());
             let go = move |value: &SharedString, window: &mut Window, cx: &mut App| {
-                log::info!("breadcrumb {id:?}: level {level} -> {value}");
+                crate::info!("breadcrumb {:?}: level {}", id, level);
                 if let Some(on_select) = &on_select {
                     on_select(level, value, window, cx);
                 }

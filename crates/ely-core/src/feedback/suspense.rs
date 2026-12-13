@@ -144,21 +144,21 @@ impl<T: 'static> AsyncView<T> {
             let result = running.await;
             let landed = view.update(cx, |view, cx| {
                 match &result {
-                    Ok(_) => log::info!("async view {:?}: loaded", view.id),
-                    Err(error) => log::error!("async view {:?}: {error:#}", view.id),
+                    Ok(_) => crate::info!("async view {:?}: loaded", view.id),
+                    Err(_) => crate::error!("async view {:?}: the load failed", view.id),
                 }
                 view.state = Some(result);
                 cx.notify();
             });
             if landed.is_err() {
-                log::debug!("async view: dropped before its value landed");
+                crate::debug!("async view: dropped before its value landed");
             }
         })
     }
 
     /// Loads anew, showing the fallback until the value lands.
     pub fn reload(&mut self, cx: &mut Context<Self>) {
-        log::info!("async view {:?}: loading again", self.id);
+        crate::info!("async view {:?}: loading again", self.id);
         self.state = None;
         self._task = Self::start(&self.load, cx);
         cx.notify();

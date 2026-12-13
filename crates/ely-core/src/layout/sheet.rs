@@ -193,7 +193,7 @@ impl RenderOnce for Drawer {
         let close = self.on_close.clone();
         let finish = move |pull: &mut Pull| -> bool {
             let dismiss = pull.pulling && pull.offset > threshold;
-            log::info!("drawer: pulled {:?} of {threshold:?}", pull.offset);
+            crate::info!("drawer: pulled {:?} of {:?}", pull.offset, threshold);
             pull.pulling = false;
             pull.released = pull.offset;
             pull.offset = Pixels::ZERO;

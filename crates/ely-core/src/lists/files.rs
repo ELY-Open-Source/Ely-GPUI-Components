@@ -268,7 +268,7 @@ impl RenderOnce for FileTree {
                 })
             })
             .on_activate(move |path, window, cx| {
-                log::info!("file tree {id:?}: opened {path}");
+                crate::info!("file tree {:?}: opened a file", id);
                 if let Some(on_open) = &on_open {
                     on_open(path, window, cx);
                 }

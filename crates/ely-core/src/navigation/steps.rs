@@ -73,7 +73,7 @@ impl RenderOnce for Steps {
         let (current, vertical, count) = (self.current, self.vertical, self.steps.len());
         let valid = current < count;
         if !valid {
-            log::error!("steps {id:?}: step {current} of {count}; none marked");
+            crate::error!("steps {:?}: step {} of {}; none marked", id, current, count);
         }
         let duration = motion::duration(motion::SLOW, cx);
         let theme = cx.theme();
@@ -179,7 +179,7 @@ impl RenderOnce for Steps {
                 .when_some(select, |head, select| {
                     head.cursor_pointer().tab_index(0).focus_ring(cx).on_click(
                         move |_, window, cx| {
-                            log::info!("steps: back to {ix}");
+                            crate::info!("steps: back to {}", ix);
                             select(ix, window, cx)
                         },
                     )
@@ -294,9 +294,10 @@ impl RenderOnce for Wizard {
         let (current, last) = (self.current, self.steps.len().saturating_sub(1));
         let valid = current < self.steps.len();
         if !valid {
-            log::error!(
-                "wizard {:?}: step {current} of {}",
+            crate::error!(
+                "wizard {:?}: step {} of {}",
                 self.id,
+                current,
                 self.steps.len()
             );
         }
@@ -306,7 +307,7 @@ impl RenderOnce for Wizard {
         let step: OnStep = {
             let id = id.clone();
             Rc::new(move |to, window, cx| {
-                log::info!("wizard {id:?}: step {to}");
+                crate::info!("wizard {:?}: step {}", id, to);
                 on_step(to, window, cx);
             })
         };
@@ -316,7 +317,7 @@ impl RenderOnce for Wizard {
         let finish = {
             let id = id.clone();
             move |window: &mut Window, cx: &mut App| {
-                log::info!("wizard {id:?}: finished");
+                crate::info!("wizard {:?}: finished", id);
                 on_finish(window, cx);
             }
         };

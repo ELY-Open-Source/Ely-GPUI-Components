@@ -161,17 +161,21 @@ impl RenderOnce for SplitPane {
         let normalized = match self.sizes.clone() {
             None => even,
             Some(weights) if weights.len() != count => {
-                log::error!(
-                    "split pane {:?}: {} sizes for {count} panes; even shares",
+                crate::error!(
+                    "split pane {:?}: {} sizes for {} panes; even shares",
                     self.id,
-                    weights.len()
+                    weights.len(),
+                    count
                 );
                 even
             }
             Some(weights) => match check_weights(&weights) {
                 Ok(total) => weights.iter().map(|weight| weight / total).collect(),
-                Err(error) => {
-                    log::error!("split pane {:?}: {error:#}; even shares", self.id);
+                Err(_) => {
+                    crate::error!(
+                        "split pane {:?}: its shares do not fit; even shares",
+                        self.id
+                    );
                     even
                 }
             },
@@ -189,9 +193,10 @@ impl RenderOnce for SplitPane {
                     return;
                 }
                 if drag.start.len() != count {
-                    log::error!(
-                        "split pane: a drag over {} panes ends at {count}",
-                        drag.start.len()
+                    crate::error!(
+                        "split pane: a drag over {} panes ends at {}",
+                        drag.start.len(),
+                        count
                     );
                     return;
                 }

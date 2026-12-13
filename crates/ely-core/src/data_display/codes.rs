@@ -24,7 +24,11 @@ fn module(side: Pixels, span: f32) -> Pixels {
         return fit.floor();
     }
     if !SMALL.swap(true, Ordering::Relaxed) {
-        log::warn!("qr code: {span} modules share {fit:?} each; give the tile more room");
+        crate::warn!(
+            "qr code: {} modules share {:?} each; give the tile more room",
+            span,
+            fit
+        );
     }
     fit
 }

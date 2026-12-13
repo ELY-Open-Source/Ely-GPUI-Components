@@ -182,7 +182,7 @@ impl RenderOnce for TabBar {
                 .cursor_pointer()
                 .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
                 .on_click(move |_, window, cx| {
-                    log::info!("tab bar: select {id}");
+                    crate::info!("tab bar: selected a tab");
                     if let Some(select) = &select {
                         select(&id, window, cx);
                     }
@@ -200,7 +200,7 @@ impl RenderOnce for TabBar {
                     })
                     .on_drop(move |drag: &TabDrag, window, cx| {
                         if drag.owner == owner && drag.from != ix {
-                            log::info!("tab bar: move {} -> {ix}", drag.from);
+                            crate::info!("tab bar: move {} -> {}", drag.from, ix);
                             reorder(drag.from, ix, window, cx);
                         }
                     })
@@ -230,7 +230,7 @@ impl RenderOnce for TabBar {
                                     .size(ControlSize::Sm)
                                     .on_click(move |_, window, cx| {
                                         cx.stop_propagation();
-                                        log::info!("tab bar: close {close_id}");
+                                        crate::info!("tab bar: closed a tab");
                                         close(&close_id, window, cx);
                                     }),
                             ),
@@ -255,7 +255,7 @@ impl RenderOnce for TabBar {
                         .tooltip(crate::i18n::text(cx, "tabs.new", &[]))
                         .size(ControlSize::Sm)
                         .on_click(move |_, window, cx| {
-                            log::info!("tab bar: new tab");
+                            crate::info!("tab bar: new tab");
                             add(window, cx)
                         }),
                 )

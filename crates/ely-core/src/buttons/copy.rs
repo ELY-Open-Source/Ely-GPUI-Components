@@ -57,7 +57,7 @@ impl RenderOnce for CopyButton {
             .size(ControlSize::Sm)
             .on_click(move |_, window, cx| {
                 cx.write_to_clipboard(ClipboardItem::new_string(text.to_string()));
-                log::info!("copy button: {} characters copied", text.chars().count());
+                crate::info!("copy button: {} characters copied", text.chars().count());
                 let weak = state.downgrade();
                 let reset = window.spawn(cx, async move |cx| {
                     cx.background_executor().timer(CONFIRM).await;
@@ -67,8 +67,8 @@ impl RenderOnce for CopyButton {
                             cx.notify();
                         })
                     });
-                    if let Err(error) = cleared.and_then(|inner| inner) {
-                        log::error!("copy button: reset lost its state: {error:#}");
+                    if cleared.and_then(|inner| inner).is_err() {
+                        crate::error!("copy button: reset lost its state");
                     }
                 });
                 state.update(cx, |copied, cx| {

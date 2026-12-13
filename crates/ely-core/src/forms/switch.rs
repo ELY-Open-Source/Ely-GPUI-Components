@@ -158,7 +158,7 @@ impl RenderOnce for Switch {
                 row.cursor_pointer()
                     .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
                     .on_click(move |_, window, cx| {
-                        log::info!("switch {id:?}: {}", if next { "on" } else { "off" });
+                        crate::info!("switch {:?}: {}", id, if next { "on" } else { "off" });
                         if let Some(on_change) = &on_change {
                             on_change(next, window, cx);
                         }

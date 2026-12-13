@@ -76,7 +76,7 @@ impl RenderOnce for SortableList {
         let reorder: OnReorder = {
             let (id, cursor, on_reorder) = (self.id.clone(), cursor.clone(), self.on_reorder);
             Rc::new(move |from, to, window, cx| {
-                log::info!("sortable list {id:?}: row {from} to {to}");
+                crate::info!("sortable list {:?}: row {} to {}", id, from, to);
                 cursor.update(cx, |cursor, cx| {
                     *cursor = to;
                     cx.notify();

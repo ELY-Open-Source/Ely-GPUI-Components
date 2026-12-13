@@ -20,14 +20,14 @@ static ZONES: LazyLock<Vec<(SharedString, TimeZone)>> = LazyLock::new(|| {
         .available()
         .filter_map(|name| match TimeZone::get(name.as_str()) {
             Ok(zone) => Some((SharedString::from(name.as_str().to_string()), zone)),
-            Err(error) => {
-                log::error!("timezone select: skipped {}: {error}", name.as_str());
+            Err(_) => {
+                crate::error!("timezone select: skipped a zone that did not load");
                 None
             }
         })
         .collect();
     zones.sort_by(|a, b| a.0.cmp(&b.0));
-    log::info!("timezone select: {} zones", zones.len());
+    crate::info!("timezone select: {} zones", zones.len());
     zones
 });
 

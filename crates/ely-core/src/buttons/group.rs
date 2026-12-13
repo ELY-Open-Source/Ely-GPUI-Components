@@ -258,12 +258,11 @@ impl ToggleButton {
 
 impl RenderOnce for ToggleButton {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let (on, mixed, toggle, value) =
-            (self.on, self.mixed, self.on_toggle, self.item.value.clone());
+        let (on, mixed, toggle) = (self.on, self.mixed, self.on_toggle);
         // Mixed presses to on, as Office does.
         let next = mixed || !on;
         let press: OnPress = Rc::new(move |window, cx| {
-            log::info!("toggle {value}: {next}");
+            crate::info!("toggle: {}", next);
             if let Some(toggle) = &toggle {
                 toggle(next, window, cx);
             }
@@ -381,7 +380,7 @@ impl RenderOnce for ToggleGroup {
                 let next = pressed(&self.selected, &item.value, self.multiple);
                 let change = self.on_change.clone();
                 let press: OnPress = Rc::new(move |window, cx| {
-                    log::info!("toggle group: {next:?}");
+                    crate::info!("toggle group: {} on", next.len());
                     if let Some(change) = &change {
                         change(&next, window, cx);
                     }

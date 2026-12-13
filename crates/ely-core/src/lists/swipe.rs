@@ -137,7 +137,7 @@ impl RenderOnce for SwipeableListItem {
             let (swipe, id) = (swipe.clone(), self.id.clone());
             move |cx: &mut App| {
                 swipe.update(cx, |swipe, cx| {
-                    log::info!("swipeable row {id:?}: shut");
+                    crate::info!("swipeable row {:?}: shut", id);
                     swipe.settle(Pixels::ZERO, length);
                     cx.notify();
                 })
@@ -202,8 +202,9 @@ impl RenderOnce for SwipeableListItem {
                                 return;
                             }
                             let to = rest(swipe.offset, reach);
-                            log::info!(
-                                "swipeable row {id:?}: {}",
+                            crate::info!(
+                                "swipeable row {:?}: {}",
+                                id,
                                 if to < Pixels::ZERO { "open" } else { "shut" }
                             );
                             swipe.settle(to, length);

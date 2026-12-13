@@ -98,7 +98,7 @@ pub(super) fn track_activity(
         let wake = window.spawn(cx, async move |cx| {
             cx.background_executor().timer(left).await;
             if cx.update(|_, cx| cx.notify(view)).is_err() {
-                log::debug!("scrollbar: its window closed before the bar hid");
+                crate::debug!("scrollbar: its window closed before the bar hid");
             }
         });
         state.update(cx, |activity, _| activity.wake = Some((at, wake)));

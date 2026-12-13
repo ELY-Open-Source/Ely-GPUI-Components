@@ -69,9 +69,10 @@ impl EntityInputHandler for TextInput {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        log::debug!(
-            "text input {:?}: replace {range_utf16:?} marked {:?} selection {:?} in {} bytes",
+        crate::debug!(
+            "text input {:?}: replace {:?} marked {:?} selection {:?} in {} bytes",
             cx.entity_id(),
+            range_utf16,
             self.marked,
             self.selection,
             self.text.len()
@@ -94,9 +95,11 @@ impl EntityInputHandler for TextInput {
         if self.disabled {
             return;
         }
-        log::debug!(
-            "text input {:?}: compose {range_utf16:?} selecting {selected_utf16:?} marked {:?} selection {:?}",
+        crate::debug!(
+            "text input {:?}: compose {:?} selecting {:?} marked {:?} selection {:?}",
             cx.entity_id(),
+            range_utf16,
+            selected_utf16,
             self.marked,
             self.selection
         );

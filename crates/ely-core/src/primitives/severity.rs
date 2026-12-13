@@ -16,6 +16,8 @@ pub enum Severity {
     Danger,
 }
 
+impl crate::primitives::Logged for Severity {}
+
 impl Severity {
     /// Its color in `colors`.
     pub fn color(self, colors: &Palette) -> Hsla {

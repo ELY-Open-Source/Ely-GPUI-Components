@@ -88,7 +88,7 @@ pub(super) fn settle(
         Some(was) => *was != text && !composing(field, window, cx),
     };
     if typed {
-        log::info!("filtered menu: focus back to the filter");
+        crate::info!("filtered menu: focus back to the filter");
         back(state, field, window, cx);
     }
 }
@@ -107,7 +107,7 @@ pub(super) fn replay(
     window: &mut Window,
     cx: &mut App,
 ) {
-    log::info!("filtered menu: a key goes back to the filter");
+    crate::info!("filtered menu: a key goes back to the filter");
     back(state, field, window, cx);
     window.defer(cx, move |window, cx| {
         window.dispatch_keystroke(stroke, cx);

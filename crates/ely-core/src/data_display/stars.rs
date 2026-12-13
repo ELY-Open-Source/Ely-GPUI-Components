@@ -86,7 +86,7 @@ impl RenderOnce for Stars {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let (score, max) = (self.score, self.max);
         if score > max as f32 {
-            log::error!("stars: a score of {score} is above {max}; all filled");
+            crate::error!("stars: a score of {} is above {}; all filled", score, max);
         }
         let theme = cx.theme();
         let (on, off) = (theme.colors.accent, theme.colors.border_strong);

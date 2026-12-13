@@ -187,7 +187,11 @@ impl RenderOnce for CheckboxCard {
             cx,
         );
         let press: Run = Rc::new(move |window, cx| {
-            log::info!("checkbox card {id:?}: {}", if next { "on" } else { "off" });
+            crate::info!(
+                "checkbox card {:?}: {}",
+                id,
+                if next { "on" } else { "off" }
+            );
             if let Some(on_change) = &on_change {
                 on_change(next, window, cx);
             }
@@ -270,7 +274,7 @@ impl RenderOnce for RadioCard {
             if selected {
                 return;
             }
-            log::info!("radio card {id:?}: chosen");
+            crate::info!("radio card {:?}: chosen", id);
             if let Some(on_select) = &on_select {
                 on_select(window, cx);
             }

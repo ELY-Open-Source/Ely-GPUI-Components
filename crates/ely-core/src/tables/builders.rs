@@ -153,7 +153,7 @@ impl RenderOnce for FilterBuilder {
         }
         let emit = move |rules: Vec<FilterRule>, any: bool, window: &mut Window, cx: &mut App| {
             let hearer = latest.borrow().2.clone();
-            log::info!(
+            crate::info!(
                 "filter builder: {} rules, {}",
                 rules.len(),
                 if any { "any" } else { "all" }
@@ -334,7 +334,7 @@ impl RenderOnce for SortBuilder {
         let emit: OnSorts = {
             let on_change = self.on_change.clone();
             Rc::new(move |keys: &[SortKey], window: &mut Window, cx: &mut App| {
-                log::info!("sort builder: {} keys", keys.len());
+                crate::info!("sort builder: {} keys", keys.len());
                 if let Some(on_change) = &on_change {
                     on_change(keys, window, cx);
                 }

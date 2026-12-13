@@ -28,7 +28,7 @@ impl IconTheme {
 
     /// Serves every window from now on.
     pub fn apply(self, cx: &mut App) {
-        log::info!(
+        crate::info!(
             "icon theme: {} names, {} extensions",
             self.names.len(),
             self.extensions.len()

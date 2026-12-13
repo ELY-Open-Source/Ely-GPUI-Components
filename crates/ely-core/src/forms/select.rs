@@ -159,7 +159,7 @@ pub(crate) fn listing(
     } = list;
     let picker = window.use_keyed_state((id.clone(), "picker"), cx, |_, _| Picker::default());
     if picker.read(cx).open && !focused {
-        log::info!("list {id:?}: closed on blur");
+        crate::info!("list {:?}: closed on blur", id);
         picker.update(cx, |picker, _| picker.open = false);
     }
     let current = selected.and_then(|value| rows.iter().position(|row| row.value == *value));
@@ -401,7 +401,7 @@ impl RenderOnce for Select {
             list,
             trigger,
             move |value, window, cx| {
-                log::info!("select {id:?}: {value}");
+                crate::info!("select {:?}: picked a choice", id);
                 if let Some(on_change) = &on_change {
                     on_change(value, window, cx);
                 }

@@ -315,7 +315,7 @@ impl RenderOnce for ContextMenu {
             let asked = window.use_keyed_state((self.id.clone(), "asked"), cx, |_, _| None);
             if *asked.read(cx) != Some(number) {
                 asked.update(cx, |asked, _| *asked = Some(number));
-                log::info!("context menu {:?}: asked at {at:?}", self.id);
+                crate::info!("context menu {:?}: asked at {:?}", self.id, at);
                 Open::show(&state, &self.menu, Spot::At(at), false, cx);
             }
         }
@@ -328,7 +328,7 @@ impl RenderOnce for ContextMenu {
                 host.on_mouse_down(MouseButton::Right, move |event, window, cx| {
                     window.prevent_default();
                     cx.stop_propagation();
-                    log::info!("context menu: at {:?}", event.position);
+                    crate::info!("context menu: at {:?}", event.position);
                     Open::show(&open, &menu, Spot::At(event.position), false, cx);
                 })
                 .on_mouse_up(MouseButton::Right, |_, _, cx| cx.stop_propagation())
@@ -411,7 +411,7 @@ impl RenderOnce for SearchableMenu {
         if *last.read(cx) != query {
             last.update(cx, |last, _| *last = query.clone());
             if query.is_some() {
-                log::info!(
+                crate::info!(
                     "searchable menu {:?}: {} rows fit",
                     self.id,
                     shown.entries.len()

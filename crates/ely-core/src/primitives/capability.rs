@@ -110,9 +110,9 @@ mod tests {
 
     fn logged<T: Changeable>(control: T) -> T
     where
-        for<'a> T::Value<'a>: Debug,
+        for<'a> T::Value<'a>: Debug + crate::primitives::Logged,
     {
-        control.on_change(|value, _, _| log::info!("changed to {value:?}"))
+        control.on_change(|value, _, _| crate::info!("changed to {:?}", value))
     }
 
     fn chosen<T: Selectable>(item: T, selected: bool) -> bool {

@@ -368,7 +368,7 @@ impl RenderOnce for Slider {
             if next == value {
                 return;
             }
-            log::debug!("slider {id:?}: {next}");
+            crate::debug!("slider {:?}: {}", id, next);
             if let Some(on_change) = &on_change {
                 on_change(next, window, cx);
             }
@@ -477,7 +477,7 @@ impl RenderOnce for RangeSlider {
             if span == (low, high) {
                 return;
             }
-            log::debug!("range slider {id:?}: {span:?}");
+            crate::debug!("range slider {:?}: {:?}", id, span);
             if let Some(on_change) = &on_change {
                 on_change(span, window, cx);
             }

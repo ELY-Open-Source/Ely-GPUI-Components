@@ -2,7 +2,7 @@ use std::{path::PathBuf, rc::Rc};
 
 use gpui::{
     App, ElementId, ImageAssetLoader, ImageSource, IntoElement, ParentElement, RenderOnce,
-    Resource, SharedString, Styled, Window, div, prelude::*,
+    Resource, Styled, Window, div, prelude::*,
 };
 
 use super::{Crop, ImageCropper, cropper::OnCrop};
@@ -132,7 +132,7 @@ impl RenderOnce for ImageUpload {
         let theme = cx.theme();
         let colors = theme.colors.clone();
         let replace = pick.map(|pick| {
-            let what = SharedString::from(format!("image upload {:?}", self.id));
+            let what = ("image upload", self.id.clone());
             Button::new((self.id.clone(), "replace"), "Replace")
                 .size(ControlSize::Sm)
                 .on_click(move |_, window, cx| {

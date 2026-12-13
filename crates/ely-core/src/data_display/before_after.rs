@@ -89,7 +89,7 @@ impl RenderOnce for BeforeAfter {
             move |share: f32, cx: &mut App| {
                 split.update(cx, |split, cx| {
                     split.share = share;
-                    log::debug!("before-after {id:?}: divider at {share:.2}");
+                    crate::debug!("before-after {:?}: divider at {:.2}", id, share);
                     cx.notify();
                 })
             }

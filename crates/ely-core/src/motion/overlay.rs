@@ -153,7 +153,7 @@ impl RenderOnce for LazyLoad {
         let id = self.id.clone();
         IntersectionObserver::new((self.id.clone(), "watch"), move |visible, _, cx| {
             if visible {
-                log::debug!("lazy load {id:?}: in view, building");
+                crate::debug!("lazy load {:?}: in view, building", id);
                 seen.update(cx, |seen, cx| {
                     *seen = true;
                     cx.notify();

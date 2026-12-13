@@ -146,7 +146,9 @@ impl RenderOnce for Sparkline {
                     }
                     match line.build() {
                         Ok(line) => window.paint_path(line, ink),
-                        Err(error) => log::error!("sparkline: the line failed to build: {error:#}"),
+                        Err(_) => {
+                            crate::error!("sparkline: the line failed to build")
+                        }
                     }
                 },
             )

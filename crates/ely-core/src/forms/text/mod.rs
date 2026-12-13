@@ -387,8 +387,9 @@ impl TextInput {
             && self.text.is_char_boundary(range.start)
             && self.text.is_char_boundary(range.end);
         if !fits {
-            log::error!(
-                "text input: no selection {range:?} in {} bytes",
+            crate::error!(
+                "text input: no selection {:?} in {} bytes",
+                range,
                 self.text.len()
             );
             return;
@@ -405,8 +406,10 @@ impl TextInput {
             || !self.text.is_char_boundary(start)
             || !self.text.is_char_boundary(end)
         {
-            return log::error!(
-                "text input: no selection {anchor}..{head} in {} bytes",
+            return crate::error!(
+                "text input: no selection {}..{} in {} bytes",
+                anchor,
+                head,
                 self.text.len()
             );
         }

@@ -62,7 +62,7 @@ pub fn reveal_when_focused(
             if focused && !held {
                 shown.update(cx, |shown, _| *shown = true);
                 if bring_into_view(&scroll, bounds, axis) {
-                    log::info!("scroll: a focused stop came into view");
+                    crate::info!("scroll: a focused stop came into view");
                     window.request_animation_frame();
                 }
             } else if !focused && held {

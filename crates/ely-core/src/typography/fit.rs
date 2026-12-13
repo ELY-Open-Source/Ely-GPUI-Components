@@ -140,8 +140,8 @@ fn overlay(line: SharedString, fit: fn(&str, Pixels, &mut Window) -> String) -> 
                 window,
                 cx,
             );
-            if let Err(error) = painted {
-                log::error!("ellipsis: a cut line failed to paint: {error:#}");
+            if painted.is_err() {
+                crate::error!("ellipsis: a cut line failed to paint");
             }
         },
     )
@@ -248,9 +248,11 @@ impl RenderOnce for EllipsisTooltip {
                         let natural = width_of(&measured, window);
                         let overflow = natural > bounds.size.width;
                         if *cut.read(cx) != overflow {
-                            log::debug!(
-                                "ellipsis tooltip: {natural:?} in {:?}, cut {overflow}",
-                                bounds.size.width
+                            crate::debug!(
+                                "ellipsis tooltip: {:?} in {:?}, cut {}",
+                                natural,
+                                bounds.size.width,
+                                overflow
                             );
                             cut.update(cx, |cut, cx| {
                                 *cut = overflow;

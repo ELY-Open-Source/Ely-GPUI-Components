@@ -100,10 +100,10 @@ pub fn picker_field(
         (state.open, state.anchor, state.inner.clone())
     };
     if open && disabled {
-        log::info!("picker {id:?}: closed when disabled");
+        crate::info!("picker {:?}: closed when disabled", id);
         toggle(&state, false, &trigger, window, cx);
     } else if open && !trigger.is_focused(window) && !inner.contains_focused(window, cx) {
-        log::info!("picker {id:?}: closed on blur");
+        crate::info!("picker {:?}: closed on blur", id);
         state.update(cx, |state, _| state.open = false);
     }
     let open = state.read(cx).open;
@@ -408,7 +408,7 @@ impl RenderOnce for DateRangePicker {
                                         return;
                                     };
                                     let span = ordered(first, date);
-                                    log::info!("date range picker: {} to {}", span.0, span.1);
+                                    crate::info!("date range picker: {} to {}", span.0, span.1);
                                     if let Some(on_change) = &on_change {
                                         on_change(span, window, cx);
                                     }

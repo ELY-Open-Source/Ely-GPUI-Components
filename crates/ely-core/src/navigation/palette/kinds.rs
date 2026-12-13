@@ -159,7 +159,7 @@ impl RenderOnce for CommandPalette {
                     .flat_map(|(_, commands)| commands)
                     .find(|command| command.value == *value);
                 if found.is_none() {
-                    log::error!("command palette {:?}: recent {value} is gone", self.id);
+                    crate::error!("command palette {:?}: a recent command is gone", self.id);
                 }
                 found
             };

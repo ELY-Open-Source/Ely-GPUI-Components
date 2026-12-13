@@ -122,7 +122,7 @@ impl RenderOnce for FloatingToolbar {
                 move |_, _, window, cx| {
                     let now = field.read(cx).bounds_for(from);
                     if now != start {
-                        log::debug!("floating toolbar: the selection moved to {now:?}");
+                        crate::debug!("floating toolbar: the selection moved to {:?}", now);
                         seen.update(cx, |seen, cx| {
                             *seen = now;
                             cx.notify();
@@ -238,7 +238,7 @@ impl RenderOnce for Peek {
                                 .size(ControlSize::Sm)
                                 .tooltip("Close")
                                 .on_click(move |_, window, cx| {
-                                    log::info!("peek {id:?}: closed");
+                                    crate::info!("peek {:?}: closed", id);
                                     close(window, cx)
                                 }),
                         ),

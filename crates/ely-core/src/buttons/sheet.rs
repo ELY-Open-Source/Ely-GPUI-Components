@@ -174,7 +174,7 @@ impl RenderOnce for ActionSheet {
                 let fg = if danger { colors.danger } else { colors.fg };
                 row(("sheet-action", ix).into(), label.clone(), fg, false).on_click(
                     move |_, window, cx| {
-                        log::info!("action sheet: {label}");
+                        crate::info!("action sheet: picked an action");
                         run(window, cx);
                         close(window, cx);
                     },

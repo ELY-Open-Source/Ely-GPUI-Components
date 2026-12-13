@@ -126,7 +126,7 @@ impl RenderOnce for PieMenu {
             .id(self.id.clone())
             .on_mouse_down(MouseButton::Right, move |event, window, cx| {
                 window.prevent_default();
-                log::info!("pie menu: at {:?}", event.position);
+                crate::info!("pie menu: at {:?}", event.position);
                 show(&opener, Some(event.position), cx);
             })
             .children(self.children);
@@ -138,7 +138,7 @@ impl RenderOnce for PieMenu {
         let close: Run = {
             let (state, id) = (state.clone(), self.id.clone());
             Rc::new(move |window, cx| {
-                log::info!("pie menu {id:?}: closed");
+                crate::info!("pie menu {:?}: closed", id);
                 show(&state, None, cx);
                 give_back(&takeover, window, cx);
             })
@@ -153,7 +153,7 @@ impl RenderOnce for PieMenu {
             let (items, close) = (items.clone(), close.clone());
             Rc::new(move |ix, window, cx| {
                 let item = &items[ix];
-                log::info!("pie menu: {}", item.label);
+                crate::info!("pie menu: picked an item");
                 close(window, cx);
                 if let Some(on_click) = &item.on_click {
                     on_click(window, cx);

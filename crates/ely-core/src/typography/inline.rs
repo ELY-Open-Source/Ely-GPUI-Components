@@ -265,11 +265,8 @@ impl Highlight {
                 .build()
             {
                 Ok(found) => found.find_iter(&text).map(|found| found.range()).collect(),
-                Err(error) => {
-                    log::error!(
-                        "highlight: no marks for a {}-byte query: {error}",
-                        query.len()
-                    );
+                Err(_) => {
+                    crate::error!("highlight: no marks for a {}-byte query", query.len());
                     Vec::new()
                 }
             }

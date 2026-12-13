@@ -173,7 +173,7 @@ fn switch_to(handle: AnyWindowHandle, close: &Close, window: &mut Window, cx: &m
         window.activate_window();
         return;
     }
-    if let Err(error) = WindowManager::focus(handle, cx) {
-        log::error!("window switcher: {error:#}");
+    if WindowManager::focus(handle, cx).is_err() {
+        crate::error!("window switcher: focus failed");
     }
 }

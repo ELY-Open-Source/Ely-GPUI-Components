@@ -106,7 +106,7 @@ impl RenderOnce for NavigationMenu {
         }
         let current = marked(state.read(cx), &self.entries);
         if state.read(cx).entry.is_some() && (!focused || current.is_none()) {
-            log::info!("navigation menu {:?}: closed, focused {focused}", self.id);
+            crate::info!("navigation menu {:?}: closed, focused {}", self.id, focused);
             state.update(cx, |open, _| open.entry = None);
         }
         let open = current.filter(|_| focused).map(|(entry, _)| entry);
@@ -125,7 +125,7 @@ impl RenderOnce for NavigationMenu {
                     return;
                 }
                 let value = choice.value.clone();
-                log::info!("navigation menu {id:?}: {value}");
+                crate::info!("navigation menu {:?}: picked an item", id);
                 show(&state, None, cx);
                 if let Some(on_select) = &on_select {
                     on_select(&value, window, cx);

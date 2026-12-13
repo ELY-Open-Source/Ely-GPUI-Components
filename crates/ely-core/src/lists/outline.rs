@@ -124,7 +124,7 @@ impl RenderOnce for Outline {
                     .when(here, |row| row.font_weight(FontWeight::MEDIUM))
                     .hover(|style| style.text_color(colors.fg))
                     .on_click(move |_, window, cx| {
-                        log::info!("outline {id:?}: {key}");
+                        crate::info!("outline {:?}: picked a heading", id);
                         if let Some(select) = &select {
                             select(&key, window, cx);
                         }

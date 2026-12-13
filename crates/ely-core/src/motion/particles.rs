@@ -84,7 +84,7 @@ fn piece(center: Point<Pixels>, side: Pixels, turn: f32, color: Hsla, window: &m
     path.close();
     match path.build() {
         Ok(path) => window.paint_path(path, color),
-        Err(error) => log::error!("confetti: a piece failed to build: {error:#}"),
+        Err(_) => crate::error!("confetti: a piece failed to build"),
     }
 }
 
@@ -411,7 +411,7 @@ fn ring(
     path.close();
     match path.build() {
         Ok(path) => window.paint_path(path, color.opacity(0.12 * (1.0 - t))),
-        Err(error) => log::error!("ripple: the ring failed to build: {error:#}"),
+        Err(_) => crate::error!("ripple: the ring failed to build"),
     }
 }
 

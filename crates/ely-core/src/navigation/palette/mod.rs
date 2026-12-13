@@ -230,7 +230,7 @@ impl Palette {
             let (id, on_pick, close) = (self.id.clone(), self.on_pick, self.on_close.clone());
             Rc::new(move |ix, window, cx| {
                 let value = &values[ix];
-                log::info!("palette {id:?}: picked {value}");
+                crate::info!("palette {:?}: picked a command", id);
                 close(window, cx);
                 if let Some(on_pick) = &on_pick {
                     on_pick(value, window, cx);

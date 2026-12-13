@@ -148,9 +148,9 @@ impl RenderOnce for PivotTable {
             (field(&self.by.0), field(&self.by.1), field(&self.by.2))
         else {
             let (down, across, value) = &self.by;
-            log::error!(
-                "pivot table: {down}, {across} or {value} is not among {:?}",
-                self.fields
+            crate::error!(
+                "pivot table: a field it pivots by is not among its {} fields",
+                self.fields.len()
             );
             return div()
                 .text_size(theme.text_size(TextSize::Sm))

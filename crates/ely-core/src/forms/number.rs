@@ -53,7 +53,7 @@ fn show(
 ) {
     let shown = format::number(value, precision, Separators::EN);
     input.update(cx, |input, cx| input.set_text(shown, cx));
-    log::info!("number input: {value}");
+    crate::info!("number input: {}", value);
     if let Some(on_change) = on_change {
         on_change(value, window, cx);
     }
@@ -108,7 +108,7 @@ fn numeric(id: &ElementId, window: &mut Window, cx: &mut App) -> Entity<Numeric>
                         if let Some(on_clear) = numeric.on_clear.clone()
                             && !numeric.blank
                         {
-                            log::info!("number input: cleared");
+                            crate::info!("number input: cleared");
                             on_clear(window, cx);
                         }
                         return;
@@ -120,7 +120,7 @@ fn numeric(id: &ElementId, window: &mut Window, cx: &mut App) -> Entity<Numeric>
                     if typed == numeric.value || !settled {
                         return;
                     }
-                    log::info!("number input: typed {typed}");
+                    crate::info!("number input: typed {}", typed);
                     numeric.value = typed;
                     if let Some(on_change) = numeric.on_change.clone() {
                         on_change(typed, window, cx);

@@ -190,8 +190,8 @@ impl RenderOnce for TooltipTrigger {
                             cx.notify();
                         })
                     });
-                    if let Err(error) = shown.and_then(|inner| inner) {
-                        log::error!("tooltip: trigger vanished before showing: {error:#}");
+                    if shown.and_then(|inner| inner).is_err() {
+                        crate::error!("tooltip: trigger vanished before showing");
                     }
                 });
                 hover.update(cx, |trigger, _| trigger._pending = Some(task));

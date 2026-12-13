@@ -135,7 +135,7 @@ impl Spreadsheet {
             "a merge runs from its top-left to its bottom-right"
         );
         if to.0 >= self.size.0 || to.1 >= self.size.1 {
-            log::error!("sheet: a merge to {to:?} leaves {:?}; skipped", self.size);
+            crate::error!("sheet: a merge to {:?} leaves {:?}; skipped", to, self.size);
             return self;
         }
         self.merges.push(Merge { from, to });
