@@ -652,3 +652,11 @@ Issue #44: all of `ely-core` logs through its own macros, which take only `Logge
 - Round 1, fc78641a: FAIL. Blockers: a raw `ElementId` can carry a host's name or path, and PathInput now logged one; the macOS share and eye-dropper lines passed an `anyhow::Error` (and a hex `String`) and failed to build; `&'static str` and a string's bytes through the slice impl passed the check. Needs fix: `emit` was a raw entry point, and `Logged` promised nothing about what a custom `Debug` writes.
 - Round 2, 177e7d39: FAIL. Blocker: `forms::choose`, `forms::browse` and `system_zone` took a word from their caller and logged it. Needs fix: a derived `Debug` on an enum bypassed a `Logged` field's `show`; the CHANGELOG claimed more than the compiler enforces. Resolved: ids write as a hash through every wrapper, slices take only `Listed` numbers and sizes, clippy refuses `emit` outside `logged_at!`, the macOS lines carry no text.
 - Round 3, 6c9442da: FAIL on the CHANGELOG line alone; both code findings resolved (the three functions take no word to log, `show` has no default, `logged_enum!` lists unit variants, `Spot` writes its fields through `show`). The writer's narrowed line came after the round, in 3b48cad7, and is not reviewed: the item stays open on it.
+
+## T97, 2026-12-13
+
+T96a's renamed log lines failed the shipped-copy test on CI.
+
+- Round 1, cb4f9818: FAIL. The skip list named the four macros, so a tooltip whose text names one went unscanned.
+- Round 2, 3972d051: FAIL. The line was cut at the first macro name, inside a string too, so `.tooltip("crate::info!(this) records …")` lost its words.
+- Round 3, a54ba1a2: FAIL. The quote count read a `'"'` character literal and a string ending in an escaped backslash wrongly. Marked [!]; the version pushed after it, at the reviewer's suggestion, skips only a line that starts with an Ely log call and is not reviewed.

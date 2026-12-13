@@ -94,32 +94,18 @@ fn shipped_components_show_no_fixed_english() {
     let mut found = Vec::new();
     for (path, source) in SHIPPED {
         let code = source.split("#[cfg(test)]").next().unwrap_or(source);
-        for (no, whole) in code.lines().enumerate() {
-            // A log call's own text is not shown: the scan reads what comes before it.
+        for (no, line) in code.lines().enumerate() {
+            // A line that starts with an Ely log call is a log line, as one with `log::` is.
             let logs = [
                 "crate::info!(",
                 "crate::debug!(",
                 "crate::warn!(",
                 "crate::error!(",
             ];
-            // A call counts outside a string: after an even number of unescaped quotes.
-            let in_code = |at: usize| {
-                let before = &whole.as_bytes()[..at];
-                let quotes = (0..at).filter(|&ix| before[ix] == b'"');
-                quotes
-                    .filter(|&ix| ix == 0 || before[ix - 1] != b'\\')
-                    .count()
-                    % 2
-                    == 0
-            };
-            let line = (logs.iter())
-                .flat_map(|call| whole.match_indices(call).map(|(at, _)| at))
-                .filter(|&at| in_code(at))
-                .min()
-                .map_or(whole, |at| &whole[..at]);
+            let logged = logs.iter().any(|call| line.trim_start().starts_with(call));
             let checks = ["assert", "panic!", "log::", ".expect(", "debug_selector"];
             let comment = line.trim_start().starts_with("//");
-            if comment || checks.iter().any(|check| line.contains(check)) {
+            if comment || logged || checks.iter().any(|check| line.contains(check)) {
                 continue;
             }
             let literals = |calls: &[&str]| -> Vec<&str> {
@@ -150,7 +136,7 @@ fn shipped_components_show_no_fixed_english() {
                     literal.starts_with(char::is_uppercase) || !line.trim().starts_with('"')
                 });
             if english.count() > 0 {
-                found.push(format!("{path}:{}: {}", no + 1, whole.trim()));
+                found.push(format!("{path}:{}: {}", no + 1, line.trim()));
             }
         }
     }
