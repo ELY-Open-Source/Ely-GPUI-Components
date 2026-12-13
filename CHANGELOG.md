@@ -4,6 +4,7 @@ What changes for an app built on Ely, newest first. An entry names the crates it
 
 ## Unreleased
 
+- `ely-core`: log lines no longer include host-supplied or user-typed text (labels, titles, values, keys, queries, paths, cell text, or foreign error messages), recording only structural values such as component ids, indices, counts, lengths, numbers, dates, and enums (enforced at compile time inside `ely-core`; other crates follow). Issue #44.
 - `ely-editor`: in the find box, the replace field starts at the query field's left edge when the fold button is shown; it had started 4 px left.
 - `ely-core`: `Dialog::close_button(true)` draws the close X in a non-fullscreen card's heading, as a fullscreen dialog already does; off by default.
 - `ely-core`: `Dialog::width` and `Dialog::height` size its card; the theme's dialog width and the content's height stay the defaults, both capped to the window. A fixed height makes the body take the space left by the title and actions and scroll inside it.
