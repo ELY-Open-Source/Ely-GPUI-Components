@@ -46,6 +46,9 @@ pub struct Dialog {
     enter: Option<OnEnter>,
     scrim_closes: bool,
     fullscreen: bool,
+    width: Option<Pixels>,
+    height: Option<Pixels>,
+    close_button: bool,
     first: Option<FocusHandle>,
     on_close: Run,
 }
@@ -66,6 +69,9 @@ impl Dialog {
             enter: None,
             scrim_closes: true,
             fullscreen: false,
+            width: None,
+            height: None,
+            close_button: false,
             first: None,
             on_close: Rc::new(on_close),
         }
@@ -91,8 +97,30 @@ impl Dialog {
     }
 
     /// Fills the window below its title bar, under a bar with the title and a close button.
+    ///
+    /// A width or height set with [`Self::width`] or [`Self::height`] is ignored.
     pub fn fullscreen(mut self) -> Self {
         self.fullscreen = true;
+        self
+    }
+
+    /// The card's width; the theme's dialog width by default, capped to the window.
+    pub fn width(mut self, width: impl Into<Pixels>) -> Self {
+        self.width = Some(width.into());
+        self
+    }
+
+    /// The card's height; sized to its content by default, capped to the window.
+    ///
+    /// A fixed height makes the body take the space left by the title and actions and scroll inside it.
+    pub fn height(mut self, height: impl Into<Pixels>) -> Self {
+        self.height = Some(height.into());
+        self
+    }
+
+    /// Draws the close X in the heading of a card that is not fullscreen; off by default.
+    pub fn close_button(mut self, close_button: bool) -> Self {
+        self.close_button = close_button;
         self
     }
 
@@ -190,6 +218,13 @@ impl RenderOnce for Dialog {
             (field, build(close.clone()))
         });
         let (escape, dismiss, button) = (close.clone(), close.clone(), close);
+        let close_icon = self.close_button.then(|| {
+            let button = button.clone();
+            IconButton::new((self.id.clone(), "close"), IconName::X)
+                .variant(ButtonVariant::Ghost)
+                .tooltip(i18n::text(cx, "dialog.close", &[]))
+                .on_click(move |_, window, cx| button(window, cx))
+        });
         let fullscreen = self.fullscreen;
         let card = if fullscreen {
             div()
@@ -235,11 +270,28 @@ impl RenderOnce for Dialog {
                 }))
         } else {
             let margin = theme.titlebar_height().to_pixels(window.rem_size());
+            let viewport = window.viewport_size();
+            let max_width = viewport.width - margin * 2.0;
+            let max_height = viewport.height - margin * 2.0;
+            let head = div()
+                .flex()
+                .items_start()
+                .justify_between()
+                .gap_4()
+                .child(heading)
+                .children(close_icon);
+            let width = self
+                .width
+                .unwrap_or_else(|| theme.dialog_width().to_pixels(window.rem_size()))
+                .min(max_width);
+            let height = self.height.map(|height| height.min(max_height));
+            let fixed_height = height.is_some();
             let body = (!self.body.is_empty()).then(|| {
                 div()
                     .id((self.id.clone(), "body"))
                     .min_h_0()
                     .overflow_y_scroll()
+                    .when(fixed_height, |body| body.flex_1())
                     .child(div().flex().flex_col().gap_5().children(self.body))
             });
             div()
@@ -247,15 +299,17 @@ impl RenderOnce for Dialog {
                 .flex()
                 .flex_col()
                 .gap_5()
-                .w(theme.dialog_width())
-                .max_h(window.viewport_size().height - margin * 2.0)
+                .w(width)
+                .max_w(max_width)
+                .max_h(max_height)
+                .when_some(height, |card, height| card.h(height))
                 .p_6()
                 .rounded(theme.radius(Radius::Xl))
                 .bg(colors.overlay)
                 .border_1()
                 .border_color(colors.border)
                 .shadow(theme.elevation(Elevation::Modal))
-                .child(heading)
+                .child(head)
                 .children(body)
                 .children(actions)
         };

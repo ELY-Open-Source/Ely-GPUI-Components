@@ -25,6 +25,7 @@ enum Open {
     Prompt,
     Tall,
     Nested,
+    Closable,
 }
 
 /// A popover, a hover card and one dialog at a time, recording what they do.
@@ -128,6 +129,11 @@ impl Render for Stage {
                     let text = format!("sent {text}");
                     sent.update(cx, |stage, _| stage.log.push(text));
                 })
+                .into_any_element(),
+            Open::Closable => Dialog::new("closable", "Closable", shut)
+                .width(px(720.0))
+                .height(px(480.0))
+                .close_button(true)
                 .into_any_element(),
             Open::Tall => Dialog::new("tall", "Tall", shut)
                 .child(div().relative().h(px(2000.0)).child({
@@ -507,6 +513,63 @@ fn a_tall_dialog_body_keeps_its_height_and_scrolls(cx: &mut TestAppContext) {
 #[should_panic(expected = "an icon is for its own button")]
 fn a_popover_opened_by_its_owner_takes_no_icon() {
     let _ = Popover::with_opener("own", |_| div(), |_, _, _| div()).icon(IconName::Clock);
+}
+
+/// A dialog sized by its owner.
+struct Sized {
+    body: Rc<Cell<Bounds<Pixels>>>,
+}
+
+impl Render for Sized {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let body = self.body.clone();
+        div().size_full().child(
+            Dialog::new("sized", "Sized", |_, _| {})
+                .width(px(720.0))
+                .height(px(480.0))
+                .child(canvas(move |bounds, _, _| body.set(bounds), |_, _, _, _| {}).h(px(40.0))),
+        )
+    }
+}
+
+#[gpui::test]
+fn a_close_button_closes_a_sized_dialog(cx: &mut TestAppContext) {
+    let (view, cx) = stage(cx);
+    cx.update(|_, cx| Theme::update(cx, |theme| theme.reduced_motion = true));
+    show(&view, Open::Closable, cx);
+    std::thread::sleep(Duration::from_millis(2));
+    cx.executor().advance_clock(Duration::from_millis(2));
+    settle(cx);
+    let (size, width, height, button) = cx.update(|window, cx| {
+        let (theme, rem) = (cx.theme(), window.rem_size());
+        (
+            window.viewport_size(),
+            px(720.0),
+            px(480.0),
+            theme.control_height(ControlSize::Md).to_pixels(rem),
+        )
+    });
+    let x = size.width / 2.0 + width / 2.0 - px(24.0) - button / 2.0;
+    let y = size.height / 2.0 - height / 2.0 + px(24.0) + button / 2.0;
+    click(f32::from(x), f32::from(y), cx);
+    assert!(
+        view.read_with(cx, |stage, _| stage.open.is_none()),
+        "the close button closes the dialog"
+    );
+}
+
+#[gpui::test]
+fn a_sized_dialog_keeps_its_card_size(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    let body = Rc::new(Cell::new(Bounds::default()));
+    let measure = body.clone();
+    let (_, cx) = cx.add_window_view(|_, _| Sized { body: measure });
+    cx.run_until_parked();
+    assert_eq!(
+        body.get().size.width,
+        px(720.0) - px(48.0) - px(2.0),
+        "the body fills the card inside its padding and border"
+    );
 }
 
 /// A dialog open from the first frame.
