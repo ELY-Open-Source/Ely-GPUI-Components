@@ -644,3 +644,11 @@ PRs #41 (DiffViewer display toggles), #42 (Dialog size and close button) and #43
 - Round 1, 43ed59fe: T93 FAIL, the hunk-header render test never checked headers and the fixture set every flag itself, so the defaults test skipped the constructor; two unrelated `let` moves. T94 FAIL, blocker: a wrapping title kept its full width beside the new X and pushed it out of a narrow card; no test held a capped size or a fixed-height body that scrolls. T95 PASS.
 - Round 2, 65ed2eb9: T93 PASS, a selector on the hunk header row, optional fixture flags, the `place` move reverted; two mutations fail. T94 FAIL, the fixed-height test never scrolled the body.
 - Round 3, 101ea211: T94 PASS, the test scrolls the body 300 px; a clipping mutation fails it.
+
+## T96a, 2026-12-13
+
+Issue #44: all of `ely-core` logs through its own macros, which take only `Logged` values; clippy bans `log`'s macros there.
+
+- Round 1, fc78641a: FAIL. Blockers: a raw `ElementId` can carry a host's name or path, and PathInput now logged one; the macOS share and eye-dropper lines passed an `anyhow::Error` (and a hex `String`) and failed to build; `&'static str` and a string's bytes through the slice impl passed the check. Needs fix: `emit` was a raw entry point, and `Logged` promised nothing about what a custom `Debug` writes.
+- Round 2, 177e7d39: FAIL. Blocker: `forms::choose`, `forms::browse` and `system_zone` took a word from their caller and logged it. Needs fix: a derived `Debug` on an enum bypassed a `Logged` field's `show`; the CHANGELOG claimed more than the compiler enforces. Resolved: ids write as a hash through every wrapper, slices take only `Listed` numbers and sizes, clippy refuses `emit` outside `logged_at!`, the macOS lines carry no text.
+- Round 3, 6c9442da: FAIL on the CHANGELOG line alone; both code findings resolved (the three functions take no word to log, `show` has no default, `logged_enum!` lists unit variants, `Spot` writes its fields through `show`). The writer's narrowed line came after the round, in 3b48cad7, and is not reviewed: the item stays open on it.
