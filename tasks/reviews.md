@@ -636,3 +636,11 @@ The ELYTerminal issue naming ely-gpui-pre 574a5d65.
 
 - Round 1, the draft: FAIL. `wayland.rs` lies beside the `wayland/` folder; the input loss is ElyOffice #220's, where `Cua-Agent-2` replaced both slots, not every setup's; the limit is the first seat at a supported version.
 - Round 2: PASS. Opened as ELYTerminal#157.
+
+## T93–T95, 2026-12-13
+
+PRs #41 (DiffViewer display toggles), #42 (Dialog size and close button) and #43 (find box replace field), merged together.
+
+- Round 1, 43ed59fe: T93 FAIL, the hunk-header render test never checked headers and the fixture set every flag itself, so the defaults test skipped the constructor; two unrelated `let` moves. T94 FAIL, blocker: a wrapping title kept its full width beside the new X and pushed it out of a narrow card; no test held a capped size or a fixed-height body that scrolls. T95 PASS.
+- Round 2, 65ed2eb9: T93 PASS, a selector on the hunk header row, optional fixture flags, the `place` move reverted; two mutations fail. T94 FAIL, the fixed-height test never scrolled the body.
+- Round 3, 101ea211: T94 PASS, the test scrolls the body 300 px; a clipping mutation fails it.
