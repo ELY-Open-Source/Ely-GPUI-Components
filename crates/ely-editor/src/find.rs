@@ -282,6 +282,7 @@ impl RenderOnce for FindWidget {
                     }))
                     .child(
                         div()
+                            .debug_selector(|| "find-query-field".into())
                             .flex_1()
                             .min_w_0()
                             .child(Input::new(&self.find).size(ControlSize::Sm)),
@@ -348,10 +349,15 @@ impl RenderOnce for FindWidget {
                 let (one, all) = (self.on_replace.clone(), self.on_replace.clone());
                 row()
                     .when(self.on_toggle_replace.is_some(), |row| {
-                        row.pl(theme.control_height(ControlSize::Sm))
+                        row.child(
+                            div()
+                                .flex_shrink_0()
+                                .w(theme.control_height(ControlSize::Sm)),
+                        )
                     })
                     .child(
                         div()
+                            .debug_selector(|| "find-replace-field".into())
                             .flex_1()
                             .min_w_0()
                             .child(Input::new(field).size(ControlSize::Sm)),
