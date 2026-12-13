@@ -7,6 +7,7 @@ use super::DiffViewer;
 
 mod colors;
 mod commit;
+mod display;
 mod folds;
 mod no_newline;
 mod picking;

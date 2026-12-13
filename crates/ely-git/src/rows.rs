@@ -41,20 +41,29 @@ pub(super) enum Shown {
     Fold(Fold),
 }
 
-/// `closable` keeps the row of a stretch shown in full, so it can fold again.
-pub(super) fn shown(
-    stretches: &[Stretch],
-    layout: DiffLayout,
-    open: &[usize],
-    closable: bool,
-) -> Vec<Shown> {
+/// What the viewer draws: its layout, folds and display rows.
+pub(super) struct ShownOptions<'a> {
+    pub layout: DiffLayout,
+    pub open: &'a [usize],
+    /// Keeps the row of a stretch shown in full, so it can fold again.
+    pub closable: bool,
+    pub notes: bool,
+    /// Fold rows and their controls; off expands every folded stretch.
+    pub folds: bool,
+    pub headers: bool,
+}
+
+/// The rows of `stretches`, in reading order.
+pub(super) fn shown(stretches: &[Stretch], view: ShownOptions<'_>) -> Vec<Shown> {
     let mut rows = Vec::new();
     for (ix, stretch) in stretches.iter().enumerate() {
         match stretch {
             Stretch::Hunk { header, lines } => {
-                rows.push(Shown::Header(ix, header.clone()));
+                if view.headers {
+                    rows.push(Shown::Header(ix, header.clone()));
+                }
                 let at = |line: usize| ((ix, line), lines[line].clone());
-                match layout {
+                match view.layout {
                     DiffLayout::Unified => rows.extend((0..lines.len()).map(|line| {
                         let (place, line) = at(line);
                         Shown::Line(place, line)
@@ -67,29 +76,23 @@ pub(super) fn shown(
                 }
             }
             Stretch::Folded(lines) => {
-                let expanded = open.contains(&ix);
-                if !expanded || closable {
-                    let fold = Fold {
+                // Without controls every stretch reads as open, so no context hides.
+                let expanded = view.open.contains(&ix) || !view.folds;
+                if view.folds && (!expanded || view.closable) {
+                    rows.push(Shown::Fold(Fold {
                         stretch: ix,
                         count: lines.len(),
-                        expanded,
-                    };
-                    rows.push(Shown::Fold(fold));
+                        expanded: view.open.contains(&ix),
+                    }));
                 }
                 if expanded {
-                    rows.extend(lines.iter().enumerate().map(|(at, line)| {
-                        let place = (ix, at);
-                        match layout {
-                            DiffLayout::Unified => Shown::Line(place, line.clone()),
-                            DiffLayout::Split => Shown::Pair(
-                                Some((place, line.clone())),
-                                Some((place, line.clone())),
-                            ),
-                        }
-                    }));
+                    unchanged_rows(&mut rows, ix, lines, view.layout);
                 }
             }
         }
+    }
+    if !view.notes {
+        return rows;
     }
     // A line that ended without a line end is said after it.
     let mut noted = Vec::with_capacity(rows.len());
@@ -108,6 +111,18 @@ pub(super) fn shown(
         }
     }
     noted
+}
+
+fn unchanged_rows(rows: &mut Vec<Shown>, stretch: usize, lines: &[DiffLine], layout: DiffLayout) {
+    rows.extend(lines.iter().enumerate().map(|(at, line)| {
+        let place = (stretch, at);
+        match layout {
+            DiffLayout::Unified => Shown::Line(place, line.clone()),
+            DiffLayout::Split => {
+                Shown::Pair(Some((place, line.clone())), Some((place, line.clone())))
+            }
+        }
+    }));
 }
 
 /// The wash behind a line, and behind its changed words.

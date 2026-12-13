@@ -366,13 +366,16 @@ pub fn ely_git::DiffStat::into_any_element(self) -> gpui::element::AnyElement
 pub fn ely_git::DiffStat::into_element(self) -> Self::Element
 pub fn ely_git::DiffStat::new(usize, usize) -> Self
 pub fn ely_git::DiffStat::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
+pub fn ely_git::DiffViewer::fold_controls(self, bool) -> Self
 pub fn ely_git::DiffViewer::from_stretches(impl core::convert::Into<gpui::window::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, alloc::rcs::rc::Rc<alloc::vec::Vec<ely_git::Stretch>>) -> Self
 pub fn ely_git::DiffViewer::headless(self) -> Self
 pub fn ely_git::DiffViewer::hunk_action(self, impl core::convert::Into<gpui_shared_string::SharedString>, impl core::ops::function::Fn(usize, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
+pub fn ely_git::DiffViewer::hunk_headers(self, bool) -> Self
 pub fn ely_git::DiffViewer::into_any_element(self) -> gpui::element::AnyElement
 pub fn ely_git::DiffViewer::into_element(self) -> Self::Element
 pub fn ely_git::DiffViewer::layout(self, ely_git::DiffLayout) -> Self
 pub fn ely_git::DiffViewer::new(impl core::convert::Into<gpui::window::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, &str, &str) -> Self
+pub fn ely_git::DiffViewer::no_newline_note(self, bool) -> Self
 pub fn ely_git::DiffViewer::on_close(self, impl core::ops::function::Fn(usize, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
 pub fn ely_git::DiffViewer::on_layout(self, impl core::ops::function::Fn(ely_git::DiffLayout, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
 pub fn ely_git::DiffViewer::on_line(self, impl core::ops::function::Fn(ely_git::Place, bool, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self

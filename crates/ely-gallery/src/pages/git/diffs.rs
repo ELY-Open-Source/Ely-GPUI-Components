@@ -1,14 +1,15 @@
 use std::rc::Rc;
 
 use ely_gpui_component::{
+    buttons::{ToggleButton, ToggleItem},
     git::{ConflictResolver, DiffLayout, DiffViewer, Take, ThreeWayMerge, regions},
     theme::{ActiveTheme, Radius},
 };
-use gpui::{App, IntoElement, ParentElement, SharedString, Styled, Window, div, px};
+use gpui::{App, Div, IntoElement, ParentElement, SharedString, Styled, Window, div, px};
 
 use crate::{
     probe::probe,
-    ui::{keep, section, set},
+    ui::{keep, row, section, set},
 };
 
 const OLD: &str = r#"use std::collections::HashMap;
@@ -79,31 +80,98 @@ impl Palette {
 const ENDED: &str = "fn main() {\n    println!(\"Hello, world!\");\n}\n";
 const UNENDED: &str = "fn main() {\n    println!(\"Hello, world!\");\n}";
 
+const DISPLAY_OLD: &str = r#"use std::collections::HashMap;
+
+pub struct Palette {
+    colors: HashMap<String, Color>,
+    fallback: Color,
+}
+
+impl Palette {
+    pub fn is_empty(&self) -> bool {
+        self.colors.is_empty()
+    }
+
+    pub fn len(&self) -> usize {
+        self.colors.len()
+    }
+
+    pub fn remove(&mut self, name: &str) -> Option<Color> {
+        self.colors.remove(name)
+    }
+
+    pub fn contains(&self, name: &str) -> bool {
+        self.colors.contains_key(name)
+    }
+
+    pub fn lookup(&self, name: &str) -> Color {
+        self.colors[name]
+    }
+
+    pub fn clear(&mut self) {
+        self.colors.clear();
+    }
+}
+"#;
+
+const DISPLAY_NEW: &str = r#"use std::collections::BTreeMap;
+
+pub struct Palette {
+    colors: BTreeMap<String, Color>,
+    fallback: Color,
+}
+
+impl Palette {
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    pub fn len(&self) -> usize {
+        self.colors.len()
+    }
+
+    pub fn remove(&mut self, name: &str) -> Option<Color> {
+        self.colors.remove(name)
+    }
+
+    pub fn contains(&self, name: &str) -> bool {
+        self.colors.contains_key(name)
+    }
+
+    pub fn lookup(&self, name: &str) -> Color {
+        self.colors.get(name).copied().unwrap_or(self.fallback)
+    }
+
+    pub fn reset(&mut self) {
+        self.colors.clear();
+    }
+}"#;
+
+fn framed(viewer: DiffViewer, cx: &App) -> Div {
+    let theme = cx.theme();
+    div()
+        .w(px(840.))
+        .rounded(theme.radius(Radius::Md))
+        .border_1()
+        .border_color(theme.colors.border)
+        .overflow_hidden()
+        .child(viewer)
+}
+
 pub fn viewer(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
     let layout = keep("git-layout", || DiffLayout::Unified, window, cx);
     let open = keep("git-open", Vec::<usize>::new, window, cx);
     let (now_layout, now_open) = (*layout.read(cx), open.read(cx).clone());
     let (flip, reflip, unfold, collapse) =
         (layout.clone(), layout.clone(), open.clone(), open.clone());
-    let theme = cx.theme();
-    // A viewer in the story's frame.
-    let frame = |viewer: DiffViewer| {
-        div()
-            .w(px(840.))
-            .rounded(theme.radius(Radius::Md))
-            .border_1()
-            .border_color(theme.colors.border)
-            .overflow_hidden()
-            .child(viewer)
-    };
-    section(
+    let inline = section(
         "DiffViewer / InlineDiff",
         "One file's changes, unified or side by side: each change in its context with old and new numbers, the words that changed washed, the stretches between folded until pressed. A file whose last line has no line end says so under it. InlineDiff inside an editor is CodeEditor::set_diff.",
         cx,
     )
     .child(probe(
         "git-diff",
-        frame(
+        framed(
             DiffViewer::new("git-diff", "src/palette.rs", OLD, NEW)
                 .layout(now_layout)
                 .open(now_open)
@@ -118,17 +186,90 @@ pub fn viewer(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
                     next.retain(|open| *open != stretch);
                     set(&collapse, next, cx)
                 }),
+            cx,
         )
         .h(px(360.)),
     ))
     .child(probe(
         "git-diff-unended",
-        frame(
+        framed(
             DiffViewer::new("git-diff-unended", "src/main.rs", ENDED, UNENDED)
                 .layout(now_layout)
                 .on_layout(move |next, _, cx| set(&reflip, next, cx)),
+            cx,
         )
         .h(px(160.)),
+    ));
+    div().child(inline).child(display(window, cx))
+}
+
+fn display(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
+    let note = keep("git-display-note-state", || true, window, cx);
+    let controls = keep("git-display-controls-state", || true, window, cx);
+    let headers = keep("git-display-headers-state", || true, window, cx);
+    let open = keep("git-display-open-state", Vec::<usize>::new, window, cx);
+    let (note_now, controls_now, headers_now) =
+        (*note.read(cx), *controls.read(cx), *headers.read(cx));
+    let open_now = open.read(cx).clone();
+    let (note_toggle, controls_toggle, headers_toggle) =
+        (note.clone(), controls.clone(), headers.clone());
+    let (unfold, collapse) = (open.clone(), open.clone());
+    section(
+        "DiffViewer / Display",
+        "Each display part on its own: the no-newline note, fold rows and their controls, and the hunk headers. The default keeps every part as the viewer draws it today.",
+        cx,
+    )
+    .child(probe(
+        "git-diff-display-controls",
+        row()
+            .w(px(840.))
+            .child(
+                ToggleButton::new(
+                    "git-display-note",
+                    ToggleItem::new("note").label("No-newline note"),
+                    note_now,
+                )
+                .on_toggle(move |on, _, cx| set(&note_toggle, on, cx)),
+            )
+            .child(
+                ToggleButton::new(
+                    "git-display-controls",
+                    ToggleItem::new("controls").label("Fold controls"),
+                    controls_now,
+                )
+                .on_toggle(move |on, _, cx| set(&controls_toggle, on, cx)),
+            )
+            .child(
+                ToggleButton::new(
+                    "git-display-headers",
+                    ToggleItem::new("headers").label("Hunk headers"),
+                    headers_now,
+                )
+                .on_toggle(move |on, _, cx| set(&headers_toggle, on, cx)),
+            )
+    ))
+    .child(probe(
+        "git-diff-display",
+        framed(
+            DiffViewer::new("git-diff-display", "src/palette.rs", DISPLAY_OLD, DISPLAY_NEW)
+                .layout(DiffLayout::Unified)
+                .no_newline_note(note_now)
+                .fold_controls(controls_now)
+                .hunk_headers(headers_now)
+                .open(open_now)
+                .on_open(move |stretch, _, cx| {
+                    let mut next = unfold.read(cx).clone();
+                    next.push(stretch);
+                    set(&unfold, next, cx)
+                })
+                .on_close(move |stretch, _, cx| {
+                    let mut next = collapse.read(cx).clone();
+                    next.retain(|open| *open != stretch);
+                    set(&collapse, next, cx)
+                }),
+            cx,
+        )
+        .h(px(620.)),
     ))
 }
 
