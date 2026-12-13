@@ -102,8 +102,19 @@ fn shipped_components_show_no_fixed_english() {
                 "crate::warn!(",
                 "crate::error!(",
             ];
+            // A call counts outside a string: after an even number of unescaped quotes.
+            let in_code = |at: usize| {
+                let before = &whole.as_bytes()[..at];
+                let quotes = (0..at).filter(|&ix| before[ix] == b'"');
+                quotes
+                    .filter(|&ix| ix == 0 || before[ix - 1] != b'\\')
+                    .count()
+                    % 2
+                    == 0
+            };
             let line = (logs.iter())
-                .filter_map(|call| whole.find(call))
+                .flat_map(|call| whole.match_indices(call).map(|(at, _)| at))
+                .filter(|&at| in_code(at))
                 .min()
                 .map_or(whole, |at| &whole[..at]);
             let checks = ["assert", "panic!", "log::", ".expect(", "debug_selector"];
