@@ -94,18 +94,19 @@ fn shipped_components_show_no_fixed_english() {
     let mut found = Vec::new();
     for (path, source) in SHIPPED {
         let code = source.split("#[cfg(test)]").next().unwrap_or(source);
-        for (no, line) in code.lines().enumerate() {
-            let checks = [
-                "assert",
-                "panic!",
-                "log::",
-                "crate::info!",
-                "crate::debug!",
-                "crate::warn!",
-                "crate::error!",
-                ".expect(",
-                "debug_selector",
+        for (no, whole) in code.lines().enumerate() {
+            // A log call's own text is not shown: the scan reads what comes before it.
+            let logs = [
+                "crate::info!(",
+                "crate::debug!(",
+                "crate::warn!(",
+                "crate::error!(",
             ];
+            let line = (logs.iter())
+                .filter_map(|call| whole.find(call))
+                .min()
+                .map_or(whole, |at| &whole[..at]);
+            let checks = ["assert", "panic!", "log::", ".expect(", "debug_selector"];
             let comment = line.trim_start().starts_with("//");
             if comment || checks.iter().any(|check| line.contains(check)) {
                 continue;
@@ -138,7 +139,7 @@ fn shipped_components_show_no_fixed_english() {
                     literal.starts_with(char::is_uppercase) || !line.trim().starts_with('"')
                 });
             if english.count() > 0 {
-                found.push(format!("{path}:{}: {}", no + 1, line.trim()));
+                found.push(format!("{path}:{}: {}", no + 1, whole.trim()));
             }
         }
     }
