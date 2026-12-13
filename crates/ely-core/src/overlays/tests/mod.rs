@@ -515,21 +515,120 @@ fn a_popover_opened_by_its_owner_takes_no_icon() {
     let _ = Popover::with_opener("own", |_| div(), |_, _, _| div()).icon(IconName::Clock);
 }
 
-/// A dialog sized by its owner.
+/// A dialog sized by its owner, measuring its body and its one action.
 struct Sized {
+    title: &'static str,
+    width: Pixels,
+    height: Option<Pixels>,
+    tall: bool,
     body: Rc<Cell<Bounds<Pixels>>>,
+    action: Rc<Cell<Bounds<Pixels>>>,
+    closed: Rc<Cell<bool>>,
+}
+
+impl Sized {
+    fn new(width: f32, height: Option<f32>) -> Self {
+        Self {
+            title: "Sized",
+            width: px(width),
+            height: height.map(px),
+            tall: false,
+            body: Rc::default(),
+            action: Rc::default(),
+            closed: Rc::default(),
+        }
+    }
 }
 
 impl Render for Sized {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        let body = self.body.clone();
-        div().size_full().child(
-            Dialog::new("sized", "Sized", |_, _| {})
-                .width(px(720.0))
-                .height(px(480.0))
-                .child(canvas(move |bounds, _, _| body.set(bounds), |_, _, _, _| {}).h(px(40.0))),
-        )
+        let (body, action, closed) = (self.body.clone(), self.action.clone(), self.closed.clone());
+        let mut dialog =
+            Dialog::new("sized", self.title, move |_, _| closed.set(true))
+                .width(self.width)
+                .close_button(true)
+                .child(
+                    canvas(move |bounds, _, _| body.set(bounds), |_, _, _, _| {})
+                        .h(px(if self.tall { 2000.0 } else { 40.0 })),
+                )
+                .action(move |_| {
+                    canvas(move |bounds, _, _| action.set(bounds), |_, _, _, _| {})
+                        .w(px(80.0))
+                        .h(px(32.0))
+                });
+        if let Some(height) = self.height {
+            dialog = dialog.height(height);
+        }
+        div().size_full().child(dialog)
     }
+}
+
+/// Opens `sized` with motion held still and returns the viewport, the window margin and the button size.
+fn open_sized(
+    sized: Sized,
+    cx: &mut TestAppContext,
+) -> (gpui::Size<Pixels>, Pixels, Pixels, &mut VisualTestContext) {
+    cx.update(|cx| {
+        Theme::init(cx);
+        Theme::update(cx, |theme| theme.reduced_motion = true);
+    });
+    let (_, cx) = cx.add_window_view(|_, _| sized);
+    std::thread::sleep(Duration::from_millis(2));
+    cx.executor().advance_clock(Duration::from_millis(2));
+    settle(cx);
+    let (size, margin, button) = cx.update(|window, cx| {
+        let (theme, rem) = (cx.theme(), window.rem_size());
+        (
+            window.viewport_size(),
+            theme.titlebar_height().to_pixels(rem),
+            theme.control_height(ControlSize::Md).to_pixels(rem),
+        )
+    });
+    (size, margin, button, cx)
+}
+
+#[gpui::test]
+fn a_long_title_keeps_the_close_button_in_a_narrow_card(cx: &mut TestAppContext) {
+    let mut sized = Sized::new(240.0, Some(300.0));
+    sized.title = "A title long enough to wrap onto more than one line of a narrow card";
+    let closed = sized.closed.clone();
+    let (size, _, button, cx) = open_sized(sized, cx);
+    let x = size.width / 2.0 + px(120.0) - px(24.0) - button / 2.0;
+    let y = size.height / 2.0 - px(150.0) + px(24.0) + button / 2.0;
+    click(f32::from(x), f32::from(y), cx);
+    assert!(
+        closed.get(),
+        "the close button stays at the card's right edge"
+    );
+}
+
+#[gpui::test]
+fn a_dialog_larger_than_the_window_is_capped_to_it(cx: &mut TestAppContext) {
+    let sized = Sized::new(5000.0, Some(5000.0));
+    let (body, action) = (sized.body.clone(), sized.action.clone());
+    let (size, margin, _, _) = open_sized(sized, cx);
+    assert_eq!(
+        body.get().size.width,
+        size.width - margin * 2.0 - px(48.0) - px(2.0),
+        "the card is as wide as the window allows"
+    );
+    assert!(
+        action.get().bottom() <= size.height - margin - px(24.0),
+        "the card is as tall as the window allows, its actions inside it"
+    );
+}
+
+#[gpui::test]
+fn a_fixed_height_body_scrolls_inside_the_card(cx: &mut TestAppContext) {
+    let mut sized = Sized::new(480.0, Some(300.0));
+    sized.tall = true;
+    let action = sized.action.clone();
+    let (size, _, _, _) = open_sized(sized, cx);
+    let bottom = size.height / 2.0 + px(150.0) - px(24.0);
+    assert!(
+        action.get().bottom() <= bottom && action.get().size.height == px(32.0),
+        "a 2000 px body scrolls and leaves the actions inside a 300 px card"
+    );
 }
 
 #[gpui::test]
@@ -560,11 +659,9 @@ fn a_close_button_closes_a_sized_dialog(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn a_sized_dialog_keeps_its_card_size(cx: &mut TestAppContext) {
-    cx.update(Theme::init);
-    let body = Rc::new(Cell::new(Bounds::default()));
-    let measure = body.clone();
-    let (_, cx) = cx.add_window_view(|_, _| Sized { body: measure });
-    cx.run_until_parked();
+    let sized = Sized::new(720.0, Some(480.0));
+    let body = sized.body.clone();
+    let _ = open_sized(sized, cx);
     assert_eq!(
         body.get().size.width,
         px(720.0) - px(48.0) - px(2.0),

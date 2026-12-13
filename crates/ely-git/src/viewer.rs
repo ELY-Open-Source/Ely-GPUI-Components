@@ -447,6 +447,7 @@ impl RenderOnce for DiffViewer {
                                         .on_click(move |_, window, cx| run(stretch, window, cx))
                                 });
                                 row.id(ix)
+                                    .debug_selector(move || format!("diff-hunk-{stretch}"))
                                     .role(Role::Heading)
                                     .aria_label(header.clone())
                                     .bg(colors.hover)
@@ -463,9 +464,8 @@ impl RenderOnce for DiffViewer {
                                     LineKind::Added => "+",
                                     LineKind::Removed => "−",
                                 };
-                                let place = *place;
                                 let row = row.gap_2().when_some(wash, |row, wash| row.bg(wash));
-                                pick(row, ElementId::from(ix), place, line, cx)
+                                pick(row, ElementId::from(ix), *place, line, cx)
                                     .child(number(line.old))
                                     .child(number(line.new))
                                     .child(

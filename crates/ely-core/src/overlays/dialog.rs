@@ -278,7 +278,7 @@ impl RenderOnce for Dialog {
                 .items_start()
                 .justify_between()
                 .gap_4()
-                .child(heading)
+                .child(div().flex_1().min_w_0().child(heading))
                 .children(close_icon);
             let width = self
                 .width

@@ -2,7 +2,7 @@
 
 use gpui::{
     Context, Entity, IntoElement, ParentElement, Render, Styled, TestAppContext, VisualTestContext,
-    Window, div, px,
+    Window, div, prelude::FluentBuilder as _, px,
 };
 
 use crate::{
@@ -29,9 +29,9 @@ fn lines(changes: &[usize]) -> String {
 struct Display {
     old: String,
     new: String,
-    notes: bool,
-    controls: bool,
-    headers: bool,
+    notes: Option<bool>,
+    controls: Option<bool>,
+    headers: Option<bool>,
     opened: Vec<usize>,
 }
 
@@ -40,9 +40,9 @@ impl Display {
         Self {
             old,
             new,
-            notes: true,
-            controls: true,
-            headers: true,
+            notes: None,
+            controls: None,
+            headers: None,
             opened: Vec::new(),
         }
     }
@@ -54,9 +54,9 @@ impl Render for Display {
         div().w(px(760.0)).h(px(1000.0)).child(
             DiffViewer::new("display", "src/palette.rs", &self.old, &self.new)
                 .headless()
-                .no_newline_note(self.notes)
-                .fold_controls(self.controls)
-                .hunk_headers(self.headers)
+                .when_some(self.notes, DiffViewer::no_newline_note)
+                .when_some(self.controls, DiffViewer::fold_controls)
+                .when_some(self.headers, DiffViewer::hunk_headers)
                 .open(self.opened.iter().copied())
                 .on_open(move |stretch, _, cx| {
                     opening.update(cx, |display, cx| {
@@ -72,6 +72,13 @@ impl Render for Display {
                 }),
         )
     }
+}
+
+fn header_drawn(cx: &mut VisualTestContext) -> bool {
+    (0..20).any(|stretch| {
+        let selector: &'static str = Box::leak(format!("diff-hunk-{stretch}").into_boxed_str());
+        cx.debug_bounds(selector).is_some()
+    })
 }
 
 fn note_drawn(cx: &mut VisualTestContext) -> bool {
@@ -188,6 +195,7 @@ fn defaults_draw_notes_controls_and_headers(cx: &mut TestAppContext) {
         let selector: &'static str = Box::leak(format!("diff-fold-{fold}").into_boxed_str());
         assert!(cx.debug_bounds(selector).is_some(), "{selector} draws");
     }
+    assert!(header_drawn(cx), "hunk headers draw by default");
 
     view.update(cx, |display, cx| {
         display.old = ENDED.to_owned();
@@ -201,7 +209,7 @@ fn defaults_draw_notes_controls_and_headers(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_hidden_note_leaves_no_note_row(cx: &mut TestAppContext) {
     let mut display = Display::new(ENDED.to_owned(), UNENDED.to_owned());
-    display.notes = false;
+    display.notes = Some(false);
     let (_view, cx) = start(cx, display);
     settle(cx);
     assert!(!note_drawn(cx));
@@ -210,7 +218,7 @@ fn a_hidden_note_leaves_no_note_row(cx: &mut TestAppContext) {
 #[gpui::test]
 fn no_fold_controls_shows_every_line(cx: &mut TestAppContext) {
     let mut display = Display::new(lines(&[]), lines(&[5, 15, 25]));
-    display.controls = false;
+    display.controls = Some(false);
     let (_view, cx) = start(cx, display);
     settle(cx);
     for fold in [0, 2, 4, 6] {
@@ -222,9 +230,10 @@ fn no_fold_controls_shows_every_line(cx: &mut TestAppContext) {
 #[gpui::test]
 fn no_hunk_headers_removes_them(cx: &mut TestAppContext) {
     let mut display = Display::new(lines(&[]), lines(&[5, 15, 25]));
-    display.headers = false;
+    display.headers = Some(false);
     let (_view, cx) = start(cx, display);
     settle(cx);
+    assert!(!header_drawn(cx), "no hunk header draws");
     assert!(cx.debug_bounds("diff-fold-0").is_some());
     assert!(cx.debug_bounds("diff-fold-6").is_some());
 }
