@@ -2,6 +2,7 @@ mod blocks;
 #[cfg(not(target_family = "wasm"))]
 mod live;
 mod panels;
+mod typography;
 
 use gpui::{AnyElement, App, IntoElement, ParentElement, Window, div};
 
@@ -66,6 +67,7 @@ fn live(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
 fn render(window: &mut Window, cx: &mut App) -> AnyElement {
     div()
         .child(live(window, cx))
+        .child(typography::typography(window, cx))
         .child(blocks::blocks(window, cx))
         .child(blocks::ansi(cx))
         .child(panels::logs(window, cx))

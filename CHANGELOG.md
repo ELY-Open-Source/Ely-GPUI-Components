@@ -4,6 +4,7 @@ What changes for an app built on Ely, newest first. An entry names the crates it
 
 ## Unreleased
 
+- `ely-terminal`: `Terminal::font_family`, `font_size`, `font_weight`, `line_height` and `set_typography` set one grid's typography and cell height without changing the theme; a grid without them keeps the theme's monospace family, small text size and 1.35 line height.
 - `ely-core`: log lines no longer include host-supplied or user-typed text (labels, titles, values, keys, queries, paths, cell text, or foreign error messages); messages use fixed wording and typed arguments (hashed ids, indices, counts, lengths, numbers, sizes, dates, and enum variants) while clippy blocks raw `log` macros (other crates follow). Issue #44.
 - `ely-editor`: in the find box, the replace field starts at the query field's left edge when the fold button is shown; it had started 4 px left.
 - `ely-core`: `Dialog::close_button(true)` draws the close X in a non-fullscreen card's heading, as a fullscreen dialog already does; off by default.
