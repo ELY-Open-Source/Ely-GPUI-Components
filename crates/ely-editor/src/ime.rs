@@ -116,11 +116,17 @@ impl CodeEditor {
     fn measured(&self, line: usize, window: &Window, cx: &Context<Self>) -> (Shown, Measured) {
         let text = self.row_text(line);
         let shown = Shown::new(text, self.notes(line, cx), self.styles(line, cx));
-        let family = cx.theme().mono_family.clone();
+        let family = self
+            .options
+            .font_family
+            .clone()
+            .unwrap_or_else(|| cx.theme().mono_family.clone());
+        let weight = self.options.font_weight.unwrap_or(gpui::FontWeight::NORMAL);
         let measured = Measured::new(
             &shown,
             family,
             self.metrics.size,
+            weight,
             self.metrics.advance,
             window,
         );

@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use gpui::{Hsla, LineLayout, Pixels, SharedString, TextRun, Window, font};
+use gpui::{FontWeight, Hsla, LineLayout, Pixels, SharedString, TextRun, Window, font};
 
 use super::layout::Shown;
 
@@ -19,10 +19,12 @@ impl Measured {
         shown: &Shown,
         family: SharedString,
         size: Pixels,
+        weight: FontWeight,
         advance: Pixels,
         window: &Window,
     ) -> Self {
-        let base = font(family);
+        let mut base = font(family);
+        base.weight = weight;
         let run = |len: usize, style: Option<&gpui::HighlightStyle>| {
             let mut font = base.clone();
             if let Some(style) = style {

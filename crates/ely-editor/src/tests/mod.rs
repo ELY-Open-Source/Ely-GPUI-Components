@@ -9,8 +9,8 @@ mod wrap_input;
 use std::{cell::Cell, rc::Rc, time::Duration};
 
 use gpui::{
-    ClipboardItem, Entity, EntityInputHandler, KeyUpEvent, Keystroke, TestAppContext,
-    VisualTestContext,
+    ClipboardItem, Entity, EntityInputHandler, FontWeight, KeyUpEvent, Keystroke, TestAppContext,
+    VisualTestContext, px,
 };
 
 use super::{CodeEditor, GhostText, InlayHint, LineNumbers, layout::Row};
@@ -23,6 +23,19 @@ pub(super) fn editor<'a>(
     cx.update(Theme::init);
     let text = text.to_string();
     cx.add_window_view(move |window, cx| CodeEditor::new(text, window, cx))
+}
+
+#[gpui::test]
+fn set_typography_refits_the_rows(cx: &mut TestAppContext) {
+    let (editor, cx) = editor("fn main() {}\n", cx);
+    editor.update(cx, |editor, cx| {
+        editor.set_typography("monospace".into(), 20.0, FontWeight::NORMAL, 1.0, cx)
+    });
+    cx.run_until_parked();
+    let metrics = editor.read_with(cx, |editor, _| editor.metrics());
+    assert_eq!(metrics.size, px(20.0));
+    assert_eq!(metrics.line, px(20.0));
+    assert!(metrics.advance > px(0.0));
 }
 
 #[gpui::test]

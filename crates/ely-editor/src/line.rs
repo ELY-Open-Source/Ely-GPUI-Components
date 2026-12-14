@@ -167,13 +167,13 @@ impl CodeEditor {
         let text = self.row_text(line);
         let range = self.row_range(line);
         let shown = Shown::new(text, self.notes(line, cx), self.styles(line, cx));
-        let measured = Measured::new(
-            &shown,
-            theme.mono_family.clone(),
-            self.metrics.size,
-            advance,
-            window,
-        );
+        let family = self
+            .options
+            .font_family
+            .clone()
+            .unwrap_or_else(|| theme.mono_family.clone());
+        let weight = self.options.font_weight.unwrap_or(gpui::FontWeight::NORMAL);
+        let measured = Measured::new(&shown, family, self.metrics.size, weight, advance, window);
         let count = shown.text.chars().count();
         let piece = piece.0..piece.1.unwrap_or(count);
         let (first, last) = (piece.start == 0, piece.end == count);

@@ -9,7 +9,7 @@ use ely_gpui_component::{
     theme::{ActiveTheme, Radius},
     typography::Caption,
 };
-use gpui::{App, Div, Entity, IntoElement, ParentElement, Styled, Window, div, px};
+use gpui::{App, Div, Entity, FontWeight, IntoElement, ParentElement, Styled, Window, div, px};
 
 use crate::{
     probe::probe,
@@ -243,6 +243,33 @@ pub fn looks(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
     )
     .child(row().gap_4().child(shapes).child(counting))
     .child(framed(840.0, 260.0, cx).child(editor))
+}
+
+const TYPE_SAMPLE: &str = "fn lift(c: Color) -> Color {\n    c.mix(WHITE, 0.5)\n}\n";
+
+pub fn typography(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
+    let plain = window.use_keyed_state("editor-type-plain", cx, |window, cx| {
+        CodeEditor::new(TYPE_SAMPLE, window, cx).language("Rust")
+    });
+    let custom = window.use_keyed_state("editor-type-custom", cx, |window, cx| {
+        CodeEditor::new(TYPE_SAMPLE, window, cx)
+            .language("Rust")
+            .font_size(15.0)
+            .font_weight(FontWeight::MEDIUM)
+            .line_height(1.3)
+    });
+    section(
+        "CodeEditor / Typography",
+        "Each editor sets its own code font, size, weight and leading; an editor without them keeps the theme's monospace text and leading.",
+        cx,
+    )
+    .child(
+        row()
+            .gap_4()
+            .items_start()
+            .child(framed(400.0, 180.0, cx).child(plain))
+            .child(framed(400.0, 180.0, cx).child(custom)),
+    )
 }
 
 pub fn wrapping(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
