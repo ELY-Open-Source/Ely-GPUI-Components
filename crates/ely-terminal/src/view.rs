@@ -70,6 +70,7 @@ pub struct Terminal {
     pub(crate) pty: Option<Notifier>,
     pub(crate) focus: FocusHandle,
     title: SharedString,
+    program_title: Option<SharedString>,
     exited: Option<ExitStatus>,
     /// Columns and lines.
     pub(crate) size: (usize, usize),
@@ -156,6 +157,7 @@ impl Terminal {
             pty: session.pty,
             focus: cx.focus_handle().tab_stop(true),
             title,
+            program_title: None,
             exited: None,
             size,
             cell: size_of_cell(),
@@ -179,9 +181,14 @@ impl Terminal {
         }
     }
 
-    /// The title the program set.
+    /// The title to show: the program's, or the host's fallback.
     pub fn title(&self) -> &SharedString {
         &self.title
+    }
+
+    /// The title the program set, or `None` when it has not set one or has reset it.
+    pub fn program_title(&self) -> Option<&SharedString> {
+        self.program_title.as_ref()
     }
 
     /// How the program ended, once it has.
@@ -272,10 +279,13 @@ impl Terminal {
             match event {
                 Event::Wakeup | Event::MouseCursorDirty | Event::CursorBlinkingChange => {}
                 Event::Title(title) => {
-                    self.title = title.into();
+                    let program = (!title.trim().is_empty()).then(|| SharedString::from(title));
+                    self.program_title = program.clone();
+                    self.title = program.unwrap_or_else(|| "Terminal".into());
                     cx.emit(TerminalEvent::Title(self.title.clone()));
                 }
                 Event::ResetTitle => {
+                    self.program_title = None;
                     self.title = "Terminal".into();
                     cx.emit(TerminalEvent::Title(self.title.clone()));
                 }

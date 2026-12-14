@@ -2,8 +2,9 @@
 
 What changes for an app built on Ely, newest first. An entry names the crates it touches. Versions follow semver: below 1.0, a breaking change raises the minor version, and CI's `semver` job fails one that does not.
 
-## Unreleased
+ ## Unreleased
 
+- `ely-terminal`: `Terminal::program_title()` returns the title the program set, or `None` when it has not set one or has reset it; `title()` keeps returning a string to show, using the host's fallback after an empty or reset title.
 - `ely-core`: log lines no longer include host-supplied or user-typed text (labels, titles, values, keys, queries, paths, cell text, or foreign error messages); messages use fixed wording and typed arguments (hashed ids, indices, counts, lengths, numbers, sizes, dates, and enum variants) while clippy blocks raw `log` macros (other crates follow). Issue #44.
 - `ely-editor`: in the find box, the replace field starts at the query field's left edge when the fold button is shown; it had started 4 px left.
 - `ely-core`: `Dialog::close_button(true)` draws the close X in a non-fullscreen card's heading, as a fullscreen dialog already does; off by default.

@@ -2,6 +2,7 @@ mod blocks;
 #[cfg(not(target_family = "wasm"))]
 mod live;
 mod panels;
+mod program_title;
 
 use gpui::{AnyElement, App, IntoElement, ParentElement, Window, div};
 
@@ -70,5 +71,6 @@ fn render(window: &mut Window, cx: &mut App) -> AnyElement {
         .child(blocks::ansi(cx))
         .child(panels::logs(window, cx))
         .child(panels::process_list(window, cx))
+        .child(program_title::program_title(window, cx))
         .into_any_element()
 }
