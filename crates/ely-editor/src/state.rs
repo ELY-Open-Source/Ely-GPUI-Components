@@ -361,7 +361,7 @@ impl CodeEditor {
 
     /// The code size in pixels; otherwise the theme's small text size times `scale`.
     pub fn font_size(mut self, size: f32) -> Self {
-        self.options.font_size = Some(size);
+        self.options.font_size = positive(size, "font size");
         self
     }
 
@@ -373,7 +373,7 @@ impl CodeEditor {
 
     /// Row height as a multiple of the text size; otherwise the theme's leading.
     pub fn line_height(mut self, multiplier: f32) -> Self {
-        self.options.line_height = Some(multiplier);
+        self.options.line_height = positive(multiplier, "line height");
         self
     }
 
@@ -644,4 +644,13 @@ impl CodeEditor {
     pub fn can_undo(&self) -> bool {
         self.history.can_undo()
     }
+}
+
+/// A size or multiplier a host gave, if it is finite and above zero; otherwise an error names it.
+pub(crate) fn positive(value: f32, what: &'static str) -> Option<f32> {
+    if value.is_finite() && value > 0.0 {
+        return Some(value);
+    }
+    log::error!("code editor: {what} {value} is not above zero; the default stays");
+    None
 }

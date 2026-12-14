@@ -260,17 +260,19 @@ impl CodeEditor {
         line_height: f32,
         cx: &mut Context<Self>,
     ) {
+        let size = super::state::positive(size, "font size");
+        let line_height = super::state::positive(line_height, "line height");
         if self.options.font_family.as_ref() == Some(&family)
-            && self.options.font_size == Some(size)
+            && self.options.font_size == size
             && self.options.font_weight == Some(weight)
-            && self.options.line_height == Some(line_height)
+            && self.options.line_height == line_height
         {
             return;
         }
         self.options.font_family = Some(family);
-        self.options.font_size = Some(size);
+        self.options.font_size = size;
         self.options.font_weight = Some(weight);
-        self.options.line_height = Some(line_height);
+        self.options.line_height = line_height;
         self.frame.wrapped.clear();
         self.centered = None;
         cx.notify();

@@ -39,6 +39,20 @@ fn set_typography_refits_the_rows(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_zero_size_or_line_height_keeps_rows_that_show(cx: &mut TestAppContext) {
+    for (size, leading) in [(0.0, 1.35), (14.0, 0.0), (-3.0, -1.0), (f32::NAN, f32::NAN)] {
+        let (editor, cx) = editor("fn main() {}\n", cx);
+        editor.update(cx, |editor, cx| {
+            editor.set_typography("monospace".into(), size, FontWeight::NORMAL, leading, cx)
+        });
+        cx.run_until_parked();
+        let metrics = editor.read_with(cx, |editor, _| editor.metrics());
+        let shown = metrics.size > px(4.0) && metrics.line > px(4.0) && metrics.advance > px(0.0);
+        assert!(shown, "{size} {leading}: {metrics:?}");
+    }
+}
+
+#[gpui::test]
 fn typed_pairs_close_and_one_undo_takes_back_the_burst(cx: &mut TestAppContext) {
     let (editor, cx) = editor("let x = ", cx);
     editor.update(cx, |editor, cx| {

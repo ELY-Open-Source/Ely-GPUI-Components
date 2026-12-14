@@ -158,6 +158,28 @@ fn a_grid_keeps_its_font_size_and_line_height(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_zero_size_or_line_height_keeps_a_grid_it_can_hold(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    for (size, leading) in [(0.0, 1.35), (14.0, 0.0), (-3.0, -1.0), (f32::NAN, f32::NAN)] {
+        let (terminal, cx) = cx.add_window_view(|_, cx| {
+            Terminal::replay(b"ok", 30, 4, cx)
+                .font_size(size)
+                .line_height(leading)
+        });
+        cx.run_until_parked();
+        let (cell, grid) = terminal.read_with(cx, |terminal, _| (terminal.cell, terminal.size));
+        assert!(
+            cell.width > px(0.0) && cell.height > px(0.0),
+            "{size} {leading}: {cell:?}"
+        );
+        assert!(
+            grid.0 < 10_000 && grid.1 < 10_000,
+            "{size} {leading}: {grid:?}"
+        );
+    }
+}
+
+#[gpui::test]
 fn a_link_keeps_its_combining_marks(cx: &mut TestAppContext) {
     let (terminal, cx) = replayed("a https://e.dev/cafe\u{301}/x".as_bytes(), cx);
     terminal.read_with(cx, |terminal, _| {

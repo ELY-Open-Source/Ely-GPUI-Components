@@ -201,7 +201,7 @@ impl Terminal {
 
     /// This grid's text size in pixels; otherwise the theme's small text size.
     pub fn font_size(mut self, size: f32) -> Self {
-        self.font_size = Some(size);
+        self.font_size = positive(size, "font size");
         self
     }
 
@@ -213,7 +213,7 @@ impl Terminal {
 
     /// Cell height as a multiple of the text size; defaults to 1.35.
     pub fn line_height(mut self, multiplier: f32) -> Self {
-        self.line_height = multiplier;
+        self.line_height = positive(multiplier, "line height").unwrap_or(LEADING);
         self
     }
 
@@ -226,15 +226,17 @@ impl Terminal {
         line_height: f32,
         cx: &mut Context<Self>,
     ) {
+        let size = positive(size, "font size");
+        let line_height = positive(line_height, "line height").unwrap_or(LEADING);
         if self.font_family.as_ref() == Some(&family)
-            && self.font_size == Some(size)
+            && self.font_size == size
             && self.font_weight == Some(weight)
             && self.line_height == line_height
         {
             return;
         }
         self.font_family = Some(family);
-        self.font_size = Some(size);
+        self.font_size = size;
         self.font_weight = Some(weight);
         self.line_height = line_height;
         cx.notify();
@@ -485,4 +487,13 @@ impl Render for Terminal {
             ));
         input::listen(root, cx)
     }
+}
+
+/// A size or multiplier a host gave, if it is finite and above zero; otherwise an error names it.
+fn positive(value: f32, what: &'static str) -> Option<f32> {
+    if value.is_finite() && value > 0.0 {
+        return Some(value);
+    }
+    log::error!("terminal: {what} {value} is not above zero; the default stays");
+    None
 }

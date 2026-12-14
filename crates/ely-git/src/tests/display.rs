@@ -245,3 +245,38 @@ fn an_entirely_unchanged_file_keeps_its_fold(cx: &mut TestAppContext) {
     settle(cx);
     assert!(cx.debug_bounds("diff-fold-0").is_some());
 }
+
+/// A diff drawn at a size and leading a host gave.
+struct Typed(f32, f32);
+
+impl Render for Typed {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().w(px(760.0)).h(px(400.0)).child(
+            DiffViewer::new("typed", "src/palette.rs", &lines(&[]), &lines(&[5]))
+                .headless()
+                .font_size(self.0)
+                .line_height(self.1),
+        )
+    }
+}
+
+#[gpui::test]
+fn a_zero_size_or_line_height_keeps_rows_that_show(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    for (size, leading) in [
+        (12.0, 1.35),
+        (0.0, 1.35),
+        (12.0, 0.0),
+        (-3.0, -1.0),
+        (f32::NAN, f32::NAN),
+    ] {
+        let (_, cx) = cx.add_window_view(|_, _| Typed(size, leading));
+        settle(cx);
+        let header = (0..20).find_map(|stretch| {
+            let selector: &'static str = Box::leak(format!("diff-hunk-{stretch}").into_boxed_str());
+            cx.debug_bounds(selector)
+        });
+        let header = header.expect("the hunk header draws");
+        assert!(header.size.height > px(4.0), "{size} {leading}: {header:?}");
+    }
+}

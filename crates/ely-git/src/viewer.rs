@@ -175,7 +175,7 @@ impl DiffViewer {
 
     /// Text size in pixels; otherwise the theme's extra-small text size.
     pub fn font_size(mut self, size: f32) -> Self {
-        self.font_size = Some(size);
+        self.font_size = positive(size, "font size");
         self
     }
 
@@ -187,7 +187,7 @@ impl DiffViewer {
 
     /// Row height as a multiple of the text size; otherwise the theme's leading.
     pub fn line_height(mut self, multiplier: f32) -> Self {
-        self.line_height = Some(multiplier);
+        self.line_height = positive(multiplier, "line height");
         self
     }
 
@@ -704,6 +704,15 @@ impl RenderOnce for DiffViewer {
                     ),
             )
     }
+}
+
+/// A size or multiplier a host gave, if it is finite and above zero; otherwise an error names it.
+fn positive(value: f32, what: &'static str) -> Option<f32> {
+    if value.is_finite() && value > 0.0 {
+        return Some(value);
+    }
+    log::error!("diff viewer: {what} {value} is not above zero; the default stays");
+    None
 }
 
 #[cfg(test)]
