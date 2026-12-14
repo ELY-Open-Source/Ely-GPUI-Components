@@ -1,8 +1,8 @@
 use std::{collections::BTreeSet, ops::Range, time::Duration};
 
 use gpui::{
-    App, AppContext as _, Context, EventEmitter, FocusHandle, Focusable, Pixels, SharedString,
-    Subscription, Task, UniformListScrollHandle, Window,
+    App, AppContext as _, Context, EventEmitter, FocusHandle, Focusable, FontWeight, Pixels,
+    SharedString, Subscription, Task, UniformListScrollHandle, Window,
 };
 
 use super::{
@@ -75,6 +75,14 @@ pub(crate) struct Options {
     pub highlighter: Option<super::prose::LineHighlighter>,
     /// Text size against the theme's.
     pub scale: f32,
+    /// The code family; otherwise the theme's monospace family.
+    pub font_family: Option<SharedString>,
+    /// The code size in pixels; otherwise the theme's small text size times `scale`.
+    pub font_size: Option<f32>,
+    /// The base code weight; otherwise normal.
+    pub font_weight: Option<FontWeight>,
+    /// Row height as a multiple of the text size; otherwise the theme's leading.
+    pub line_height: Option<f32>,
     /// Lines but the caret's fade.
     pub focus_line: bool,
     /// The caret's line stays mid-view.
@@ -246,6 +254,10 @@ impl CodeEditor {
                 tab: 4,
                 highlighter: None,
                 scale: 1.0,
+                font_family: None,
+                font_size: None,
+                font_weight: None,
+                line_height: None,
                 focus_line: false,
                 typewriter: false,
                 wrap: false,
@@ -339,6 +351,42 @@ impl CodeEditor {
         assert!(size > 0, "a tab spans at least one column");
         self.options.tab = size;
         self
+    }
+
+    /// The code family; otherwise the theme's monospace family.
+    pub fn font_family(mut self, family: impl Into<SharedString>) -> Self {
+        self.options.font_family = Some(family.into());
+        self
+    }
+
+    /// The code size in pixels; otherwise the theme's small text size times `scale`.
+    pub fn font_size(mut self, size: f32) -> Self {
+        self.options.font_size = Some(size);
+        self
+    }
+
+    /// The base code weight, retaining syntax highlights.
+    pub fn font_weight(mut self, weight: FontWeight) -> Self {
+        self.options.font_weight = Some(weight);
+        self
+    }
+
+    /// Row height as a multiple of the text size; otherwise the theme's leading.
+    pub fn line_height(mut self, multiplier: f32) -> Self {
+        self.options.line_height = Some(multiplier);
+        self
+    }
+
+    /// The code family and weight the editor draws with.
+    pub(crate) fn code_font(&self, cx: &App) -> gpui::Font {
+        let family = self
+            .options
+            .font_family
+            .clone()
+            .unwrap_or_else(|| cx.theme().mono_family.clone());
+        let mut code = gpui::font(family);
+        code.weight = self.options.font_weight.unwrap_or(FontWeight::NORMAL);
+        code
     }
 
     /// The whole text.

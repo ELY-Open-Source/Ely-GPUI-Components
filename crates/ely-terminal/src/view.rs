@@ -10,9 +10,9 @@ use alacritty_terminal::{
 };
 use futures::StreamExt;
 use gpui::{
-    App, ClipboardItem, Context, EventEmitter, FocusHandle, Focusable, Font, IntoElement,
-    ParentElement, Pixels, Point, Render, Role, SharedString, Size, Styled, Subscription, Task,
-    Window, div, font, prelude::*, size,
+    App, ClipboardItem, Context, EventEmitter, FocusHandle, Focusable, Font, FontWeight,
+    IntoElement, ParentElement, Pixels, Point, Render, Role, SharedString, Size, Styled,
+    Subscription, Task, Window, div, font, prelude::*, px, size,
 };
 use web_time::Instant;
 
@@ -76,6 +76,14 @@ pub struct Terminal {
     pub(crate) cell: Size<Pixels>,
     /// The code family in the weight and style the grid inherits, from the last render.
     pub(crate) font: Font,
+    /// This grid's font family; otherwise the theme's monospace family.
+    font_family: Option<SharedString>,
+    /// This grid's text size in pixels; otherwise the theme's small text size.
+    font_size: Option<f32>,
+    /// This grid's font weight; otherwise the weight it inherits.
+    font_weight: Option<FontWeight>,
+    /// Cell height as a multiple of the text size.
+    line_height: f32,
     /// The grid's top-left in the window, from the last paint.
     pub(crate) origin: Point<Pixels>,
     pub(crate) shown: Rc<Frame>,
@@ -175,8 +183,59 @@ impl Terminal {
             focus_out: None,
             bell: None,
             font: Font::default(),
+            font_family: None,
+            font_size: None,
+            font_weight: None,
+            line_height: LEADING,
             _events: task,
         }
+    }
+
+    /// This grid's font family; otherwise the theme's monospace family.
+    pub fn font_family(mut self, family: impl Into<SharedString>) -> Self {
+        self.font_family = Some(family.into());
+        self
+    }
+
+    /// This grid's text size in pixels; otherwise the theme's small text size.
+    pub fn font_size(mut self, size: f32) -> Self {
+        self.font_size = Some(size);
+        self
+    }
+
+    /// This grid's font weight; otherwise the weight it inherits.
+    pub fn font_weight(mut self, weight: FontWeight) -> Self {
+        self.font_weight = Some(weight);
+        self
+    }
+
+    /// Cell height as a multiple of the text size; defaults to 1.35.
+    pub fn line_height(mut self, multiplier: f32) -> Self {
+        self.line_height = multiplier;
+        self
+    }
+
+    /// Changes only this grid's typography and refits the running program on the next paint.
+    pub fn set_typography(
+        &mut self,
+        family: SharedString,
+        size: f32,
+        weight: FontWeight,
+        line_height: f32,
+        cx: &mut Context<Self>,
+    ) {
+        if self.font_family.as_ref() == Some(&family)
+            && self.font_size == Some(size)
+            && self.font_weight == Some(weight)
+            && self.line_height == line_height
+        {
+            return;
+        }
+        self.font_family = Some(family);
+        self.font_size = Some(size);
+        self.font_weight = Some(weight);
+        self.line_height = line_height;
+        cx.notify();
     }
 
     /// The title the program set.
@@ -348,12 +407,19 @@ impl Render for Terminal {
         let ink = Ink::new(&theme.colors);
         let text = theme.text_size(TextSize::Sm);
         let inherited = window.text_style();
+        let family = self
+            .font_family
+            .clone()
+            .unwrap_or_else(|| theme.mono_family.clone());
         let mono = Font {
-            weight: inherited.font_weight,
+            weight: self.font_weight.unwrap_or(inherited.font_weight),
             style: inherited.font_style,
-            ..font(theme.mono_family.clone())
+            ..font(family)
         };
-        let pixels = text.to_pixels(window.rem_size());
+        let pixels = self
+            .font_size
+            .map(px)
+            .unwrap_or_else(|| text.to_pixels(window.rem_size()));
         let resolved = window.text_system().resolve_font(&mono);
         let advance = match window.text_system().advance(resolved, pixels, 'm') {
             Ok(advance) => advance.width,
@@ -362,7 +428,7 @@ impl Render for Terminal {
                 pixels * 0.6
             }
         };
-        self.cell = size(advance, (pixels * LEADING).round());
+        self.cell = size(advance, (pixels * self.line_height).round());
         let (found, current) = self.search.visible();
         self.shown = Rc::new(frame(&self.term.lock(), &ink, found, current));
         let flash = self.bell.and_then(|rang| {

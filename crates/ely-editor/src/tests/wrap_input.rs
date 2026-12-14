@@ -61,7 +61,14 @@ fn xs(editor: &Entity<CodeEditor>, cx: &mut VisualTestContext) -> Vec<Pixels> {
         );
         let family = cx.theme().mono_family.clone();
         let (size, advance) = (editor.metrics.size, editor.frame.advance);
-        let measured = Measured::new(&shown, family, size, advance, window);
+        let measured = Measured::new(
+            &shown,
+            family,
+            size,
+            gpui::FontWeight::NORMAL,
+            advance,
+            window,
+        );
         (0..=shown.text.chars().count())
             .map(|column| measured.x(column))
             .collect()

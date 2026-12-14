@@ -528,11 +528,15 @@ pub fn ely_editor::CodeEditor::chat_line(&self) -> core::option::Option<usize>
 pub fn ely_editor::CodeEditor::cursor_shape(self, ely_editor::CursorShape) -> Self
 pub fn ely_editor::CodeEditor::edit(&mut self, impl core::iter::traits::collect::IntoIterator<Item = (core::ops::range::Range<usize>, alloc::string::String)>, &mut gpui::app::context::Context<'_, Self>)
 pub fn ely_editor::CodeEditor::focus_handle(&self, &gpui::app::App) -> gpui::window::FocusHandle
+pub fn ely_editor::CodeEditor::font_family(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn ely_editor::CodeEditor::font_size(self, f32) -> Self
+pub fn ely_editor::CodeEditor::font_weight(self, gpui::text_system::FontWeight) -> Self
 pub fn ely_editor::CodeEditor::hide_indent_guides(self) -> Self
 pub fn ely_editor::CodeEditor::highlighter(self, impl core::ops::function::Fn(&str, &gpui::app::App) -> alloc::vec::Vec<(core::ops::range::Range<usize>, ely_core::forms::text::highlight::Highlight)> + 'static) -> Self
 pub fn ely_editor::CodeEditor::is_read_only(&self) -> bool
 pub fn ely_editor::CodeEditor::language(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
 pub fn ely_editor::CodeEditor::language_name(&self) -> &gpui_shared_string::SharedString
+pub fn ely_editor::CodeEditor::line_height(self, f32) -> Self
 pub fn ely_editor::CodeEditor::line_numbers(self, ely_editor::LineNumbers) -> Self
 pub fn ely_editor::CodeEditor::marked_text_range(&self, &mut gpui::window::Window, &mut gpui::app::context::Context<'_, Self>) -> core::option::Option<core::ops::range::Range<usize>>
 pub fn ely_editor::CodeEditor::metrics(&self) -> ely_editor::Metrics
@@ -573,6 +577,7 @@ pub fn ely_editor::CodeEditor::set_scale(&mut self, f32, &mut gpui::app::context
 pub fn ely_editor::CodeEditor::set_soft_wrap(&mut self, bool, &mut gpui::app::context::Context<'_, Self>)
 pub fn ely_editor::CodeEditor::set_text(&mut self, impl core::convert::Into<alloc::string::String>, &mut gpui::app::context::Context<'_, Self>)
 pub fn ely_editor::CodeEditor::set_typewriter(&mut self, bool, &mut gpui::app::context::Context<'_, Self>)
+pub fn ely_editor::CodeEditor::set_typography(&mut self, gpui_shared_string::SharedString, f32, gpui::text_system::FontWeight, f32, &mut gpui::app::context::Context<'_, Self>)
 pub fn ely_editor::CodeEditor::show_whitespace(self) -> Self
 pub fn ely_editor::CodeEditor::sticky_scroll(self) -> Self
 pub fn ely_editor::CodeEditor::tab_size(self, usize) -> Self

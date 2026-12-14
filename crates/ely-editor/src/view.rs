@@ -1,10 +1,10 @@
 use std::{collections::HashMap, mem, ops::Range};
 
 use gpui::{
-    AnyElement, Bounds, Context, ElementInputHandler, InteractiveElement, IntoElement, MouseButton,
-    MouseDownEvent, MouseMoveEvent, ParentElement, Pixels, Render, Role, ScrollHandle,
+    AnyElement, Bounds, Context, ElementInputHandler, FontWeight, InteractiveElement, IntoElement,
+    MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement, Pixels, Render, Role, ScrollHandle,
     ScrollStrategy, SharedString, StatefulInteractiveElement, Styled, StyledText, Window, canvas,
-    div, fill, font, point, size, uniform_list,
+    div, fill, point, px, size, uniform_list,
 };
 
 use super::{
@@ -36,8 +36,8 @@ pub(crate) struct Frame {
     pub minimap: Bounds<Pixels>,
     /// Each wrapped line's shown text and matched pair, and where its further rows start, at `wrap_key`.
     pub wrapped: HashMap<usize, (Laid, Vec<usize>)>,
-    /// The wrap width, font size and family `wrapped` was laid out at.
-    pub wrap_key: (Pixels, Pixels, SharedString),
+    /// The wrap width and font `wrapped` was laid out at.
+    pub wrap_key: (Pixels, Pixels, SharedString, FontWeight),
 }
 
 /// What a line's layout rests on beyond the font: its shown text and the bold matched pair.
@@ -251,6 +251,31 @@ impl CodeEditor {
         cx.notify();
     }
 
+    /// Changes this editor's code typography and refits its rows on the next paint.
+    pub fn set_typography(
+        &mut self,
+        family: SharedString,
+        size: f32,
+        weight: FontWeight,
+        line_height: f32,
+        cx: &mut Context<Self>,
+    ) {
+        if self.options.font_family.as_ref() == Some(&family)
+            && self.options.font_size == Some(size)
+            && self.options.font_weight == Some(weight)
+            && self.options.line_height == Some(line_height)
+        {
+            return;
+        }
+        self.options.font_family = Some(family);
+        self.options.font_size = Some(size);
+        self.options.font_weight = Some(weight);
+        self.options.line_height = Some(line_height);
+        self.frame.wrapped.clear();
+        self.centered = None;
+        cx.notify();
+    }
+
     /// Fades every line but the caret's.
     pub fn set_focus_line(&mut self, on: bool, cx: &mut Context<Self>) {
         self.options.focus_line = on;
@@ -285,13 +310,19 @@ impl Render for CodeEditor {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let colors = theme.colors.clone();
-        let mono_family = theme.mono_family.clone();
-        let size = theme.text_size(TextSize::Sm) * self.options.scale;
-        let pixels = size.to_pixels(window.rem_size());
-        let mono = window
-            .text_system()
-            .resolve_font(&font(theme.mono_family.clone()));
-        let advance = match window.text_system().advance(mono, pixels, 'm') {
+        let mono_family = self
+            .options
+            .font_family
+            .clone()
+            .unwrap_or_else(|| theme.mono_family.clone());
+        let font_weight = self.options.font_weight.unwrap_or(FontWeight::NORMAL);
+        let leading = self.options.line_height.unwrap_or(LEADING);
+        let pixels = self.options.font_size.map(px).unwrap_or_else(|| {
+            (theme.text_size(TextSize::Sm) * self.options.scale).to_pixels(window.rem_size())
+        });
+        let mono = self.code_font(cx);
+        let resolved = window.text_system().resolve_font(&mono);
+        let advance = match window.text_system().advance(resolved, pixels, 'm') {
             Ok(advance) => advance.width,
             Err(error) => {
                 log::error!(
@@ -300,7 +331,7 @@ impl Render for CodeEditor {
                 pixels * 0.6
             }
         };
-        let line = (pixels * LEADING).round();
+        let line = (pixels * leading).round();
         let found = folds(&self.buffer);
         let hide = hidden(self.buffer.lines(), &found, &self.folded);
         let found_brackets = brackets(&self.buffer);
@@ -319,7 +350,7 @@ impl Render for CodeEditor {
         };
         let width = self.wrap_width(advance);
         let wrap = self.options.wrap && width > Pixels::ZERO;
-        let wrap_key = (width, pixels, mono_family.clone());
+        let wrap_key = (width, pixels, mono_family.clone(), font_weight);
         let mut earlier = mem::take(&mut self.frame.wrapped);
         if self.frame.wrap_key != wrap_key {
             earlier.clear();
@@ -359,7 +390,15 @@ impl Render for CodeEditor {
                         self.notes(line, cx),
                         self.styles(line, cx),
                     );
-                    Measured::new(&shown, mono_family.clone(), pixels, advance, window).wraps(width)
+                    Measured::new(
+                        &shown,
+                        mono_family.clone(),
+                        pixels,
+                        font_weight,
+                        advance,
+                        window,
+                    )
+                    .wraps(width)
                 }
             };
             wrapped.insert(line, (laid, starts.clone()));
@@ -457,7 +496,8 @@ impl Render for CodeEditor {
             .overflow_hidden()
             .bg(colors.surface)
             .font_family(mono_family)
-            .text_size(size)
+            .text_size(pixels)
+            .font_weight(font_weight)
             .text_color(colors.fg)
             .on_mouse_up(
                 MouseButton::Left,

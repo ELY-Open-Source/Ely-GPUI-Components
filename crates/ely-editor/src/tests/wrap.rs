@@ -45,7 +45,14 @@ fn each_row_of_a_wrapped_line_fits_the_view(cx: &mut TestAppContext) {
             let shown = Shown::new(editor.row_text(0), editor.notes(0, cx), Vec::new());
             let family = cx.theme().mono_family.clone();
             let (size, advance) = (editor.metrics.size, editor.frame.advance);
-            let measured = Measured::new(&shown, family, size, advance, window);
+            let measured = Measured::new(
+                &shown,
+                family,
+                size,
+                gpui::FontWeight::NORMAL,
+                advance,
+                window,
+            );
             let chars: Vec<char> = shown.text.chars().collect();
             for pair in edges.windows(2) {
                 assert!(pair[0] < pair[1], "{:.12}: an empty row at {pair:?}", text);
@@ -113,7 +120,15 @@ fn each_row_draws_its_glyphs_where_its_carets_stand(cx: &mut TestAppContext) {
             );
             let family = cx.theme().mono_family.clone();
             let (size, advance) = (editor.metrics.size, editor.frame.advance);
-            Measured::new(&shown, family, size, advance, window).x(*start)
+            Measured::new(
+                &shown,
+                family,
+                size,
+                gpui::FontWeight::NORMAL,
+                advance,
+                window,
+            )
+            .x(*start)
         });
         // Origins snap to device pixels.
         let off = (origin - (first - shift)).abs();

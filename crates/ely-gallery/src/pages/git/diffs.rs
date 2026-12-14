@@ -80,6 +80,9 @@ impl Palette {
 const ENDED: &str = "fn main() {\n    println!(\"Hello, world!\");\n}\n";
 const UNENDED: &str = "fn main() {\n    println!(\"Hello, world!\");\n}";
 
+const TYPE_OLD: &str = "fn lift(c: Color) -> Color {\n    c.mix(WHITE, 0.5)\n}\n";
+const TYPE_NEW: &str = "fn lift(c: Color) -> Color {\n    c.mix(WHITE, 0.6)\n}\n";
+
 const DISPLAY_OLD: &str = r#"use std::collections::HashMap;
 
 pub struct Palette {
@@ -148,9 +151,13 @@ impl Palette {
 }"#;
 
 fn framed(viewer: DiffViewer, cx: &App) -> Div {
+    framed_in(viewer, px(840.), cx)
+}
+
+fn framed_in(viewer: DiffViewer, width: gpui::Pixels, cx: &App) -> Div {
     let theme = cx.theme();
     div()
-        .w(px(840.))
+        .w(width)
         .rounded(theme.radius(Radius::Md))
         .border_1()
         .border_color(theme.colors.border)
@@ -200,7 +207,39 @@ pub fn viewer(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
         )
         .h(px(160.)),
     ));
-    div().child(inline).child(display(window, cx))
+    div()
+        .child(inline)
+        .child(display(window, cx))
+        .child(typography(window, cx))
+}
+
+fn typography(_window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
+    section(
+        "DiffViewer / Typography",
+        "Each viewer sets its own code font, size, weight and leading; a viewer without them keeps the theme's monospace text and leading.",
+        cx,
+    )
+    .child(probe(
+        "git-diff-typography",
+        row()
+            .w(px(840.))
+            .h(px(240.))
+            .items_stretch()
+            .gap_4()
+            .child(framed_in(
+                DiffViewer::new("git-type-theme", "src/lift.rs", TYPE_OLD, TYPE_NEW),
+                px(400.),
+                cx,
+            ))
+            .child(framed_in(
+                DiffViewer::new("git-type-custom", "src/lift.rs", TYPE_OLD, TYPE_NEW)
+                    .font_size(15.0)
+                    .font_weight(gpui::FontWeight::MEDIUM)
+                    .line_height(1.3),
+                px(400.),
+                cx,
+            )),
+    ))
 }
 
 fn display(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {

@@ -182,6 +182,10 @@ pub fn ely_terminal::Terminal::drop(&mut self)
 pub fn ely_terminal::Terminal::exit_status(&self) -> core::option::Option<std::process::ExitStatus>
 pub fn ely_terminal::Terminal::find(&mut self, &str, ely_editor::find::FindOptions, &mut gpui::app::context::Context<'_, Self>) -> core::result::Result<usize, alloc::string::String>
 pub fn ely_terminal::Terminal::focus_handle(&self, &gpui::app::App) -> gpui::window::FocusHandle
+pub fn ely_terminal::Terminal::font_family(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn ely_terminal::Terminal::font_size(self, f32) -> Self
+pub fn ely_terminal::Terminal::font_weight(self, gpui::text_system::FontWeight) -> Self
+pub fn ely_terminal::Terminal::line_height(self, f32) -> Self
 pub fn ely_terminal::Terminal::marked_text_range(&self, &mut gpui::window::Window, &mut gpui::app::context::Context<'_, Self>) -> core::option::Option<core::ops::range::Range<usize>>
 pub fn ely_terminal::Terminal::matches(&self) -> (usize, core::option::Option<usize>)
 pub fn ely_terminal::Terminal::render(&mut self, &mut gpui::window::Window, &mut gpui::app::context::Context<'_, Self>) -> impl gpui::element::IntoElement
@@ -189,6 +193,7 @@ pub fn ely_terminal::Terminal::replace_and_mark_text_in_range(&mut self, core::o
 pub fn ely_terminal::Terminal::replace_text_in_range(&mut self, core::option::Option<core::ops::range::Range<usize>>, &str, &mut gpui::window::Window, &mut gpui::app::context::Context<'_, Self>)
 pub fn ely_terminal::Terminal::replay(&[u8], usize, usize, &mut gpui::app::context::Context<'_, Self>) -> Self
 pub fn ely_terminal::Terminal::selected_text_range(&mut self, bool, &mut gpui::window::Window, &mut gpui::app::context::Context<'_, Self>) -> core::option::Option<gpui::platform::UTF16Selection>
+pub fn ely_terminal::Terminal::set_typography(&mut self, gpui_shared_string::SharedString, f32, gpui::text_system::FontWeight, f32, &mut gpui::app::context::Context<'_, Self>)
 pub fn ely_terminal::Terminal::shutdown(&mut self)
 pub fn ely_terminal::Terminal::spawn(ely_terminal::Launch, &mut gpui::app::context::Context<'_, Self>) -> anyhow::Result<Self>
 pub fn ely_terminal::Terminal::step(&mut self, bool, &mut gpui::app::context::Context<'_, Self>)

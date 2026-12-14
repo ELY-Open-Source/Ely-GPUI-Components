@@ -1,4 +1,4 @@
-use gpui::{Entity, TestAppContext, VisualTestContext};
+use gpui::{Entity, FontWeight, TestAppContext, VisualTestContext, px};
 
 use super::{Target, Terminal};
 use crate::{editor::FindOptions, theme::Theme};
@@ -91,6 +91,35 @@ fn clearing_drops_the_matches(cx: &mut TestAppContext) {
         terminal.clear(cx);
         assert_eq!(terminal.matches(), (0, None));
     });
+}
+
+#[gpui::test]
+fn set_typography_refits_the_grid(cx: &mut TestAppContext) {
+    let (terminal, cx) = replayed(b"ok", cx);
+    let before = terminal.read_with(cx, |terminal, _| terminal.cell);
+    let family = terminal.read_with(cx, |terminal, _| terminal.font.family.clone());
+    terminal.update(cx, |terminal, cx| {
+        terminal.set_typography(family, 20.0, FontWeight::BOLD, 1.0, cx)
+    });
+    cx.run_until_parked();
+    let after = terminal.read_with(cx, |terminal, _| terminal.cell);
+    assert_eq!(after.height, px(20.0));
+    assert!(after.width > before.width);
+}
+
+#[gpui::test]
+fn a_grid_keeps_its_font_size_and_line_height(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    let (terminal, cx) = cx.add_window_view(|_, cx| {
+        Terminal::replay(b"ok", 30, 4, cx)
+            .font_size(20.0)
+            .line_height(1.0)
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        terminal.read_with(cx, |terminal, _| terminal.cell.height),
+        px(20.0)
+    );
 }
 
 #[gpui::test]
