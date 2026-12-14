@@ -660,3 +660,11 @@ T96a's renamed log lines failed the shipped-copy test on CI.
 - Round 1, cb4f9818: FAIL. The skip list named the four macros, so a tooltip whose text names one went unscanned.
 - Round 2, 3972d051: FAIL. The line was cut at the first macro name, inside a string too, so `.tooltip("crate::info!(this) records …")` lost its words.
 - Round 3, a54ba1a2: FAIL. The quote count read a `'"'` character literal and a string ending in an escaped backslash wrongly. Marked [!]; the version pushed after it, at the reviewer's suggestion, skips only a line that starts with an Ely log call and is not reviewed.
+
+## T98–T99, 2026-12-14
+
+PRs #45 (a terminal, a diff and an editor each choose their typography) and #46 (`Terminal::program_title`), merged together; the lead first added a check that refuses a size or leading of zero, below zero or NaN, which had crashed the terminal.
+
+- Round 1, d7e25fad: FAIL. Blockers: both new terminal stories imported `Terminal` on wasm, where it is not built; a positive leading such as 0.01 still rounded a cell to 0 px and crashed the terminal. Needs fix: a cell-only change never reached the PTY, since `resize` returned on unchanged rows and columns; the diff test passed with the builders as no-ops; the CHANGELOG named the theme's leading for the editor's 1.6, a gutter that only widens, and a host's initial title.
+- Round 2, b8eaa2ec: FAIL. Blocker: `line_height(f32::MAX)` made an infinite row. Needs fix: the PTY test reads `sent_cell`, not the PTY; the two stories, now native only, have no site captures. Resolved: the wasm gate, the hairline floor, the re-sent cell, the diff test, the copy.
+- Round 3, 861fb30e: FAIL. Blocker: two accepted values of 1e19 still overflow a later row's offset (`paint.rs:75`, the diff's list extent). Needs fix, unchanged from round 2: the PTY test, the site captures (`scripts/shots.py` crops a macOS 2× window; a Windows run here cut the stories, so they wait for the owner's Mac). T99's title behaviour and copy hold. Marked [!].
