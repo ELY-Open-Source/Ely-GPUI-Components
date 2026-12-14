@@ -269,6 +269,8 @@ fn a_zero_size_or_line_height_keeps_rows_that_show(cx: &mut TestAppContext) {
         (12.0, 0.0),
         (-3.0, -1.0),
         (f32::NAN, f32::NAN),
+        (12.0, f32::MAX),
+        (f32::MAX, 1.0),
     ] {
         let (_, cx) = cx.add_window_view(|_, _| Typed(size, leading));
         settle(cx);
@@ -277,7 +279,9 @@ fn a_zero_size_or_line_height_keeps_rows_that_show(cx: &mut TestAppContext) {
             cx.debug_bounds(selector)
         });
         let header = header.expect("the hunk header draws");
-        assert!(header.size.height > px(4.0), "{size} {leading}: {header:?}");
+        let height = header.size.height;
+        let shown = height > px(4.0) && height < px(1000.0);
+        assert!(shown, "{size} {leading}: {header:?}");
     }
 }
 

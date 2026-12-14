@@ -40,7 +40,15 @@ fn set_typography_refits_the_rows(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn a_zero_size_or_line_height_keeps_rows_that_show(cx: &mut TestAppContext) {
-    for (size, leading) in [(0.0, 1.35), (14.0, 0.0), (-3.0, -1.0), (f32::NAN, f32::NAN)] {
+    let cases = [
+        (0.0, 1.35),
+        (14.0, 0.0),
+        (-3.0, -1.0),
+        (f32::NAN, f32::NAN),
+        (14.0, f32::MAX),
+        (f32::MAX, 1.0),
+    ];
+    for (size, leading) in cases {
         let (editor, cx) = editor("fn main() {}\n", cx);
         editor.update(cx, |editor, cx| {
             editor.set_typography("monospace".into(), size, FontWeight::NORMAL, leading, cx)
@@ -48,6 +56,8 @@ fn a_zero_size_or_line_height_keeps_rows_that_show(cx: &mut TestAppContext) {
         cx.run_until_parked();
         let metrics = editor.read_with(cx, |editor, _| editor.metrics());
         let shown = metrics.size > px(4.0) && metrics.line > px(4.0) && metrics.advance > px(0.0);
+        let finite = f32::from(metrics.size).is_finite() && f32::from(metrics.line).is_finite();
+        let shown = shown && finite;
         assert!(shown, "{size} {leading}: {metrics:?}");
     }
 }

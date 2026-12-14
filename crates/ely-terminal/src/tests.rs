@@ -167,6 +167,8 @@ fn a_zero_size_or_line_height_keeps_a_grid_it_can_hold(cx: &mut TestAppContext) 
         (f32::NAN, f32::NAN),
         (14.0, 0.01),
         (0.01, 1.0),
+        (14.0, f32::MAX),
+        (f32::MAX, 1.0),
     ];
     for (size, leading) in cases {
         let (terminal, cx) = cx.add_window_view(|_, cx| {
@@ -177,7 +179,7 @@ fn a_zero_size_or_line_height_keeps_a_grid_it_can_hold(cx: &mut TestAppContext) 
         cx.run_until_parked();
         let (cell, grid) = terminal.read_with(cx, |terminal, _| (terminal.cell, terminal.size));
         assert!(
-            cell.width > px(0.0) && cell.height > px(0.0),
+            cell.width > px(0.0) && cell.height > px(0.0) && f32::from(cell.height).is_finite(),
             "{size} {leading}: {cell:?}"
         );
         assert!(

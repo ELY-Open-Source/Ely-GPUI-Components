@@ -646,11 +646,12 @@ impl CodeEditor {
     }
 }
 
-/// A size or multiplier a host gave, if it is finite and above zero; otherwise an error names it.
+/// A size or multiplier a host gave, if it is above zero and its square finite; otherwise an error names it.
 pub(crate) fn positive(value: f32, what: &'static str) -> Option<f32> {
-    if value.is_finite() && value > 0.0 {
+    // A finite square keeps any size times any leading finite.
+    if value > 0.0 && (value * value).is_finite() {
         return Some(value);
     }
-    log::error!("code editor: {what} {value} is not above zero; the default stays");
+    log::error!("code editor: {what} {value} is not above zero or is too large; the default stays");
     None
 }
