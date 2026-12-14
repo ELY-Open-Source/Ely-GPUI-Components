@@ -242,7 +242,7 @@ impl Terminal {
         cx.notify();
     }
 
-    /// The title to show: the program's, or the host's fallback.
+    /// Title to show: initial host title, active program title, or "Terminal" after empty/reset.
     pub fn title(&self) -> &SharedString {
         &self.title
     }
