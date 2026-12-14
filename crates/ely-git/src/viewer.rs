@@ -3,7 +3,7 @@ use std::rc::Rc;
 use gpui::{
     AnyElement, App, ElementId, FontWeight, InteractiveElement, IntoElement, MouseButton,
     ParentElement, RenderOnce, Role, SharedString, StatefulInteractiveElement, Styled, Window, div,
-    prelude::*, relative, transparent_black, uniform_list,
+    font, prelude::*, px, relative, transparent_black, uniform_list,
 };
 
 use super::{
@@ -65,6 +65,10 @@ pub struct DiffViewer {
     no_newline_note: bool,
     fold_controls: bool,
     hunk_headers: bool,
+    font_family: Option<SharedString>,
+    font_size: Option<f32>,
+    font_weight: Option<FontWeight>,
+    line_height: Option<f32>,
 }
 
 impl DiffViewer {
@@ -94,6 +98,10 @@ impl DiffViewer {
             no_newline_note: true,
             fold_controls: true,
             hunk_headers: true,
+            font_family: None,
+            font_size: None,
+            font_weight: None,
+            line_height: None,
         }
     }
 
@@ -156,6 +164,30 @@ impl DiffViewer {
     /// How its lines lay out.
     pub fn layout(mut self, layout: DiffLayout) -> Self {
         self.layout = layout;
+        self
+    }
+
+    /// The font for this viewer's text, without changing the theme.
+    pub fn font_family(mut self, family: impl Into<SharedString>) -> Self {
+        self.font_family = Some(family.into());
+        self
+    }
+
+    /// Text size in pixels; otherwise the theme's extra-small text size.
+    pub fn font_size(mut self, size: f32) -> Self {
+        self.font_size = Some(size);
+        self
+    }
+
+    /// The base text weight, retaining semantic syntax highlights.
+    pub fn font_weight(mut self, weight: FontWeight) -> Self {
+        self.font_weight = Some(weight);
+        self
+    }
+
+    /// Row height as a multiple of the text size; otherwise the theme's leading.
+    pub fn line_height(mut self, multiplier: f32) -> Self {
+        self.line_height = Some(multiplier);
         self
     }
 
@@ -303,6 +335,34 @@ impl RenderOnce for DiffViewer {
             .to_string()
             .len()
             .max(2);
+        let family = self.font_family.clone();
+        let family = family.unwrap_or_else(|| theme.mono_family.clone());
+        let theme_size = theme.text_size(TextSize::Xs).to_pixels(window.rem_size());
+        let font_size = self.font_size.map(px).unwrap_or(theme_size);
+        let font_weight = self.font_weight;
+        let leading = self.line_height.unwrap_or(LEADING);
+        let custom_typography = self.font_family.is_some()
+            || self.font_size.is_some()
+            || self.font_weight.is_some()
+            || self.line_height.is_some();
+        let number_width = if custom_typography {
+            let mut code_font = font(family.clone());
+            code_font.weight = font_weight.unwrap_or_default();
+            let resolved = window.text_system().resolve_font(&code_font);
+            let advance = window
+                .text_system()
+                .advance(resolved, font_size, '0')
+                .map(|size| size.width)
+                .unwrap_or_else(|error| {
+                    log::error!("diff viewer: no code font advance: {error:#}; gutter guessed");
+                    font_size * 0.62
+                });
+            advance * digits as f32 + font_size * 0.8
+        } else {
+            theme_size * (digits as f32 * 0.62 + 0.8)
+        };
+        // The whole row list uses the code size, headers included, so one height fits all.
+        let row_height = custom_typography.then(|| (font_size * leading).ceil());
         let (id, on_open, on_close) =
             (self.id.clone(), self.on_open.clone(), self.on_close.clone());
         let syntax = self.syntax;
@@ -310,6 +370,14 @@ impl RenderOnce for DiffViewer {
             self.hunk_action.is_some(),
             theme.control_height(ControlSize::Sm),
         );
+        let button_height_px = button_height.to_pixels(window.rem_size());
+        let row_height = row_height.map(|height| {
+            if button {
+                height.max(button_height_px)
+            } else {
+                height
+            }
+        });
         let (selected, on_line, hunk_action) = (
             self.selected.clone(),
             self.on_line.clone(),
@@ -324,7 +392,7 @@ impl RenderOnce for DiffViewer {
                 let number = |value: Option<usize>| {
                     div()
                         .flex_none()
-                        .w(cx.theme().text_size(TextSize::Xs) * (digits as f32 * 0.62 + 0.8))
+                        .w(number_width)
                         .text_right()
                         .text_color(colors.fg_subtle)
                         .children(value.map(|value| value.to_string()))
@@ -434,9 +502,11 @@ impl RenderOnce for DiffViewer {
                             .border_1()
                             .border_color(transparent_black())
                             .whitespace_nowrap()
-                            .line_height(relative(LEADING))
+                            .line_height(relative(leading))
                             // Rows share one height; the hunk button sets it.
-                            .when(button, |row| row.h(button_height).items_center());
+                            .when_some(row_height, |row, height| row.h(height))
+                            .when(button && row_height.is_none(), |row| row.h(button_height))
+                            .when(button, |row| row.items_center());
                         match &rows[ix] {
                             Shown::Header(stretch, header) => {
                                 let stretch = *stretch;
@@ -619,8 +689,9 @@ impl RenderOnce for DiffViewer {
                 div()
                     .flex_1()
                     .min_h_0()
-                    .font_family(theme.mono_family.clone())
-                    .text_size(theme.text_size(TextSize::Xs))
+                    .font_family(family)
+                    .text_size(font_size)
+                    .when_some(font_weight, |view, weight| view.font_weight(weight))
                     .child(
                         selection::surface(
                             (self.id.clone(), "select-left"),
