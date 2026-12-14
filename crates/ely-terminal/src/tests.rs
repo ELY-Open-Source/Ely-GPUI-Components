@@ -19,7 +19,42 @@ fn replayed_output_shows_without_its_codes(cx: &mut TestAppContext) {
     terminal.read_with(cx, |terminal, _| {
         assert_eq!(terminal.text(), "ok done\nnext");
         assert_eq!(terminal.title().as_ref(), "build", "OSC 0 names it");
+        assert_eq!(
+            terminal.program_title().map(|title| title.as_ref()),
+            Some("build"),
+            "the program set it"
+        );
         assert_eq!(terminal.shown.cursor, None, "a replay shows no cursor");
+    });
+}
+
+#[gpui::test]
+fn program_title_is_none_until_the_program_sets_one(cx: &mut TestAppContext) {
+    let (terminal, cx) = replayed(b"$ ls\r\n", cx);
+    terminal.read_with(cx, |terminal, _| {
+        assert_eq!(terminal.title().as_ref(), "Output");
+        assert_eq!(terminal.program_title(), None);
+    });
+}
+
+#[gpui::test]
+fn an_empty_title_returns_to_the_host_fallback(cx: &mut TestAppContext) {
+    let (terminal, cx) = replayed(b"\x1b]0;build\x07\x1b]0;\x07", cx);
+    terminal.read_with(cx, |terminal, _| {
+        assert_eq!(terminal.title().as_ref(), "Terminal");
+        assert_eq!(terminal.program_title(), None);
+    });
+}
+
+#[gpui::test]
+fn resetting_the_title_clears_the_program_title(cx: &mut TestAppContext) {
+    use alacritty_terminal::vte::ansi::Handler as _;
+    let (terminal, cx) = replayed(b"\x1b]0;build\x07", cx);
+    terminal.update(cx, |terminal, _| terminal.term.lock().set_title(None));
+    cx.run_until_parked();
+    terminal.read_with(cx, |terminal, _| {
+        assert_eq!(terminal.title().as_ref(), "Terminal");
+        assert_eq!(terminal.program_title(), None);
     });
 }
 
