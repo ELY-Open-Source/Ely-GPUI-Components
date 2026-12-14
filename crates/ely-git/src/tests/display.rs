@@ -280,3 +280,23 @@ fn a_zero_size_or_line_height_keeps_rows_that_show(cx: &mut TestAppContext) {
         assert!(header.size.height > px(4.0), "{size} {leading}: {header:?}");
     }
 }
+
+#[gpui::test]
+fn a_size_and_leading_set_the_row_height(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    let mut heights = Vec::new();
+    for (size, leading) in [(20.0, 1.0), (10.0, 2.0), (12.0, 1.5)] {
+        let (_, cx) = cx.add_window_view(|_, _| Typed(size, leading));
+        settle(cx);
+        let header = (0..20).find_map(|stretch| {
+            let selector: &'static str = Box::leak(format!("diff-hunk-{stretch}").into_boxed_str());
+            cx.debug_bounds(selector)
+        });
+        heights.push(header.expect("the hunk header draws").size.height);
+    }
+    assert_eq!(
+        heights[0], heights[1],
+        "20 px at 1.0 and 10 px at 2.0 make one row height"
+    );
+    assert!(heights[2] < heights[0], "{heights:?}");
+}

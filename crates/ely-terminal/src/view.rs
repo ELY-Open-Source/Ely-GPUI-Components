@@ -75,6 +75,8 @@ pub struct Terminal {
     /// Columns and lines.
     pub(crate) size: (usize, usize),
     pub(crate) cell: Size<Pixels>,
+    /// The cell's whole pixels, as last sent to the program with the grid's size.
+    pub(crate) sent_cell: (u16, u16),
     /// The code family in the weight and style the grid inherits, from the last render.
     pub(crate) font: Font,
     /// This grid's font family; otherwise the theme's monospace family.
@@ -169,6 +171,7 @@ impl Terminal {
             exited: None,
             size,
             cell: size_of_cell(),
+            sent_cell: (0, 0),
             origin: Point::default(),
             shown: Rc::default(),
             search: Search::default(),
@@ -242,7 +245,7 @@ impl Terminal {
         cx.notify();
     }
 
-    /// Title to show: initial host title, active program title, or "Terminal" after empty/reset.
+    /// Title to show: initial "Terminal"/"Output", program title, or "Terminal" after empty/reset.
     pub fn title(&self) -> &SharedString {
         &self.title
     }
@@ -317,15 +320,18 @@ impl Terminal {
     /// Fits the grid to `columns` by `lines`, and tells the program.
     pub(crate) fn resize(&mut self, columns: usize, lines: usize) {
         let size = (columns.max(2), lines.max(1));
-        if size == self.size {
-            return;
-        }
-        self.size = size;
-        self.term.lock().resize(TermSize::new(size.0, size.1));
         let cell = (
             f32::from(self.cell.width).round() as u16,
             f32::from(self.cell.height).round() as u16,
         );
+        if size == self.size && cell == self.sent_cell {
+            return;
+        }
+        if size != self.size {
+            self.size = size;
+            self.term.lock().resize(TermSize::new(size.0, size.1));
+        }
+        self.sent_cell = cell;
         if let Some(pty) = &mut self.pty {
             pty.on_resize(pty::window_size(&TermSize::new(size.0, size.1), cell));
         }
@@ -440,7 +446,12 @@ impl Render for Terminal {
                 pixels * 0.6
             }
         };
-        self.cell = size(advance, (pixels * self.line_height).round());
+        // A cell keeps a pixel, so a tiny size or leading never fits endless lines.
+        let floor = theme.hairline();
+        self.cell = size(
+            advance.max(floor),
+            (pixels * self.line_height).round().max(floor),
+        );
         let (found, current) = self.search.visible();
         self.shown = Rc::new(frame(&self.term.lock(), &ink, found, current));
         let flash = self.bell.and_then(|rang| {

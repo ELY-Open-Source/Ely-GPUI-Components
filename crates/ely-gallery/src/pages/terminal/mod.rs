@@ -2,7 +2,9 @@ mod blocks;
 #[cfg(not(target_family = "wasm"))]
 mod live;
 mod panels;
+#[cfg(not(target_family = "wasm"))]
 mod program_title;
+#[cfg(not(target_family = "wasm"))]
 mod typography;
 
 use gpui::{AnyElement, App, IntoElement, ParentElement, Window, div};
@@ -42,6 +44,38 @@ const SCRIPT: &[Step] = &[
     Step::Rest,
 ];
 
+/// Two grids in their own typography natively; on the web, its header alone.
+fn typography(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
+    let section = section(
+        "Terminal / Grid typography",
+        "Two replayed grids, each with its own text size and cell height; the rest of the app keeps the theme's typography.",
+        cx,
+    );
+    #[cfg(not(target_family = "wasm"))]
+    return section.child(typography::grids(window, cx));
+    #[cfg(target_family = "wasm")]
+    {
+        let _ = window;
+        section
+    }
+}
+
+/// Two grids, one titled by its program, natively; on the web, its header alone.
+fn program_title(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
+    let section = section(
+        "Terminal / Program title",
+        "A program's OSC 0/2 title stays separate from the built-in fallback: `program_title()` is `Some` only while the program holds a non-empty title, while `title()` always returns a string to show.",
+        cx,
+    );
+    #[cfg(not(target_family = "wasm"))]
+    return section.child(program_title::grids(window, cx));
+    #[cfg(target_family = "wasm")]
+    {
+        let _ = window;
+        section
+    }
+}
+
 /// A live shell natively; on the web, its header alone.
 fn live(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
     let section = section(
@@ -68,11 +102,11 @@ fn live(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
 fn render(window: &mut Window, cx: &mut App) -> AnyElement {
     div()
         .child(live(window, cx))
-        .child(typography::typography(window, cx))
+        .child(typography(window, cx))
         .child(blocks::blocks(window, cx))
         .child(blocks::ansi(cx))
         .child(panels::logs(window, cx))
         .child(panels::process_list(window, cx))
-        .child(program_title::program_title(window, cx))
+        .child(program_title(window, cx))
         .into_any_element()
 }

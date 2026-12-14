@@ -1,4 +1,4 @@
-use gpui::{Entity, FontWeight, TestAppContext, VisualTestContext, px};
+use gpui::{AppContext as _, Entity, FontWeight, TestAppContext, VisualTestContext, px};
 
 use super::{Target, Terminal};
 use crate::{editor::FindOptions, theme::Theme};
@@ -160,7 +160,15 @@ fn a_grid_keeps_its_font_size_and_line_height(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_zero_size_or_line_height_keeps_a_grid_it_can_hold(cx: &mut TestAppContext) {
     cx.update(Theme::init);
-    for (size, leading) in [(0.0, 1.35), (14.0, 0.0), (-3.0, -1.0), (f32::NAN, f32::NAN)] {
+    let cases = [
+        (0.0, 1.35),
+        (14.0, 0.0),
+        (-3.0, -1.0),
+        (f32::NAN, f32::NAN),
+        (14.0, 0.01),
+        (0.01, 1.0),
+    ];
+    for (size, leading) in cases {
         let (terminal, cx) = cx.add_window_view(|_, cx| {
             Terminal::replay(b"ok", 30, 4, cx)
                 .font_size(size)
@@ -177,6 +185,44 @@ fn a_zero_size_or_line_height_keeps_a_grid_it_can_hold(cx: &mut TestAppContext) 
             "{size} {leading}: {grid:?}"
         );
     }
+}
+
+/// A grid in a box 110 px high, where cells 19 and 20 px high both fit five lines.
+struct Boxed(Entity<Terminal>);
+
+impl gpui::Render for Boxed {
+    fn render(
+        &mut self,
+        _: &mut gpui::Window,
+        _: &mut gpui::Context<Self>,
+    ) -> impl gpui::IntoElement {
+        use gpui::{ParentElement as _, Styled as _};
+        gpui::div().w(px(400.0)).h(px(110.0)).child(self.0.clone())
+    }
+}
+
+#[gpui::test]
+fn a_new_cell_height_reaches_the_program_with_the_same_lines(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    let (host, cx) = cx.add_window_view(|_, cx| {
+        Boxed(cx.new(|cx| {
+            Terminal::replay(b"ok", 30, 4, cx)
+                .font_size(14.0)
+                .line_height(19.0 / 14.0)
+        }))
+    });
+    cx.run_until_parked();
+    let terminal = host.read_with(cx, |host, _| host.0.clone());
+    let before = terminal.read_with(cx, |terminal, _| (terminal.size, terminal.sent_cell));
+    assert_eq!(before.1.1, 19, "{before:?}");
+    terminal.update(cx, |terminal, cx| {
+        let family = terminal.font.family.clone();
+        terminal.set_typography(family, 14.0, FontWeight::NORMAL, 20.0 / 14.0, cx)
+    });
+    cx.run_until_parked();
+    let after = terminal.read_with(cx, |terminal, _| (terminal.size, terminal.sent_cell));
+    assert_eq!(after.0, before.0, "the same lines and columns");
+    assert_eq!(after.1.1, 20, "the program hears the new cell height");
 }
 
 #[gpui::test]

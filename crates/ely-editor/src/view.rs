@@ -333,7 +333,8 @@ impl Render for CodeEditor {
                 pixels * 0.6
             }
         };
-        let line = (pixels * leading).round();
+        // A row keeps a pixel, so a tiny size or leading never divides by nothing.
+        let line = (pixels * leading).round().max(theme.hairline());
         let found = folds(&self.buffer);
         let hide = hidden(self.buffer.lines(), &found, &self.folded);
         let found_brackets = brackets(&self.buffer);

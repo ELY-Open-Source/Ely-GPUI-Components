@@ -53,6 +53,18 @@ fn a_zero_size_or_line_height_keeps_rows_that_show(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_leading_that_rounds_to_nothing_keeps_a_row(cx: &mut TestAppContext) {
+    let (editor, cx) = editor("fn main() {}\n", cx);
+    editor.update(cx, |editor, cx| {
+        editor.set_typography("monospace".into(), 14.0, FontWeight::NORMAL, 0.01, cx);
+        editor.set_typewriter(true, cx);
+    });
+    cx.run_until_parked();
+    let metrics = editor.read_with(cx, |editor, _| editor.metrics());
+    assert!(metrics.line >= px(1.0), "{metrics:?}");
+}
+
+#[gpui::test]
 fn typed_pairs_close_and_one_undo_takes_back_the_burst(cx: &mut TestAppContext) {
     let (editor, cx) = editor("let x = ", cx);
     editor.update(cx, |editor, cx| {
