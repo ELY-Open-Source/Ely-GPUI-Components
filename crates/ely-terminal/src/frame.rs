@@ -3,12 +3,18 @@ use std::ops::Range;
 use alacritty_terminal::{
     event::EventListener,
     grid::Dimensions,
-    term::{Term, cell::Cell, cell::Flags, color::Colors, search::Match},
+    term::{
+        Term,
+        cell::{Cell, Flags, Hyperlink},
+        color::Colors,
+        search::Match,
+    },
     vte::ansi::CursorShape,
 };
 use gpui::Hsla;
 
 use super::colors::Ink;
+use super::links::{Target, links};
 
 /// How a run of cells paints.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -31,6 +37,18 @@ pub(crate) struct Row {
     pub clusters: Vec<(usize, String, Style)>,
     /// Trailing-half spacer columns of wide glyphs drawn on this row: placeholder spaces for layout, not characters of text.
     pub spacers: Vec<usize>,
+    /// Leading spacer columns of wide glyphs wrapped from the previous row.
+    pub leading: Vec<usize>,
+    /// Whether the row continues on the next one.
+    pub wrap: bool,
+}
+
+/// One row's part of a link; a link that wraps across rows has one segment per row.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct LinkSegment {
+    pub(crate) row: usize,
+    pub(crate) columns: Range<usize>,
+    pub(crate) target: Target,
 }
 
 /// Why cells are lit: selected, or a find match, the current one stronger.
@@ -49,6 +67,8 @@ pub(crate) struct Frame {
     pub lit: Vec<(usize, Range<usize>, Lit)>,
     /// The cursor's row, column and shape, when it shows.
     pub cursor: Option<(usize, usize, CursorShape)>,
+    /// OSC 8 links drawn on the frame, split by row.
+    pub(crate) explicit_links: Vec<LinkSegment>,
 }
 
 impl Row {
@@ -56,12 +76,22 @@ impl Row {
     ///
     /// Each wide glyph's trailing-half spacer is left out of the text but still counted in `columns`, so each character index maps back to its screen column; a wrapped glyph's leading blank stays a space. The last entry is the column past the row's last cell.
     pub(crate) fn plain(&self) -> (String, Vec<usize>) {
+        self.plain_with(false)
+    }
+
+    fn link_plain(&self) -> (String, Vec<usize>) {
+        self.plain_with(true)
+    }
+
+    fn plain_with(&self, skip_leading: bool) -> (String, Vec<usize>) {
         let mut text = String::with_capacity(self.text.len());
         let mut columns = Vec::with_capacity(self.text.len());
+        let mut last_column = None;
         for (column, ch) in self.text.chars().enumerate() {
-            if self.spacers.contains(&column) {
+            if self.spacers.contains(&column) || (skip_leading && self.leading.contains(&column)) {
                 continue;
             }
+            last_column = Some(column);
             match self.clusters.iter().find(|(at, _, _)| *at == column) {
                 Some((_, cluster, _)) => {
                     columns.resize(columns.len() + cluster.chars().count(), column);
@@ -73,7 +103,14 @@ impl Row {
                 }
             }
         }
-        columns.push(self.text.chars().count());
+        let end = match (skip_leading, last_column) {
+            (true, Some(last)) => {
+                let next = last + 1;
+                next + usize::from(self.spacers.contains(&next))
+            }
+            _ => self.text.chars().count(),
+        };
+        columns.push(end);
         (text, columns)
     }
 }
@@ -101,6 +138,7 @@ pub(crate) fn frame<T: EventListener>(
     let offset = content.display_offset as i32;
     let mut rows = vec![Row::default(); term.screen_lines()];
     let mut lit: Vec<(usize, Range<usize>, Lit)> = Vec::new();
+    let mut hyperlinks: Vec<(usize, usize, Hyperlink)> = Vec::new();
     let (top, bottom) = (-offset, rows.len() as i32 - 1 - offset);
     let near: Vec<(usize, &Match)> = found
         .iter()
@@ -134,8 +172,18 @@ pub(crate) fn frame<T: EventListener>(
         if cell.flags.contains(Flags::WIDE_CHAR_SPACER) {
             rows[row].spacers.push(point.column.0);
         }
+        if cell.flags.contains(Flags::LEADING_WIDE_CHAR_SPACER) {
+            rows[row].leading.push(point.column.0);
+        }
         if let Some(cluster) = cluster {
             rows[row].clusters.push((point.column.0, cluster, look));
+        }
+        rows[row].wrap |= cell.flags.contains(Flags::WRAPLINE);
+        if !cell.flags.contains(Flags::LEADING_WIDE_CHAR_SPACER)
+            && let Some(hyperlink) = cell.hyperlink()
+            && !hyperlink.uri().is_empty()
+        {
+            hyperlinks.push((row, point.column.0, hyperlink));
         }
         let why = if content.selection.is_some_and(|range| range.contains(point)) {
             Some(Lit::Selected)
@@ -161,7 +209,122 @@ pub(crate) fn frame<T: EventListener>(
         content.cursor.point.column.0,
         content.cursor.shape,
     ));
-    Frame { rows, lit, cursor }
+    let explicit_links = explicit_links(hyperlinks);
+    Frame {
+        rows,
+        lit,
+        cursor,
+        explicit_links,
+    }
+}
+
+impl Frame {
+    pub(crate) fn automatic_link_at(
+        &self,
+        row: usize,
+        column: usize,
+    ) -> Option<(Range<usize>, Target)> {
+        if row >= self.rows.len() {
+            return None;
+        }
+        let mut start = row;
+        while start > 0 && self.rows[start - 1].wrap {
+            start -= 1;
+        }
+        let mut end = row + 1;
+        while end < self.rows.len() && self.rows[end - 1].wrap {
+            end += 1;
+        }
+        automatic_links(&self.rows[start..end], start, &self.explicit_links)
+            .into_iter()
+            .find(|link| link.row == row && link.columns.contains(&column))
+            .map(|link| (link.columns, link.target))
+    }
+}
+
+fn explicit_links(mut cells: Vec<(usize, usize, Hyperlink)>) -> Vec<LinkSegment> {
+    cells.sort_by_key(|(row, column, _)| (*row, *column));
+    let mut links: Vec<LinkSegment> = Vec::new();
+    let mut last: Option<(usize, usize, Hyperlink)> = None;
+    for (row, column, hyperlink) in cells {
+        let joined = last
+            .as_ref()
+            .is_some_and(|(last_row, last_end, last_link)| {
+                *last_row == row && *last_end == column && *last_link == hyperlink
+            });
+        if joined {
+            if let Some(last) = links.last_mut() {
+                last.columns.end += 1;
+            }
+            last = Some((row, column + 1, hyperlink));
+            continue;
+        }
+        links.push(LinkSegment {
+            row,
+            columns: column..column + 1,
+            target: Target::Url(hyperlink.uri().into()),
+        });
+        last = Some((row, column + 1, hyperlink));
+    }
+    links
+}
+
+fn mask_explicit(row: usize, text: &str, columns: &[usize], explicit: &[LinkSegment]) -> String {
+    if !explicit.iter().any(|link| link.row == row) {
+        return text.to_string();
+    }
+    let mut masked = String::with_capacity(text.len());
+    for (index, ch) in text.chars().enumerate() {
+        let column = columns[index];
+        if explicit
+            .iter()
+            .any(|link| link.row == row && link.columns.contains(&column))
+        {
+            masked.push(' ');
+        } else {
+            masked.push(ch);
+        }
+    }
+    masked
+}
+
+fn automatic_links(rows: &[Row], row_start: usize, explicit: &[LinkSegment]) -> Vec<LinkSegment> {
+    let mut found = Vec::new();
+    let mut start = 0;
+    while start < rows.len() {
+        let mut end = start + 1;
+        while end < rows.len() && rows[end - 1].wrap {
+            end += 1;
+        }
+        let mut joined = String::new();
+        let mut pieces: Vec<(usize, usize, String, Vec<usize>)> = Vec::new();
+        for (row_offset, row) in rows[start..end].iter().enumerate() {
+            let (text, columns) = row.link_plain();
+            let row_index = row_start + start + row_offset;
+            let text = mask_explicit(row_index, &text, &columns, explicit);
+            let offset = joined.len();
+            joined.push_str(&text);
+            pieces.push((row_index, offset, text, columns));
+        }
+        for (range, target) in links(&joined) {
+            for (row, offset, text, columns) in &pieces {
+                let lo = range.start.max(*offset);
+                let hi = range.end.min(*offset + text.len());
+                if lo >= hi {
+                    continue;
+                }
+                let start_col = columns[text[..lo - *offset].chars().count()];
+                let end_col = columns[text[..hi - *offset].chars().count()];
+                found.push(LinkSegment {
+                    row: *row,
+                    columns: start_col..end_col,
+                    target: target.clone(),
+                });
+            }
+        }
+        start = end;
+    }
+    found
 }
 
 fn push(row: &mut Row, ch: char, style: Style) {

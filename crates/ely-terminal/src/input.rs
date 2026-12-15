@@ -15,7 +15,7 @@ use gpui::{
 
 use super::{
     keys,
-    links::{Target, links},
+    links::Target,
     mouse,
     view::{Terminal, TerminalEvent},
 };
@@ -185,15 +185,16 @@ impl Terminal {
         row: usize,
         column: usize,
     ) -> Option<(usize, Range<usize>, Target)> {
-        let shown = self.shown.rows.get(row)?;
-        let (text, columns) = shown.plain();
-        let column_of = |byte: usize| columns[text[..byte].chars().count()];
-        links(&text).into_iter().find_map(|(bytes, target)| {
-            let (start, end) = (column_of(bytes.start), column_of(bytes.end));
-            (start..end)
-                .contains(&column)
-                .then_some((row, start..end, target))
-        })
+        if let Some(link) = self
+            .shown
+            .explicit_links
+            .iter()
+            .find(|link| link.row == row && link.columns.contains(&column))
+        {
+            return Some((row, link.columns.clone(), link.target.clone()));
+        }
+        let (columns, target) = self.shown.automatic_link_at(row, column)?;
+        Some((row, columns, target))
     }
 
     /// The cell a mouse report names: its column and its row in the grid.
