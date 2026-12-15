@@ -68,30 +68,18 @@ fn clearing_drops_the_matches(cx: &mut TestAppContext) {
     });
 }
 #[gpui::test]
-fn output_lights_at_the_next_draw_and_counts_at_the_next_step(cx: &mut TestAppContext) {
+fn output_is_found_at_the_next_draw_and_keeps_the_current_match(cx: &mut TestAppContext) {
     let (terminal, cx) = replayed(b"one two", cx);
     terminal.update(cx, |terminal, cx| {
         assert_eq!(terminal.find("one", FindOptions::default(), cx), Ok(1));
     });
     cx.run_until_parked();
     output(&terminal, b" one", cx);
-    terminal.update(cx, |terminal, cx| {
-        let (shown, current) = terminal.search.visible();
+    terminal.read_with(cx, |terminal, _| {
         assert_eq!(
-            (shown.len(), current),
+            terminal.matches(),
             (2, Some(0)),
-            "the draw lights the new match"
-        );
-        assert_eq!(
-            terminal.matches(),
-            (1, Some(0)),
-            "the count is the last full search's"
-        );
-        terminal.step(true, cx);
-        assert_eq!(
-            terminal.matches(),
-            (2, Some(1)),
-            "a step counts the grid again"
+            "the new match is found and no line moved"
         );
     });
 }
@@ -141,12 +129,9 @@ fn scrolling_the_view_keeps_the_current_match(cx: &mut TestAppContext) {
     cx.run_until_parked();
     output(&terminal, b" one", cx);
     terminal.update(cx, |terminal, cx| {
-        let (shown, current) = terminal.search.visible();
-        assert_eq!(shown.len(), 2, "a draw searches the rows in view alone");
-        assert_eq!(current, None, "the current match is out of view");
         assert_eq!(
             terminal.matches(),
-            (2, Some(0)),
+            (3, Some(0)),
             "the view moved, no line did"
         );
         terminal.step(true, cx);
@@ -204,5 +189,18 @@ fn a_scroll_keeps_the_matches(cx: &mut TestAppContext) {
         assert_eq!(terminal.find("1", FindOptions::default(), cx), Ok(1));
         terminal.scroll(Scroll::Delta(1), cx);
         assert_eq!(terminal.matches(), (1, Some(0)));
+    });
+}
+
+#[gpui::test]
+fn output_counts_a_first_match_at_the_next_draw(cx: &mut TestAppContext) {
+    let (terminal, cx) = replayed(b"two", cx);
+    terminal.update(cx, |terminal, cx| {
+        assert_eq!(terminal.find("one", FindOptions::default(), cx), Ok(0));
+    });
+    cx.run_until_parked();
+    output(&terminal, b" one", cx);
+    terminal.read_with(cx, |terminal, _| {
+        assert_eq!(terminal.matches(), (1, None), "a find box can step to it");
     });
 }

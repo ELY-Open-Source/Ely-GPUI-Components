@@ -306,6 +306,11 @@ fn mask_explicit(row: usize, text: &str, columns: &[usize], explicit: &[LinkSegm
     masked
 }
 
+/// Text past the view's edge that would lengthen a link or make it another: a word, a line number, a file, or the start of a URL's scheme.
+const MORE: [&str; 12] = [
+    "x", "0", "x/x.x", "h", "ht", "htt", "http", "https", "f", "fi", "fil", "file",
+];
+
 /// Links found in `rows`, which start at `row_start`; with `cut`, the first row starts mid-line above the view.
 fn automatic_links(
     rows: &[Row],
@@ -333,7 +338,7 @@ fn automatic_links(
         // A line the view cuts may hold more of a link than it shows; a link that text past the edge could change is not offered.
         let (above, below) = (start == 0 && cut, rows[end - 1].wrap);
         let whole = |(range, target): &(Range<usize>, Target)| {
-            ["x", "0", "x/x.x"].iter().all(|more| {
+            MORE.iter().all(|more| {
                 let shifted = range.start + more.len()..range.end + more.len();
                 let stays = |text: String, range: Range<usize>| {
                     links(&text).contains(&(range, target.clone()))
@@ -480,6 +485,26 @@ mod tests {
             let shown = frame(&term, &ink(), &[], None);
             assert_eq!(shown.rows[2].text, cut);
             assert_eq!(shown.automatic_link_at(2, 6), None, "{cut}{rest}");
+        }
+    }
+
+    #[test]
+    fn a_url_whose_scheme_starts_above_the_view_is_not_offered_as_a_path() {
+        use alacritty_terminal::grid::Scroll;
+        for (above, shown) in [
+            ("h", "ttp://e.dev"),
+            ("htt", "p://e.dev/a"),
+            ("fi", "le://e.dev"),
+        ] {
+            let pad = "x".repeat(12 - above.len());
+            let line = format!("{pad}{above}{shown}/a.rs");
+            let mut term = replayed(format!("{line}\r\nx\r\nx\r\nx").as_bytes());
+            let rows = line.len().div_ceil(12);
+            term.scroll_display(Scroll::Delta(rows as i32 + 2 - 3));
+            let shown_frame = frame(&term, &ink(), &[], None);
+            assert!(shown_frame.rows[0].text.starts_with(shown), "{line}");
+            let offered = (0..12).find_map(|column| shown_frame.automatic_link_at(0, column));
+            assert_eq!(offered, None, "{line}");
         }
     }
 }
