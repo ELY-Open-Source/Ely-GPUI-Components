@@ -441,8 +441,8 @@ impl Render for Terminal {
             // A grid focused before these subscriptions took effect still reports its arrival.
             self.report_focus(window.is_window_active() && self.focus.is_focused(window));
         }
-        if self.refresh_search() {
-            // A host reading the matches hears what this draw found.
+        if self.search_shown() {
+            // A host reading the matches hears that this draw dropped the current one.
             cx.defer_in(window, |_, _, cx| cx.notify());
         }
         let theme = cx.theme();

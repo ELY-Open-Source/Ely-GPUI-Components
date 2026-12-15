@@ -1,7 +1,7 @@
 use alacritty_terminal::{
     event::EventListener,
     grid::Dimensions,
-    index::{Column, Direction, Point},
+    index::{Column, Direction, Line, Point},
     term::{
         Term, TermDamage,
         search::{Match, RegexIter, RegexSearch},
@@ -17,6 +17,8 @@ use crate::editor::FindOptions;
 pub(crate) struct Search {
     all: Vec<Match>,
     current: Option<usize>,
+    /// The matches among the rows in view, found by a draw since the last full search.
+    shown: Option<Vec<Match>>,
     /// The query's compiled pattern, while a find is open.
     regex: Option<RegexSearch>,
     /// The grid changed since the matches were found.
@@ -26,8 +28,14 @@ pub(crate) struct Search {
 }
 
 impl Search {
+    /// The matches to paint, and the current one among them.
     pub(crate) fn visible(&self) -> (&[Match], Option<usize>) {
-        (&self.all, self.current)
+        let Some(shown) = &self.shown else {
+            return (&self.all, self.current);
+        };
+        let current =
+            (self.current).and_then(|at| shown.iter().position(|found| *found == self.all[at]));
+        (shown, current)
     }
 
     /// Notes that the grid changed, and whether its lines moved, for the next draw or step to find again.
@@ -46,6 +54,8 @@ pub(crate) fn scroll_view<T: EventListener>(
     search.moved |= matches!(term.damage(), TermDamage::Full);
     scroll(term);
     term.reset_damage();
+    // Other rows come into view, for the next draw to search.
+    search.dirty = true;
 }
 
 /// `query` under `options` as the grid's search reads it; word edges are ASCII, which its lazy DFA needs.
@@ -95,6 +105,7 @@ impl Terminal {
         self.search = Search {
             current: all.len().checked_sub(1),
             all,
+            shown: None,
             regex,
             dirty: false,
             moved: false,
@@ -105,7 +116,7 @@ impl Terminal {
 
     /// Refreshes stale matches, then steps to the next or previous match wrapping at the ends (or to the newest when none is current).
     pub fn step(&mut self, forward: bool, cx: &mut Context<Self>) {
-        self.refresh_search();
+        self.search_again();
         let count = self.search.all.len();
         if count == 0 {
             return;
@@ -129,30 +140,53 @@ impl Terminal {
         cx.notify();
     }
 
-    /// Finds the open query again once the grid changed; the current match stays only while no line moved. Says whether the matches changed.
-    pub(crate) fn refresh_search(&mut self) -> bool {
+    /// Finds the open query again in the rows in view once the grid changed, for a draw; a line moved since the last search drops the current match. Says whether it dropped.
+    pub(crate) fn search_shown(&mut self) -> bool {
         let Some(regex) = self.search.regex.as_mut() else {
             return false;
         };
         if !std::mem::take(&mut self.search.dirty) {
             return false;
         }
+        let shown = {
+            let mut term = self.term.lock();
+            self.search.moved |= matches!(term.damage(), TermDamage::Full);
+            term.reset_damage();
+            let top = -(term.grid().display_offset() as i32);
+            let start = Point::new(Line(top), Column(0));
+            let end = Point::new(
+                Line(top + term.screen_lines() as i32 - 1),
+                term.last_column(),
+            );
+            RegexIter::new(start, end, Direction::Right, &term, regex).collect()
+        };
+        self.search.shown = Some(shown);
+        let dropped = std::mem::take(&mut self.search.moved) && self.search.current.is_some();
+        if dropped {
+            self.search.current = None;
+        }
+        dropped
+    }
+
+    /// Finds the open query again over the whole grid as it is now, output not yet announced included; the current match stays only while no line moved.
+    fn search_again(&mut self) {
+        let Some(regex) = self.search.regex.as_mut() else {
+            return;
+        };
         let all = {
             let mut term = self.term.lock();
-            let full = matches!(term.damage(), TermDamage::Full);
-            self.search.moved |= full;
+            self.search.moved |= matches!(term.damage(), TermDamage::Full);
             term.reset_damage();
             search_all(&term, regex)
         };
         let moved = std::mem::take(&mut self.search.moved);
         let was = self.search.current.map(|at| self.search.all[at].clone());
-        let current = was
+        self.search.current = was
             .filter(|_| !moved)
             .and_then(|was| all.iter().position(|found| *found == was));
-        let changed = all != self.search.all || current != self.search.current;
         self.search.all = all;
-        self.search.current = current;
-        changed
+        self.search.shown = None;
+        self.search.dirty = false;
     }
 
     fn reveal(&mut self, cx: &mut Context<Self>) {

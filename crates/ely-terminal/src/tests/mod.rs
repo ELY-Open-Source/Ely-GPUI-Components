@@ -3,6 +3,8 @@ use gpui::{AppContext as _, Entity, FontWeight, TestAppContext, VisualTestContex
 use super::{Target, Terminal};
 use crate::{editor::FindOptions, theme::Theme};
 
+mod find;
+
 fn replayed<'a>(
     bytes: &'static [u8],
     cx: &'a mut TestAppContext,
@@ -11,6 +13,17 @@ fn replayed<'a>(
     let (terminal, cx) = cx.add_window_view(move |_, cx| Terminal::replay(bytes, 30, 4, cx));
     cx.run_until_parked();
     (terminal, cx)
+}
+
+/// Program output the grid takes, then the wakeup that tells the view.
+fn output(terminal: &Entity<Terminal>, bytes: &[u8], cx: &mut VisualTestContext) {
+    use alacritty_terminal::{event::Event, vte::ansi::Processor};
+    terminal.update(cx, |terminal, cx| {
+        let mut parser: Processor = Processor::new();
+        parser.advance(&mut *terminal.term.lock(), bytes);
+        terminal.handle(vec![Event::Wakeup], cx);
+    });
+    cx.run_until_parked();
 }
 
 #[gpui::test]
@@ -137,183 +150,6 @@ fn a_scroll_redraws_once(cx: &mut TestAppContext) {
     terminal.update(cx, |terminal, cx| terminal.scroll(Scroll::Delta(1), cx));
     cx.run_until_parked();
     assert_eq!(notes.get(), 1, "the grid's cursor note draws nothing");
-}
-
-#[gpui::test]
-fn find_counts_matches_and_steps_round(cx: &mut TestAppContext) {
-    let (terminal, cx) = replayed(b"one two one\r\nthree one", cx);
-    terminal.update(cx, |terminal, cx| {
-        assert_eq!(terminal.find("one", FindOptions::default(), cx), Ok(3));
-        assert_eq!(terminal.matches(), (3, Some(2)), "the newest match first");
-        terminal.step(true, cx);
-        assert_eq!(
-            terminal.matches(),
-            (3, Some(0)),
-            "past the last comes the first"
-        );
-        assert!(
-            terminal
-                .find(
-                    "(",
-                    FindOptions {
-                        regex: true,
-                        ..FindOptions::default()
-                    },
-                    cx
-                )
-                .is_err()
-        );
-    });
-}
-
-#[gpui::test]
-fn clearing_search_drops_matches_and_current_without_a_prior_find(cx: &mut TestAppContext) {
-    let (terminal, cx) = replayed(b"one two one", cx);
-    terminal.update(cx, |terminal, cx| {
-        terminal.clear_search(cx);
-        assert_eq!(terminal.matches(), (0, None), "no find yet");
-        assert_eq!(terminal.find("one", FindOptions::default(), cx), Ok(2));
-        terminal.step(true, cx);
-        assert_eq!(terminal.matches(), (2, Some(0)), "stepped to the first");
-        terminal.clear_search(cx);
-        assert_eq!(terminal.matches(), (0, None), "matches and current dropped");
-        terminal.clear_search(cx);
-        assert_eq!(terminal.matches(), (0, None), "clearing again is harmless");
-    });
-}
-
-#[gpui::test]
-fn tab_reaches_the_terminal(cx: &mut TestAppContext) {
-    let (terminal, cx) = replayed(b"ok", cx);
-    let focused = cx.update(|window, cx| {
-        window.focus_next(cx);
-        terminal.read(cx).focus.is_focused(window)
-    });
-    assert!(focused);
-}
-
-#[gpui::test]
-fn clearing_drops_the_matches(cx: &mut TestAppContext) {
-    let (terminal, cx) = replayed(b"one two one", cx);
-    terminal.update(cx, |terminal, cx| {
-        assert_eq!(terminal.find("one", FindOptions::default(), cx), Ok(2));
-        terminal.clear(cx);
-        assert_eq!(terminal.matches(), (0, None));
-    });
-}
-/// Program output the grid takes, then the wakeup that tells the view.
-fn output(terminal: &Entity<Terminal>, bytes: &[u8], cx: &mut VisualTestContext) {
-    use alacritty_terminal::{event::Event, vte::ansi::Processor};
-    terminal.update(cx, |terminal, cx| {
-        let mut parser: Processor = Processor::new();
-        parser.advance(&mut *terminal.term.lock(), bytes);
-        terminal.handle(vec![Event::Wakeup], cx);
-    });
-    cx.run_until_parked();
-}
-
-#[gpui::test]
-fn output_is_found_at_the_next_draw_and_keeps_the_current_match(cx: &mut TestAppContext) {
-    use std::{cell::Cell, rc::Rc};
-    let (terminal, cx) = replayed(b"one two", cx);
-    terminal.update(cx, |terminal, cx| {
-        assert_eq!(terminal.find("one", FindOptions::default(), cx), Ok(1));
-    });
-    cx.run_until_parked();
-    let notes = Rc::new(Cell::new(0));
-    let counted = notes.clone();
-    let _watch =
-        cx.update(|_, cx| cx.observe(&terminal, move |_, _| counted.set(counted.get() + 1)));
-    output(&terminal, b" one", cx);
-    assert_eq!(
-        terminal.read_with(cx, |terminal, _| terminal.matches()),
-        (2, Some(0)),
-        "the new match is found and no line moved"
-    );
-    assert!(notes.get() >= 2, "a host hears the draw's new matches");
-}
-
-#[gpui::test]
-fn a_moved_line_drops_the_current_match_rather_than_name_another(cx: &mut TestAppContext) {
-    let (terminal, cx) = replayed(b"a one\r\nb one\r\nc one", cx);
-    terminal.update(cx, |terminal, cx| {
-        assert_eq!(terminal.find("one", FindOptions::default(), cx), Ok(3));
-        terminal.step(false, cx);
-        assert_eq!(terminal.matches(), (3, Some(1)), "b's match");
-    });
-    cx.run_until_parked();
-    let lines = terminal.read_with(cx, |terminal, _| terminal.size.1);
-    output(&terminal, "\r\nx".repeat(lines).as_bytes(), cx);
-    terminal.update(cx, |terminal, cx| {
-        assert_eq!(terminal.matches(), (3, None), "the lines scrolled");
-        terminal.step(true, cx);
-        assert_eq!(
-            terminal.matches(),
-            (3, Some(2)),
-            "a step starts at the newest"
-        );
-    });
-}
-
-#[gpui::test]
-fn scrolling_the_view_keeps_the_current_match(cx: &mut TestAppContext) {
-    use alacritty_terminal::grid::Scroll;
-    let (terminal, cx) = replayed(b"one", cx);
-    let lines = terminal.read_with(cx, |terminal, _| terminal.size.1);
-    output(
-        &terminal,
-        format!("{}\r\none", "\r\nx".repeat(lines)).as_bytes(),
-        cx,
-    );
-    terminal.update(cx, |terminal, cx| {
-        assert_eq!(terminal.find("one", FindOptions::default(), cx), Ok(2));
-        terminal.step(false, cx);
-        assert_eq!(
-            terminal.matches(),
-            (2, Some(0)),
-            "the match in the scrollback"
-        );
-        terminal.scroll(Scroll::Bottom, cx);
-    });
-    cx.run_until_parked();
-    output(&terminal, b" one", cx);
-    assert_eq!(
-        terminal.read_with(cx, |terminal, _| terminal.matches()),
-        (3, Some(0)),
-        "the view moved, no line did"
-    );
-}
-
-#[gpui::test]
-fn a_resize_finds_again_and_drops_the_current_match(cx: &mut TestAppContext) {
-    let (terminal, cx) = replayed(b"one two one", cx);
-    let (columns, lines) = terminal.read_with(cx, |terminal, _| terminal.size);
-    terminal.update(cx, |terminal, cx| {
-        assert_eq!(terminal.find("one", FindOptions::default(), cx), Ok(2));
-        terminal.resize(columns, lines);
-        cx.notify();
-    });
-    cx.run_until_parked();
-    let matches = terminal.read_with(cx, |terminal, _| terminal.matches());
-    assert_eq!(matches, (2, Some(1)), "the same grid keeps its place");
-    terminal.update(cx, |terminal, cx| {
-        terminal.resize(4, lines);
-        terminal.step(true, cx);
-        let ones = terminal.search.visible().0.to_vec();
-        assert_eq!(ones.len(), 2, "both matches, each on its new row");
-        assert_ne!(ones[0].start().line, ones[1].start().line, "{ones:?}");
-    });
-}
-
-#[gpui::test]
-fn a_scroll_keeps_the_matches(cx: &mut TestAppContext) {
-    use alacritty_terminal::grid::Scroll;
-    let (terminal, cx) = replayed(b"1\n2\n3\n4\n5\n6\n7", cx);
-    terminal.update(cx, |terminal, cx| {
-        assert_eq!(terminal.find("1", FindOptions::default(), cx), Ok(1));
-        terminal.scroll(Scroll::Delta(1), cx);
-        assert_eq!(terminal.matches(), (1, Some(0)));
-    });
 }
 
 #[gpui::test]
