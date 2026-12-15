@@ -330,6 +330,7 @@ impl Terminal {
         if size != self.size {
             self.size = size;
             self.term.lock().resize(TermSize::new(size.0, size.1));
+            self.refresh_search();
         }
         self.sent_cell = cell;
         if let Some(pty) = &mut self.pty {
@@ -338,13 +339,15 @@ impl Terminal {
         log::debug!("terminal: {columns} by {lines}");
     }
 
-    fn handle(&mut self, events: Vec<Event>, cx: &mut Context<Self>) {
+    pub(crate) fn handle(&mut self, events: Vec<Event>, cx: &mut Context<Self>) {
         let drawn = events
             .iter()
             .any(|event| !matches!(event, Event::MouseCursorDirty | Event::CursorBlinkingChange));
+        let mut woke = false;
         for event in events {
             match event {
-                Event::Wakeup | Event::MouseCursorDirty | Event::CursorBlinkingChange => {}
+                Event::Wakeup => woke = true,
+                Event::MouseCursorDirty | Event::CursorBlinkingChange => {}
                 Event::Title(title) => {
                     let program = (!title.trim().is_empty()).then(|| SharedString::from(title));
                     self.program_title = program.clone();
@@ -391,6 +394,9 @@ impl Terminal {
                 }
                 Event::Exit => log::info!("terminal: the grid closed"),
             }
+        }
+        if woke {
+            self.refresh_search();
         }
         if drawn {
             cx.notify();

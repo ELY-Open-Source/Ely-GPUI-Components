@@ -16,6 +16,8 @@ use crate::editor::FindOptions;
 pub(crate) struct Search {
     all: Vec<Match>,
     current: Option<usize>,
+    query: String,
+    options: FindOptions,
 }
 
 impl Search {
@@ -65,6 +67,8 @@ impl Terminal {
         self.search = Search {
             current: all.len().checked_sub(1),
             all,
+            query: query.to_string(),
+            options,
         };
         self.reveal(cx);
         Ok(self.search.all.len())
@@ -87,6 +91,27 @@ impl Terminal {
     /// How many matches there are, and which one is current.
     pub fn matches(&self) -> (usize, Option<usize>) {
         (self.search.all.len(), self.search.current)
+    }
+
+    pub(crate) fn refresh_search(&mut self) {
+        if self.search.query.is_empty() {
+            return;
+        }
+        let pattern = pattern(&self.search.query, self.search.options);
+        let all = match search_all(&self.term.lock(), &pattern) {
+            Ok(all) => all,
+            Err(error) => {
+                log::debug!("terminal: refreshed find failed: {error}");
+                return;
+            }
+        };
+        let current = match self.search.current {
+            Some(at) if !all.is_empty() => Some(at.min(all.len() - 1)),
+            Some(_) => None,
+            None => all.len().checked_sub(1),
+        };
+        self.search.all = all;
+        self.search.current = current;
     }
 
     fn reveal(&mut self, cx: &mut Context<Self>) {
