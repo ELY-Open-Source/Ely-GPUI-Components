@@ -217,7 +217,8 @@ impl CodeEditor {
                 .selections
                 .iter()
                 .map(|selection| {
-                    let column = self.buffer.point(selection.range().start).1;
+                    let (line, column) = self.buffer.point(selection.range().start);
+                    let column = visual_column(self.buffer.line(line), column, tab);
                     (selection.range(), " ".repeat(tab - column % tab))
                 })
                 .collect();
@@ -248,7 +249,7 @@ impl CodeEditor {
             .into_iter()
             .filter_map(|line| {
                 let start = self.buffer.line_range(line).start;
-                let cut = self.buffer.indent(line).min(tab);
+                let cut = outdent_bytes(self.buffer.line(line), tab);
                 (cut > 0).then(|| (start..start + cut, String::new()))
             })
             .collect();
@@ -501,4 +502,35 @@ impl CodeEditor {
         let text = self.buffer.text();
         text.is_char_boundary(range.start) && text.is_char_boundary(range.end)
     }
+}
+
+/// The visual column of `column` characters on `line`, with tab stops.
+fn visual_column(line: &str, column: usize, tab: usize) -> usize {
+    line.chars().take(column).fold(0, |column, ch| {
+        if ch == '\t' {
+            column + tab - column % tab
+        } else {
+            column + 1
+        }
+    })
+}
+
+/// How many bytes one outdent removes from `line`: up to one tab stop of leading whitespace.
+fn outdent_bytes(line: &str, tab: usize) -> usize {
+    let mut column = 0;
+    let mut bytes = 0;
+    for ch in line.chars() {
+        match ch {
+            ' ' if column < tab => {
+                column += 1;
+                bytes += 1;
+            }
+            '\t' if column < tab => {
+                column += tab - column % tab;
+                bytes += 1;
+            }
+            _ => break,
+        }
+    }
+    bytes
 }

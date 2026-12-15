@@ -114,7 +114,7 @@ impl CodeEditor {
     }
 
     /// The drawn column a line's leading whitespace ends at, with tab stops.
-    fn indent_column(&self, line: usize) -> usize {
+    pub(super) fn indent_column(&self, line: usize) -> usize {
         let mut column = 0;
         for ch in self.buffer.line(line).chars() {
             match ch {
@@ -307,10 +307,13 @@ impl CodeEditor {
             .iter()
             .filter(|selection| self.buffer.line_of(selection.head) == line)
             .filter(|_| focused && self.caret_on)
-            .map(|selection| column_of(selection.head))
-            .filter(|column| piece.contains(column) || (last && *column == piece.end))
-            .map(|column| {
-                let (left, wide) = (x(column), x(column + 1) - x(column));
+            .map(|selection| {
+                let at = self.buffer.point(selection.head).1.min(text.len());
+                (shown.column(text, at), shown.column(text, at + 1))
+            })
+            .filter(|(column, _)| piece.contains(column) || (last && *column == piece.end))
+            .map(|(column, next)| {
+                let (left, wide) = (x(column), x(next) - x(column));
                 let caret = theme.caret_width().to_pixels(window.rem_size());
                 let mark = div().absolute().left(left);
                 match self.options.cursor {

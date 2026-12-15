@@ -57,7 +57,7 @@ impl CodeEditor {
         let theme = cx.theme();
         let colors = theme.colors.clone();
         let lens = &self.marks.lenses[at];
-        let indent = self.buffer.indent(lens.line);
+        let indent = self.indent_column(lens.line);
         let items = lens.items.iter().enumerate().map(|(item, words)| {
             let line = lens.line;
             div()

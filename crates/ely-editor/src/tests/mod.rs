@@ -123,6 +123,25 @@ fn toggling_comments_twice_restores_the_lines(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn tabs_follow_stops_for_indent_and_outdent(cx: &mut TestAppContext) {
+    {
+        let (editor, cx) = editor("\tfoo", cx);
+        editor.update(cx, |editor, cx| {
+            let caret = 4..4;
+            editor.select([caret], cx);
+            editor.indent(cx);
+            assert_eq!(editor.text(), "\tfoo ");
+        });
+    }
+    let (outdent, cx) = editor("\t\tfoo", cx);
+    outdent.update(cx, |editor, cx| {
+        editor.select_all(cx);
+        editor.outdent(cx);
+        assert_eq!(editor.text(), "\tfoo");
+    });
+}
+
+#[gpui::test]
 fn a_multi_line_ghost_moves_the_rest_of_its_line_below_it(cx: &mut TestAppContext) {
     let (editor, cx) = editor("call(x)\nnext", cx);
     editor.update(cx, |editor, cx| {

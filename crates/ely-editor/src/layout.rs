@@ -295,11 +295,20 @@ impl Shown {
         (start, last): (usize, usize),
         shown: usize,
     ) -> Option<usize> {
-        (self.back(line, shown)..=line.chars().count())
-            .map(|column| (column, self.column(line, column)))
-            .find(|(_, drawn)| *drawn >= start)
-            .filter(|(_, drawn)| *drawn <= last)
-            .map(|(column, _)| column)
+        let from = self.back(line, shown);
+        let next = (from..=line.chars().count()).find_map(|column| {
+            let drawn = self.column(line, column);
+            (drawn >= start).then_some((column, drawn))
+        });
+        if let Some((column, drawn)) = next
+            && drawn <= last
+        {
+            return Some(column);
+        }
+        (0..=from).rev().find(|&column| {
+            let drawn = self.column(line, column);
+            drawn >= start && drawn <= last
+        })
     }
 }
 
@@ -391,6 +400,13 @@ mod tests {
             None,
             "a row inside the tab holds no caret"
         );
+    }
+
+    #[test]
+    fn a_row_ending_inside_a_tab_keeps_its_last_caret() {
+        let line = "abcd\tword";
+        let shown = Shown::new(line, Vec::new(), Vec::new()).with_tabs(4);
+        assert_eq!(shown.caret(line, (0, 7), 7), Some(4));
     }
 
     #[test]

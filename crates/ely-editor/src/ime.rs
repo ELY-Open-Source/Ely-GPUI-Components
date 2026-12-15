@@ -251,9 +251,9 @@ impl EntityInputHandler for CodeEditor {
         let (shown, measured) = self.measured(line, window, cx);
         let at = self.buffer.point(range.start).1.min(text.len());
         // A caret sits before a note set in at it; a character draws after it.
-        let column = match range.is_empty() {
-            true => shown.column(text, at),
-            false => shown.glyph(text, at),
+        let (column, next) = match range.is_empty() {
+            true => (shown.column(text, at), shown.column(text, at + 1)),
+            false => (shown.glyph(text, at), shown.glyph(text, at + 1)),
         };
         let row = row_in(&self.frame.rows, line, column)?;
         let (_, start, _) = self.piece(row)?;
@@ -263,7 +263,7 @@ impl EntityInputHandler for CodeEditor {
             metrics.left + measured.x(column) - measured.x(start),
             metrics.top + metrics.line * row as f32 - scrolled,
         );
-        let wide = measured.x(column + 1) - measured.x(column);
+        let wide = measured.x(next) - measured.x(column);
         Some(Bounds::new(origin, gpui::size(wide, metrics.line)))
     }
 
