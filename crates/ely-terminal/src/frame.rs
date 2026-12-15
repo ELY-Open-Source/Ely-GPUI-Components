@@ -181,7 +181,7 @@ pub(crate) fn frame<T: EventListener>(
         rows[row].wrap |= cell.flags.contains(Flags::WRAPLINE);
         if !cell.flags.contains(Flags::LEADING_WIDE_CHAR_SPACER)
             && let Some(hyperlink) = cell.hyperlink()
-            && !hyperlink.uri().is_empty()
+            && opens(hyperlink.uri())
         {
             hyperlinks.push((row, point.column.0, hyperlink));
         }
@@ -240,6 +240,14 @@ impl Frame {
             .find(|link| link.row == row && link.columns.contains(&column))
             .map(|link| (link.columns, link.target))
     }
+}
+
+/// Whether an OSC 8 target has a scheme a typed URL can have; another, such as a protocol handler's, links nothing.
+fn opens(uri: &str) -> bool {
+    let scheme = uri.split_once("://").map_or("", |(scheme, _)| scheme);
+    ["http", "https", "file"]
+        .iter()
+        .any(|allowed| scheme.eq_ignore_ascii_case(allowed))
 }
 
 fn explicit_links(mut cells: Vec<(usize, usize, Hyperlink)>) -> Vec<LinkSegment> {

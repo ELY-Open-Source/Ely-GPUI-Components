@@ -429,6 +429,30 @@ fn an_osc8_hyperlink_links_the_cells_it_marks(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn an_osc8_hyperlink_opens_only_the_schemes_a_typed_url_does(cx: &mut TestAppContext) {
+    let (terminal, cx) = replayed(
+        b"\x1b]8;;ms-msdt:/id x\x07click\x1b]8;;\x07 \x1b]8;;FILE:///tmp/a.txt\x07file\x1b]8;;\x07",
+        cx,
+    );
+    terminal.read_with(cx, |terminal, _| {
+        assert!(
+            terminal.link_at(0, 1).is_none(),
+            "another scheme links nothing"
+        );
+        let (_, _, target) = terminal.link_at(0, 7).expect("a file link");
+        assert_eq!(target, Target::Url("FILE:///tmp/a.txt".into()));
+    });
+    let (terminal, cx) = replayed(
+        b"\x1b]8;;javascript:alert(1)\x07https://shown.dev\x1b]8;;\x07",
+        cx,
+    );
+    terminal.read_with(cx, |terminal, _| {
+        let (_, _, target) = terminal.link_at(0, 0).expect("the text's own URL");
+        assert_eq!(target, Target::Url("https://shown.dev".into()));
+    });
+}
+
+#[gpui::test]
 fn an_osc8_hyperlink_wins_over_text_that_looks_like_a_url(cx: &mut TestAppContext) {
     let (terminal, cx) = replayed(
         b"\x1b]8;;https://explicit.dev\x07https://shown.dev\x1b]8;;\x07",

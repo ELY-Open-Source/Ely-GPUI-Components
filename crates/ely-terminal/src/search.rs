@@ -107,7 +107,7 @@ impl Terminal {
         let all = match search_all(&self.term.lock(), &pattern) {
             Ok(all) => all,
             Err(error) => {
-                log::debug!("terminal: refreshed find failed: {error}");
+                log::error!("terminal: refreshing the find failed, its old matches stay: {error}");
                 return;
             }
         };
