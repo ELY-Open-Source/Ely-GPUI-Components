@@ -2,7 +2,9 @@ use std::rc::Rc;
 
 use ely_gpui_component::{
     buttons::{ToggleButton, ToggleItem},
-    git::{ConflictResolver, DiffLayout, DiffViewer, Take, ThreeWayMerge, regions},
+    git::{
+        ConflictResolver, DiffLayout, DiffSide, DiffViewer, FindSpan, Take, ThreeWayMerge, regions,
+    },
     theme::{ActiveTheme, Radius},
 };
 use gpui::{App, Div, IntoElement, ParentElement, SharedString, Styled, Window, div, px};
@@ -82,6 +84,9 @@ const UNENDED: &str = "fn main() {\n    println!(\"Hello, world!\");\n}";
 
 const TYPE_OLD: &str = "fn lift(c: Color) -> Color {\n    c.mix(WHITE, 0.5)\n}\n";
 const TYPE_NEW: &str = "fn lift(c: Color) -> Color {\n    c.mix(WHITE, 0.6)\n}\n";
+
+const FIND_OLD: &str = "fn lift() {\n    color.mix(WHITE, 0.5)\n}\n";
+const FIND_NEW: &str = "fn lift() {\n    color.mix(WHITE, 0.6)\n}\n";
 
 const DISPLAY_OLD: &str = r#"use std::collections::HashMap;
 
@@ -211,6 +216,43 @@ pub fn viewer(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
         .child(inline)
         .child(display(window, cx))
         .child(typography(window, cx))
+        .child(find(window, cx))
+}
+
+fn find(_window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
+    let spans = vec![
+        FindSpan {
+            row: 2,
+            pane: Some(DiffSide::Old),
+            range: 14..19,
+            current: false,
+        },
+        FindSpan {
+            row: 2,
+            pane: Some(DiffSide::Old),
+            range: 21..24,
+            current: false,
+        },
+        FindSpan {
+            row: 3,
+            pane: Some(DiffSide::New),
+            range: 21..24,
+            current: true,
+        },
+    ];
+    section(
+        "DiffViewer / Find",
+        "A query's search hits wash on their rows; the hit the owner stepped to is stronger than the rest.",
+        cx,
+    )
+    .child(probe(
+        "git-diff-find",
+        framed(
+            DiffViewer::new("git-diff-find", "src/lift.rs", FIND_OLD, FIND_NEW).find_spans(spans),
+            cx,
+        )
+        .h(px(180.)),
+    ))
 }
 
 fn typography(_window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
