@@ -1,8 +1,9 @@
 use std::{cell::Cell, rc::Rc};
 
 use gpui::{
-    App, Axis, Context, IntoElement, Modifiers, MouseButton, ParentElement, Pixels, Point, Render,
-    Styled, TestAppContext, UniformListScrollHandle, Window, div, point, px, uniform_list,
+    App, Axis, Context, InteractiveElement, IntoElement, Modifiers, MouseButton, ParentElement,
+    Pixels, Point, Render, Styled, TestAppContext, UniformListScrollHandle, Window, div, point, px,
+    uniform_list,
 };
 
 use super::{ScrollModel, ScrollPlace, ScrollSource, Scrollbar};
@@ -258,7 +259,13 @@ impl Render for Rows {
             .child(
                 uniform_list("rows", 100, |range, _, _| {
                     range
-                        .map(|ix| div().w_full().h(px(20.)).child(format!("Row {ix}")))
+                        .map(|ix| {
+                            div()
+                                .debug_selector(move || format!("uniform-row-{ix}"))
+                                .w_full()
+                                .h(px(20.))
+                                .child(format!("Row {ix}"))
+                        })
                         .collect::<Vec<_>>()
                 })
                 .track_scroll(&self.1)
@@ -281,6 +288,7 @@ fn a_uniform_list_scrollbar_shows_and_drags_its_base_handle(cx: &mut TestAppCont
     assert!(thumb.size.height < px(200.), "thumb fits the list");
     let handle = cx.update(|_, app| view.read(app).1.clone());
     assert_eq!(handle.0.borrow().base_handle.offset().y, px(0.));
+    let first = cx.debug_bounds("uniform-row-0").expect("the first row");
     let grip = thumb.center();
     cx.simulate_mouse_move(grip, None, Modifiers::none());
     cx.simulate_mouse_down(grip, MouseButton::Left, Modifiers::none());
@@ -299,6 +307,10 @@ fn a_uniform_list_scrollbar_shows_and_drags_its_base_handle(cx: &mut TestAppCont
     cx.run_until_parked();
     let offset = handle.0.borrow().base_handle.offset().y;
     assert!(offset < px(0.), "the drag scrolled to {offset:?}");
+    let followed = cx
+        .debug_bounds("uniform-row-0")
+        .is_none_or(|bounds| bounds.top() < first.top());
+    assert!(followed, "the uniform list followed the base handle");
     let moved = cx.debug_bounds("scrollbar-thumb").expect("still shown");
     assert!(moved.top() > thumb.top(), "the thumb followed");
 }
