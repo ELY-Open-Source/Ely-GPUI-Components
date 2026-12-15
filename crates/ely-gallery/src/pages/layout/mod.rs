@@ -99,6 +99,7 @@ fn render(window: &mut Window, cx: &mut App) -> AnyElement {
         .child(basics::z_stack(cx))
         .child(scrolling::scroll_area(cx))
         .child(scrolling::scrollbar(window, cx))
+        .child(scrolling::uniform_list_scrollbar(window, cx))
         .child(scrolling::scroll_shadow(window, cx))
         .child(scrolling::scroll_to_top(window, cx))
         .child(scrolling::sticky_header(window, cx))
