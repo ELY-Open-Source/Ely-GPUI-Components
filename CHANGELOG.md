@@ -4,14 +4,14 @@ What changes for an app built on Ely, newest first. An entry names the crates it
 
 ## Unreleased
 
-- `ely-editor`: `CodeEditor` expands tabs to `tab_size` stops when it measures, wraps, paints, selects, places carets and reports IME bounds; syntax and inlay-note styles follow the expansion, indent guides stand at tab stops, and ghost and removed rows use the same stops.
-- `ely-core`: `lists::ListItem::body` draws a custom element in place of the title, description and detail column; the row keeps its title as its accessible name, along with leading, trailing, selection, hover, press, disabled and ARIA behavior.
-- `ely-core`: `layout::Scrollbar` accepts a `&gpui::UniformListScrollHandle`, following and dragging the `uniform_list`'s tracked scroll handle.
-- `ely-terminal`: `Terminal::clear_search(cx)` drops the find's matches and current match and redraws the grid, letting an owner dismiss find highlights without clearing the screen.
-- `ely-terminal`: scrolling, program output, resizing, clearing a grid, typing, or moving to a find match clears the hovered link highlight instead of leaving it over a stale row.
-- `ely-terminal`: OSC 8 hyperlinks link the cells they mark, and a URL or path that wraps across rows stays one link whose row segments share the full target.
-- `ely-terminal`: `Terminal::process_id()` returns the running program's process id as `Some(u32)`, or `None` for replayed output, after it exits, or after `shutdown()`.
 - `ely-terminal`: a find recomputes its matches when program output changes the grid or a resize changes its dimensions, so highlights follow moved text; scrolling keeps them.
+- `ely-terminal`: `Terminal::process_id()` returns the running program's process id as `Some(u32)`, or `None` for replayed output, after it exits, or after `shutdown()`.
+- `ely-terminal`: OSC 8 hyperlinks link the cells they mark, and a URL or path that wraps across rows stays one link whose row segments share the full target.
+- `ely-terminal`: scrolling, program output, resizing, clearing a grid, typing, or moving to a find match clears the hovered link highlight instead of leaving it over a stale row.
+- `ely-terminal`: `Terminal::clear_search(cx)` drops the find's matches and current match and redraws the grid, letting an owner dismiss find highlights without clearing the screen.
+- `ely-core`: `layout::Scrollbar` accepts a `&gpui::UniformListScrollHandle`, following and dragging the `uniform_list`'s tracked scroll handle.
+- `ely-core`: `lists::ListItem::body` draws a custom element in place of the title, description and detail column; the row keeps its title as its accessible name, along with leading, trailing, selection, hover, press, disabled and ARIA behavior.
+- `ely-editor`: `CodeEditor` expands tabs to `tab_size` stops when it measures, wraps, paints, selects, places carets and reports IME bounds; syntax and inlay-note styles follow the expansion, indent guides stand at tab stops, and ghost and removed rows use the same stops.
 - `ely-git`: `DiffViewer::find_spans` washes search hits (`FindSpan { side: DiffSide, line, range, current }`) addressed by side and 1-based line number (`DiffLine::old` / `DiffLine::new`), layering `current` over other hits and under selection; in split layout hits show only in their own pane, in unified layout kept lines match either side, folded hits draw once opened, and reversed, out-of-bounds, or mid-character ranges are logged and skipped.
 - `ely-git`: `DiffViewer::from_stretches` logs and skips reversed, out-of-bounds, or mid-character ranges in `DiffLine::words` instead of panicking.
 - `ely-editor`: `CodeEditor::font_family`, `font_size`, `font_weight`, `line_height` and `set_typography` set one editor's code typography (measuring, soft wrap, gutter and IME placement follow); unset keeps the theme's monospace family, small size times scale, normal weight and 1.6 line height, non-positive or NaN sizes and line heights are ignored and logged, and row height stays at least 1 px.
