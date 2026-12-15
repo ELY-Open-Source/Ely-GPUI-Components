@@ -93,7 +93,7 @@ impl Terminal {
         (self.search.all.len(), self.search.current)
     }
 
-    /// Drops the find's matches and current match, redrawing so the owner hides its highlights.
+    /// Clears the active find query, matches, and current match, and redraws the grid.
     pub fn clear_search(&mut self, cx: &mut Context<Self>) {
         self.search = Search::default();
         cx.notify();

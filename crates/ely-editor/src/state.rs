@@ -346,7 +346,7 @@ impl CodeEditor {
         self
     }
 
-    /// Spaces a Tab inserts and an indent guide spans.
+    /// Column width of a tab stop: controls how literal tabs expand, how many spaces Tab inserts, and indent-guide spacing.
     pub fn tab_size(mut self, size: usize) -> Self {
         assert!(size > 0, "a tab spans at least one column");
         self.options.tab = size;

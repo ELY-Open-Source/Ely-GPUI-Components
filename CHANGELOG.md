@@ -6,7 +6,7 @@ What changes for an app built on Ely, newest first. An entry names the crates it
 
 - `ely-terminal`: a find recomputes its matches when program output changes the grid or a resize changes its dimensions, so highlights follow moved text; scrolling keeps them.
 - `ely-terminal`: `Terminal::process_id()` returns the running program's process id as `Some(u32)`, or `None` for replayed output, after it exits, or after `shutdown()`.
-- `ely-terminal`: OSC 8 hyperlinks link the cells they mark, and a URL or path that wraps across rows stays one link whose row segments share the full target.
+- `ely-terminal`: OSC 8 hyperlinks with `http`, `https`, or `file` schemes link the cells they mark (other schemes such as protocol handlers are ignored as links, leaving their text to normal URL detection), and a URL or path that wraps across rows stays one link whose segments share the full target.
 - `ely-terminal`: scrolling, program output, resizing, clearing a grid, typing, or moving to a find match clears the hovered link highlight instead of leaving it over a stale row.
 - `ely-terminal`: `Terminal::clear_search(cx)` drops the find's matches and current match and redraws the grid, letting an owner dismiss find highlights without clearing the screen.
 - `ely-core`: `layout::Scrollbar` accepts a `&gpui::UniformListScrollHandle`, following and dragging the `uniform_list`'s tracked scroll handle.
