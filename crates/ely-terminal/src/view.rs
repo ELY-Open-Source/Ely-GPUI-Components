@@ -468,10 +468,15 @@ impl Render for Terminal {
         };
         // A cell keeps a pixel, so a tiny size or leading never fits endless lines.
         let floor = theme.hairline();
-        self.cell = size(
+        let cell = size(
             advance.max(floor),
             (pixels * self.line_height).round().max(floor),
         );
+        // A new cell moves every link from under the pointer.
+        if cell != self.cell {
+            self.hovered = None;
+        }
+        self.cell = cell;
         let (found, current) = self.search.visible();
         self.shown = Rc::new(frame(&self.term.lock(), &ink, found, current));
         if let Some((row, columns, target)) = self.hovered.clone()

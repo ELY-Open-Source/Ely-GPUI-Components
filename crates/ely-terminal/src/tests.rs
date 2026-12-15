@@ -21,15 +21,19 @@ fn replayed_grid_has_no_process_id(cx: &mut TestAppContext) {
     });
 }
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 #[gpui::test]
 fn a_spawned_program_reports_its_process_id(cx: &mut TestAppContext) {
     use crate::Launch;
+    #[cfg(unix)]
+    let program = ("/bin/sh".into(), vec!["-c".into(), "true".into()]);
+    #[cfg(windows)]
+    let program = ("cmd.exe".into(), vec!["/c".into(), "exit".into()]);
     let launch = Launch {
-        program: Some(("/bin/sh".into(), vec!["-c".into(), "true".into()])),
+        program: Some(program),
         ..Launch::default()
     };
-    let terminal = cx.new(|cx| Terminal::spawn(launch, cx).expect("sh starts"));
+    let terminal = cx.new(|cx| Terminal::spawn(launch, cx).expect("the program starts"));
     terminal.read_with(cx, |terminal, _| {
         let pid = terminal.process_id().expect("a spawned program");
         assert_ne!(pid, 0);
@@ -37,6 +41,33 @@ fn a_spawned_program_reports_its_process_id(cx: &mut TestAppContext) {
     terminal.update(cx, |terminal, _| {
         terminal.shutdown();
         assert_eq!(terminal.process_id(), None, "shutdown clears the pid");
+    });
+}
+
+#[cfg(any(unix, windows))]
+#[gpui::test]
+fn a_program_that_ends_drops_its_process_id(cx: &mut TestAppContext) {
+    use crate::Launch;
+    use alacritty_terminal::event::Event;
+    #[cfg(unix)]
+    use std::os::unix::process::ExitStatusExt as _;
+    #[cfg(windows)]
+    use std::os::windows::process::ExitStatusExt as _;
+    #[cfg(unix)]
+    let program = ("/bin/sh".into(), vec!["-c".into(), "true".into()]);
+    #[cfg(windows)]
+    let program = ("cmd.exe".into(), vec!["/c".into(), "exit".into()]);
+    let launch = Launch {
+        program: Some(program),
+        ..Launch::default()
+    };
+    let terminal = cx.new(|cx| Terminal::spawn(launch, cx).expect("the program starts"));
+    terminal.update(cx, |terminal, cx| {
+        assert!(terminal.process_id().is_some(), "a spawned program");
+        let status = std::process::ExitStatus::from_raw(0);
+        terminal.handle(vec![Event::ChildExit(status)], cx);
+        assert_eq!(terminal.process_id(), None, "an ended program has no pid");
+        terminal.shutdown();
     });
 }
 
@@ -365,6 +396,45 @@ fn a_new_cell_height_reaches_the_program_with_the_same_lines(cx: &mut TestAppCon
     let after = terminal.read_with(cx, |terminal, _| (terminal.size, terminal.sent_cell));
     assert_eq!(after.0, before.0, "the same lines and columns");
     assert_eq!(after.1.1, 20, "the program hears the new cell height");
+}
+
+#[gpui::test]
+fn a_new_cell_height_paints_no_old_hover(cx: &mut TestAppContext) {
+    use crate::theme::ActiveTheme as _;
+    cx.update(Theme::init);
+    let (host, cx) = cx.add_window_view(|_, cx| {
+        Boxed(cx.new(|cx| {
+            Terminal::replay(b"see https://ely.dev now", 30, 4, cx)
+                .font_size(14.0)
+                .line_height(19.0 / 14.0)
+        }))
+    });
+    cx.run_until_parked();
+    let terminal = host.read_with(cx, |host, _| host.0.clone());
+    let link = cx.update(|_, cx| cx.theme().colors.link);
+    let underlines = |cx: &mut VisualTestContext| {
+        cx.update(|window, _| {
+            let quads = window.painted_quads().into_iter();
+            quads
+                .filter(|quad| quad.background.as_solid() == Some(link))
+                .count()
+        })
+    };
+    terminal.update(cx, |terminal, cx| {
+        terminal.hovered = terminal.link_at(0, 6);
+        assert!(terminal.hovered.is_some(), "a link under column 6");
+        cx.notify();
+    });
+    cx.run_until_parked();
+    assert_eq!(underlines(cx), 1, "the hovered link is underlined");
+    let size = terminal.read_with(cx, |terminal, _| terminal.size);
+    terminal.update(cx, |terminal, cx| {
+        let family = terminal.font.family.clone();
+        terminal.set_typography(family, 14.0, FontWeight::NORMAL, 20.0 / 14.0, cx)
+    });
+    cx.run_until_parked();
+    assert_eq!(terminal.read_with(cx, |terminal, _| terminal.size), size);
+    assert_eq!(underlines(cx), 0, "no underline stays where the link was");
 }
 
 #[gpui::test]

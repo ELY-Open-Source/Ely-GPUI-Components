@@ -2,6 +2,7 @@ mod bars;
 mod chinese;
 mod find;
 mod stale;
+mod tabs;
 mod wide;
 mod wrap;
 mod wrap_input;

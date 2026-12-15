@@ -70,8 +70,7 @@ pub fn items(cx: &mut App) -> impl IntoElement + use<> {
                                 .child(Badge::new("Live").tone(Severity::Success).dot()),
                         )
                         .leading(folder(IconName::Rocket))
-                        .trailing("v2.4")
-                        .on_click(|_, _, _| log::info!("gallery: opened the deployment")),
+                        .trailing("v2.4"),
                 ),
         ),
     )

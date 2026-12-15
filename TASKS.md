@@ -260,6 +260,7 @@ Per-component lines live in `tasks/`. Tags there:
 - [ ] T107 PR #53 (icefery, 3f6dddd9) · ely-terminal: OSC 8 hyperlinks link their cells, and a link wrapping across rows stays one link. Done when the head is an ancestor, the crate's tests pass, its `api/` snapshot matches CI's `api`, `cargo verify` exits 0 and CI is green (waits on T100). Then a reply on #53.
 - [ ] T108 PR #54 (icefery, 97a58f89) · ely-terminal: `Terminal::process_id()` gives the running program's process id. Done when the head is an ancestor, the crate's tests pass, its `api/` snapshot matches CI's `api`, `cargo verify` exits 0 and CI is green (waits on T100). Then a reply on #54.
 - [ ] T109 PR #55 (icefery, 57b2f779) · ely-terminal: a find recomputes its matches when output or a resize changes the grid. Done when the head is an ancestor, the crate's tests pass, its `api/` snapshot matches CI's `api`, `cargo verify` exits 0 and CI is green (waits on T100). Then a reply on #55.
+- [ ] T110 ListItem keyboard · a `ListItem` with `on_click` takes mouse handlers but no Tab stop, so a pressable row cannot be reached from the keyboard (the gallery's Grace and Inbox rows in `List / ListItem`). Found by the reviewer on 2026-12-15 in T103's review; it predates PR #49, whose new example no longer takes a click. For the owner: whether a list row is a Tab stop, or the list owns focus and moves it with arrows.
 
 ## T76 detail
 
