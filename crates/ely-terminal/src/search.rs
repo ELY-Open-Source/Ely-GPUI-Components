@@ -1,8 +1,9 @@
 use alacritty_terminal::{
+    event::EventListener,
     grid::Dimensions,
     index::{Column, Direction, Point},
     term::{
-        Term,
+        Term, TermDamage,
         search::{Match, RegexIter, RegexSearch},
     },
 };
@@ -16,14 +17,35 @@ use crate::editor::FindOptions;
 pub(crate) struct Search {
     all: Vec<Match>,
     current: Option<usize>,
-    query: String,
-    options: FindOptions,
+    /// The query's compiled pattern, while a find is open.
+    regex: Option<RegexSearch>,
+    /// The grid changed since the matches were found.
+    dirty: bool,
+    /// A line moved since then, so no match keeps its place.
+    moved: bool,
 }
 
 impl Search {
     pub(crate) fn visible(&self) -> (&[Match], Option<usize>) {
         (&self.all, self.current)
     }
+
+    /// Notes that the grid changed, and whether its lines moved, for the next draw or step to find again.
+    pub(crate) fn stale(&mut self, moved: bool) {
+        self.dirty = true;
+        self.moved |= moved;
+    }
+}
+
+/// Scrolls the view alone: a line move still pending is kept, and the view's own move is not one.
+pub(crate) fn scroll_view<T: EventListener>(
+    search: &mut Search,
+    term: &mut Term<T>,
+    scroll: impl FnOnce(&mut Term<T>),
+) {
+    search.moved |= matches!(term.damage(), TermDamage::Full);
+    scroll(term);
+    term.reset_damage();
 }
 
 /// `query` under `options` as the grid's search reads it; word edges are ASCII, which its lazy DFA needs.
@@ -42,12 +64,11 @@ fn pattern(query: &str, options: FindOptions) -> String {
     format!("{case}{body}")
 }
 
-/// Every match of `pattern` from the oldest line to the newest.
-fn search_all<T>(term: &Term<T>, pattern: &str) -> Result<Vec<Match>, String> {
-    let mut regex = RegexSearch::new(pattern).map_err(|error| error.to_string())?;
+/// Every match of `regex` from the oldest line to the newest.
+fn search_all<T>(term: &Term<T>, regex: &mut RegexSearch) -> Vec<Match> {
     let start = Point::new(term.topmost_line(), Column(0));
     let end = Point::new(term.bottommost_line(), term.last_column());
-    Ok(RegexIter::new(start, end, Direction::Right, term, &mut regex).collect())
+    RegexIter::new(start, end, Direction::Right, term, regex).collect()
 }
 
 impl Terminal {
@@ -58,32 +79,41 @@ impl Terminal {
         options: FindOptions,
         cx: &mut Context<Self>,
     ) -> Result<usize, String> {
-        let all = if query.is_empty() {
-            Vec::new()
-        } else {
-            search_all(&self.term.lock(), &pattern(query, options))?
+        let mut regex = (!query.is_empty())
+            .then(|| RegexSearch::new(&pattern(query, options)))
+            .transpose()
+            .map_err(|error| error.to_string())?;
+        let all = {
+            let mut term = self.term.lock();
+            let all = regex
+                .as_mut()
+                .map_or_else(Vec::new, |regex| search_all(&term, regex));
+            term.reset_damage();
+            all
         };
         log::debug!("terminal: {} matches of {query:?}", all.len());
         self.search = Search {
             current: all.len().checked_sub(1),
             all,
-            query: query.to_string(),
-            options,
+            regex,
+            dirty: false,
+            moved: false,
         };
         self.reveal(cx);
         Ok(self.search.all.len())
     }
 
-    /// Steps to the next match, or the one before, round the ends.
+    /// Steps to the next match, or the one before, round the ends; with none current, to the newest.
     pub fn step(&mut self, forward: bool, cx: &mut Context<Self>) {
+        self.refresh_search();
         let count = self.search.all.len();
-        let Some(at) = self.search.current else {
+        if count == 0 {
             return;
-        };
-        self.search.current = Some(if forward {
-            (at + 1) % count
-        } else {
-            (at + count - 1) % count
+        }
+        self.search.current = Some(match self.search.current {
+            None => count - 1,
+            Some(at) if forward => (at + 1) % count,
+            Some(at) => (at + count - 1) % count,
         });
         self.reveal(cx);
     }
@@ -99,31 +129,39 @@ impl Terminal {
         cx.notify();
     }
 
-    pub(crate) fn refresh_search(&mut self) {
-        if self.search.query.is_empty() {
-            return;
+    /// Finds the open query again once the grid changed; the current match stays only while no line moved. Says whether the matches changed.
+    pub(crate) fn refresh_search(&mut self) -> bool {
+        let Some(regex) = self.search.regex.as_mut() else {
+            return false;
+        };
+        if !std::mem::take(&mut self.search.dirty) {
+            return false;
         }
-        let pattern = pattern(&self.search.query, self.search.options);
-        let all = match search_all(&self.term.lock(), &pattern) {
-            Ok(all) => all,
-            Err(error) => {
-                log::error!("terminal: refreshing the find failed, its old matches stay: {error}");
-                return;
-            }
+        let all = {
+            let mut term = self.term.lock();
+            let full = matches!(term.damage(), TermDamage::Full);
+            self.search.moved |= full;
+            term.reset_damage();
+            search_all(&term, regex)
         };
-        let current = match self.search.current {
-            Some(at) if !all.is_empty() => Some(at.min(all.len() - 1)),
-            Some(_) => None,
-            None => all.len().checked_sub(1),
-        };
+        let moved = std::mem::take(&mut self.search.moved);
+        let was = self.search.current.map(|at| self.search.all[at].clone());
+        let current = was
+            .filter(|_| !moved)
+            .and_then(|was| all.iter().position(|found| *found == was));
+        let changed = all != self.search.all || current != self.search.current;
         self.search.all = all;
         self.search.current = current;
+        changed
     }
 
     fn reveal(&mut self, cx: &mut Context<Self>) {
         if let Some(at) = self.search.current {
             let start = *self.search.all[at].start();
-            self.term.lock().scroll_to_point(start);
+            let mut term = self.term.lock();
+            scroll_view(&mut self.search, &mut term, |term| {
+                term.scroll_to_point(start)
+            });
         }
         self.hovered = None;
         cx.notify();
@@ -140,7 +178,9 @@ mod tests {
     fn find_takes_case_words_and_patterns() {
         let term = mock_term("one two One\r\nthree phone one");
         let count = |query: &str, options: FindOptions| {
-            search_all(&term, &pattern(query, options)).map(|all| all.len())
+            RegexSearch::new(&pattern(query, options))
+                .map(|mut regex| search_all(&term, &mut regex).len())
+                .map_err(|error| error.to_string())
         };
         assert_eq!(count("one", FindOptions::default()), Ok(4));
         let case = FindOptions {

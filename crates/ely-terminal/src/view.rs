@@ -23,7 +23,7 @@ use super::{
     links::Target,
     paint,
     pty::{self, Launch, Listener, Session},
-    search::Search,
+    search::{self, Search},
 };
 use crate::{
     motion,
@@ -318,7 +318,11 @@ impl Terminal {
     }
 
     pub(crate) fn scroll(&mut self, scroll: Scroll, cx: &mut Context<Self>) {
-        self.term.lock().scroll_display(scroll);
+        let mut term = self.term.lock();
+        search::scroll_view(&mut self.search, &mut term, |term| {
+            term.scroll_display(scroll)
+        });
+        drop(term);
         self.hovered = None;
         cx.notify();
     }
@@ -337,7 +341,7 @@ impl Terminal {
         if size != self.size {
             self.size = size;
             self.term.lock().resize(TermSize::new(size.0, size.1));
-            self.refresh_search();
+            self.search.stale(true);
         }
         self.sent_cell = cell;
         if let Some(pty) = &mut self.pty {
@@ -350,12 +354,11 @@ impl Terminal {
         let drawn = events
             .iter()
             .any(|event| !matches!(event, Event::MouseCursorDirty | Event::CursorBlinkingChange));
-        let mut woke = false;
         for event in events {
             match event {
                 Event::Wakeup => {
                     self.hovered = None;
-                    woke = true;
+                    self.search.stale(false);
                 }
                 Event::MouseCursorDirty | Event::CursorBlinkingChange => {}
                 Event::Title(title) => {
@@ -409,9 +412,6 @@ impl Terminal {
                 }
             }
         }
-        if woke {
-            self.refresh_search();
-        }
         if drawn {
             cx.notify();
         }
@@ -440,6 +440,10 @@ impl Render for Terminal {
             }));
             // A grid focused before these subscriptions took effect still reports its arrival.
             self.report_focus(window.is_window_active() && self.focus.is_focused(window));
+        }
+        if self.refresh_search() {
+            // A host reading the matches hears what this draw found.
+            cx.defer_in(window, |_, _, cx| cx.notify());
         }
         let theme = cx.theme();
         let ink = Ink::new(&theme.colors);

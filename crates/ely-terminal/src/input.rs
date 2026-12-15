@@ -4,7 +4,7 @@ use alacritty_terminal::{
     grid::Scroll,
     index::{Column, Line, Point as Cell, Side},
     selection::{Selection, SelectionType},
-    term::TermMode,
+    term::{Term, TermMode},
 };
 use gpui::{
     App, Bounds, ClipboardItem, Context, EntityInputHandler, InteractiveElement, KeyBinding,
@@ -16,7 +16,7 @@ use gpui::{
 use super::{
     keys,
     links::Target,
-    mouse,
+    mouse, search,
     view::{Terminal, TerminalEvent},
 };
 
@@ -103,7 +103,8 @@ impl Terminal {
     pub(crate) fn input(&mut self, bytes: Vec<u8>, cx: &mut Context<Self>) {
         {
             let mut term = self.term.lock();
-            term.scroll_display(Scroll::Bottom);
+            let bottom = |term: &mut Term<_>| term.scroll_display(Scroll::Bottom);
+            search::scroll_view(&mut self.search, &mut term, bottom);
             term.selection = None;
         }
         self.hovered = None;
