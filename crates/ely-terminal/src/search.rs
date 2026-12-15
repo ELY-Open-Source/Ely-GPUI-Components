@@ -72,7 +72,7 @@ fn search_all<T>(term: &Term<T>, regex: &mut RegexSearch) -> Vec<Match> {
 }
 
 impl Terminal {
-    /// Finds `query` in the scrollback and the screen and steps to the newest match; a bad pattern is an error to show.
+    /// Finds `query` in the scrollback and screen and steps to the newest match; keeps the compiled pattern to re-search on the next draw or `step` after output or resize, or returns a bad-pattern error.
     pub fn find(
         &mut self,
         query: &str,
@@ -103,7 +103,7 @@ impl Terminal {
         Ok(self.search.all.len())
     }
 
-    /// Steps to the next match, or the one before, round the ends; with none current, to the newest.
+    /// Refreshes stale matches, then steps to the next or previous match wrapping at the ends (or to the newest when none is current).
     pub fn step(&mut self, forward: bool, cx: &mut Context<Self>) {
         self.refresh_search();
         let count = self.search.all.len();
@@ -118,7 +118,7 @@ impl Terminal {
         self.reveal(cx);
     }
 
-    /// How many matches there are, and which one is current.
+    /// Match count and current match index as of the last draw or `step` (`None` when lines moved since the last search; a draw whose matches change notifies the view).
     pub fn matches(&self) -> (usize, Option<usize>) {
         (self.search.all.len(), self.search.current)
     }

@@ -346,7 +346,7 @@ impl CodeEditor {
         self
     }
 
-    /// Column width of a tab stop: controls how literal tabs expand, how many spaces Tab inserts, and indent-guide spacing.
+    /// Column width of a tab stop (`1..=256`; panics outside that range): controls literal tab expansion, spaces inserted by Tab, and indent-guide spacing.
     pub fn tab_size(mut self, size: usize) -> Self {
         assert!(size > 0, "a tab spans at least one column");
         assert!(size <= 256, "a tab spans at most 256 columns");
