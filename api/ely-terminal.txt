@@ -189,6 +189,7 @@ pub fn ely_terminal::Terminal::font_weight(self, gpui::text_system::FontWeight) 
 pub fn ely_terminal::Terminal::line_height(self, f32) -> Self
 pub fn ely_terminal::Terminal::marked_text_range(&self, &mut gpui::window::Window, &mut gpui::app::context::Context<'_, Self>) -> core::option::Option<core::ops::range::Range<usize>>
 pub fn ely_terminal::Terminal::matches(&self) -> (usize, core::option::Option<usize>)
+pub fn ely_terminal::Terminal::process_id(&self) -> core::option::Option<u32>
 pub fn ely_terminal::Terminal::program_title(&self) -> core::option::Option<&gpui_shared_string::SharedString>
 pub fn ely_terminal::Terminal::render(&mut self, &mut gpui::window::Window, &mut gpui::app::context::Context<'_, Self>) -> impl gpui::element::IntoElement
 pub fn ely_terminal::Terminal::replace_and_mark_text_in_range(&mut self, core::option::Option<core::ops::range::Range<usize>>, &str, core::option::Option<core::ops::range::Range<usize>>, &mut gpui::window::Window, &mut gpui::app::context::Context<'_, Self>)

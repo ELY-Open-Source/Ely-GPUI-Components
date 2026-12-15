@@ -106,9 +106,8 @@ pub struct Terminal {
     /// What a replayed grid would have sent its program, for tests.
     #[cfg(test)]
     pub(crate) sent: Vec<u8>,
-    /// The program's process id, for tests.
-    #[cfg(all(test, target_os = "linux"))]
-    pub(crate) child: Option<u32>,
+    /// The program's process id while it runs.
+    child: Option<u32>,
     bell: Option<Instant>,
     _events: Task<()>,
 }
@@ -182,7 +181,6 @@ impl Terminal {
             focused: false,
             #[cfg(test)]
             sent: Vec::new(),
-            #[cfg(all(test, target_os = "linux"))]
             child: session.child,
             focus_in: None,
             focus_out: None,
@@ -260,6 +258,11 @@ impl Terminal {
         self.exited
     }
 
+    /// The running program's process id, or `None` for replayed output or after it exits or shuts down.
+    pub fn process_id(&self) -> Option<u32> {
+        self.child
+    }
+
     /// Stops handling the program's events and asks its reader to stop, once; a second call does nothing.
     ///
     /// Events already emitted when it is called can still reach subscribers. On Unix the reader sends SIGHUP and waits for the program, so one that ignores SIGHUP keeps running and keeps the pseudo-terminal open. Dropping the terminal calls it.
@@ -273,6 +276,7 @@ impl Terminal {
         {
             log::debug!("terminal: the program had already ended");
         }
+        self.child = None;
     }
 
     /// The screen's text as it shows now, trailing spaces gone.
@@ -391,9 +395,13 @@ impl Terminal {
                 Event::ChildExit(status) => {
                     log::info!("terminal: the program ended, {status}");
                     self.exited = Some(status);
+                    self.child = None;
                     cx.emit(TerminalEvent::Exited(status));
                 }
-                Event::Exit => log::info!("terminal: the grid closed"),
+                Event::Exit => {
+                    self.child = None;
+                    log::info!("terminal: the grid closed");
+                }
             }
         }
         if drawn {
