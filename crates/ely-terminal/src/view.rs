@@ -337,6 +337,7 @@ impl Terminal {
         if size != self.size {
             self.size = size;
             self.term.lock().resize(TermSize::new(size.0, size.1));
+            self.refresh_search();
         }
         self.sent_cell = cell;
         if let Some(pty) = &mut self.pty {
@@ -349,9 +350,13 @@ impl Terminal {
         let drawn = events
             .iter()
             .any(|event| !matches!(event, Event::MouseCursorDirty | Event::CursorBlinkingChange));
+        let mut woke = false;
         for event in events {
             match event {
-                Event::Wakeup => self.hovered = None,
+                Event::Wakeup => {
+                    self.hovered = None;
+                    woke = true;
+                }
                 Event::MouseCursorDirty | Event::CursorBlinkingChange => {}
                 Event::Title(title) => {
                     let program = (!title.trim().is_empty()).then(|| SharedString::from(title));
@@ -403,6 +408,9 @@ impl Terminal {
                     log::info!("terminal: the grid closed");
                 }
             }
+        }
+        if woke {
+            self.refresh_search();
         }
         if drawn {
             cx.notify();

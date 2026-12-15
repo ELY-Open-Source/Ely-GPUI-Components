@@ -170,6 +170,57 @@ fn clearing_drops_the_matches(cx: &mut TestAppContext) {
         assert_eq!(terminal.matches(), (0, None));
     });
 }
+#[gpui::test]
+fn a_wakeup_refreshes_matches_without_losing_a_fresh_find(cx: &mut TestAppContext) {
+    use alacritty_terminal::event::Event;
+    use alacritty_terminal::vte::ansi::Processor;
+    use std::{cell::Cell, rc::Rc};
+    let (terminal, cx) = replayed(b"one two one", cx);
+    let notes = Rc::new(Cell::new(0));
+    let counted = notes.clone();
+    let _watch =
+        cx.update(|_, cx| cx.observe(&terminal, move |_, _| counted.set(counted.get() + 1)));
+    terminal.update(cx, |terminal, cx| {
+        assert_eq!(terminal.find("one", FindOptions::default(), cx), Ok(2));
+        let mut parser: Processor = Processor::new();
+        parser.advance(&mut *terminal.term.lock(), b" one");
+        assert_eq!(terminal.find("one", FindOptions::default(), cx), Ok(3));
+        terminal.handle(vec![Event::Wakeup], cx);
+        assert_eq!(
+            terminal.matches(),
+            (3, Some(2)),
+            "the queued wakeup keeps the fresh find"
+        );
+    });
+    cx.run_until_parked();
+    assert_eq!(notes.get(), 1, "the wakeup redraws the refreshed matches");
+}
+#[gpui::test]
+fn a_resize_that_changes_the_grid_refreshes_matches(cx: &mut TestAppContext) {
+    let (terminal, cx) = replayed(b"one two one", cx);
+    let (columns, lines) = terminal.read_with(cx, |terminal, _| terminal.size);
+    terminal.update(cx, |terminal, cx| {
+        assert_eq!(terminal.find("one", FindOptions::default(), cx), Ok(2));
+        terminal.resize(columns, lines);
+        assert_eq!(terminal.matches(), (2, Some(1)), "same grid keeps matches");
+        terminal.resize(columns + 1, lines);
+        assert_eq!(
+            terminal.matches(),
+            (2, Some(1)),
+            "the resized grid keeps the matches"
+        );
+    });
+}
+#[gpui::test]
+fn a_scroll_keeps_the_matches(cx: &mut TestAppContext) {
+    use alacritty_terminal::grid::Scroll;
+    let (terminal, cx) = replayed(b"1\n2\n3\n4\n5\n6\n7", cx);
+    terminal.update(cx, |terminal, cx| {
+        assert_eq!(terminal.find("1", FindOptions::default(), cx), Ok(1));
+        terminal.scroll(Scroll::Delta(1), cx);
+        assert_eq!(terminal.matches(), (1, Some(0)));
+    });
+}
 
 #[gpui::test]
 fn a_scroll_drops_a_hovered_link(cx: &mut TestAppContext) {
