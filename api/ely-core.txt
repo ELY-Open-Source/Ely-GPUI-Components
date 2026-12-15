@@ -4080,6 +4080,7 @@ pub fn ely_core::lists::List::into_any_element(self) -> gpui::element::AnyElemen
 pub fn ely_core::lists::List::into_element(self) -> Self::Element
 pub fn ely_core::lists::List::new() -> Self
 pub fn ely_core::lists::List::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
+pub fn ely_core::lists::ListItem::body(self, impl gpui::element::IntoElement) -> Self
 pub fn ely_core::lists::ListItem::current(self, bool) -> Self
 pub fn ely_core::lists::ListItem::description(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
 pub fn ely_core::lists::ListItem::detail(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self

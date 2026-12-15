@@ -2,7 +2,7 @@ use ely_gpui_component::{
     data_display::{Avatar, Badge, CountBadge, Tone},
     lists::{List, ListItem, SelectableList, SortableList, SwipeAction, SwipeableListItem},
     primitives::{Icon, IconName, Severity},
-    theme::{ActiveTheme, AvatarSize, IconSize, Radius},
+    theme::{ActiveTheme, AvatarSize, IconSize, Radius, TextSize},
     typography::Caption,
 };
 use gpui::{App, ElementId, IntoElement, ParentElement, SharedString, Styled, Window, div, px};
@@ -52,6 +52,26 @@ pub fn items(cx: &mut App) -> impl IntoElement + use<> {
                         .description("Moving to cold storage")
                         .leading(folder(IconName::Archive))
                         .disabled(true),
+                )
+                .child(
+                    ListItem::new("item-deploy", "Deployment")
+                        .body(
+                            div()
+                                .flex()
+                                .items_center()
+                                .justify_between()
+                                .w_full()
+                                .child(
+                                    div()
+                                        .text_size(theme.text_size(TextSize::Base))
+                                        .text_color(theme.colors.fg)
+                                        .child("Production deploy"),
+                                )
+                                .child(Badge::new("Live").tone(Severity::Success).dot()),
+                        )
+                        .leading(folder(IconName::Rocket))
+                        .trailing("v2.4")
+                        .on_click(|_, _, _| log::info!("gallery: opened the deployment")),
                 ),
         ),
     )
