@@ -4,7 +4,8 @@ use ely_gpui_component::{
 };
 use gpui::{
     App, Axis, FontWeight, InteractiveElement, IntoElement, ParentElement, ScrollHandle,
-    SharedString, StatefulInteractiveElement, Styled, Window, div, px,
+    SharedString, StatefulInteractiveElement, Styled, UniformListScrollHandle, Window, div, px,
+    uniform_list,
 };
 
 use crate::{probe::probe, ui::section};
@@ -59,6 +60,13 @@ fn handle(window: &mut Window, cx: &mut App, key: &'static str) -> ScrollHandle 
         .clone()
 }
 
+fn uniform_handle(window: &mut Window, cx: &mut App, key: &'static str) -> UniformListScrollHandle {
+    window
+        .use_keyed_state(key, cx, |_, _| UniformListScrollHandle::new())
+        .read(cx)
+        .clone()
+}
+
 pub fn scrollbar(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
     let scroll = handle(window, cx, "bar-handle");
     section(
@@ -78,6 +86,41 @@ pub fn scrollbar(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> 
                     .children(lines(30, cx)),
             )
             .child(Scrollbar::new("bar", &scroll, Axis::Vertical)),
+    ))
+}
+
+pub fn uniform_list_scrollbar(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
+    let scroll = uniform_handle(window, cx, "uniform-bar-handle");
+    let theme = cx.theme();
+    let text = theme.text_size(TextSize::Sm);
+    let border = theme.colors.border;
+    section(
+        "Scrollbar (UniformList)",
+        "A uniform_list tracks its base ScrollHandle, so one Scrollbar follows and drags it.",
+        cx,
+    )
+    .child(probe(
+        "uniform-scrollbar",
+        well(cx)
+            .child(
+                uniform_list("uniform-bar-rows", 200, move |range, _, _| {
+                    range
+                        .map(|ix| {
+                            div()
+                                .w_full()
+                                .px_3()
+                                .py_2()
+                                .border_b_1()
+                                .border_color(border)
+                                .text_size(text)
+                                .child(format!("Row {:02} · uniform_list", ix + 1))
+                        })
+                        .collect::<Vec<_>>()
+                })
+                .track_scroll(&scroll)
+                .size_full(),
+            )
+            .child(Scrollbar::new("uniform-bar", &scroll, Axis::Vertical)),
     ))
 }
 

@@ -235,6 +235,7 @@ impl core::cmp::PartialOrd for ely_core::data_display::Change
 impl core::convert::From<&'static str> for ely_core::tables::Cell
 impl core::convert::From<&gpui::elements::div::ScrollHandle> for ely_core::layout::ScrollSource
 impl core::convert::From<&gpui::elements::list::ListState> for ely_core::layout::ScrollSource
+impl core::convert::From<&gpui::elements::uniform_list::UniformListScrollHandle> for ely_core::layout::ScrollSource
 impl core::convert::From<alloc::string::String> for ely_core::tables::Cell
 impl core::convert::From<bool> for ely_core::forms::CheckState
 impl core::convert::From<ely_core::primitives::IconName> for ely_core::primitives::Icon
@@ -3937,6 +3938,7 @@ pub fn ely_core::layout::ScrollShadow::render(self, &mut gpui::window::Window, &
 pub fn ely_core::layout::ScrollSource::clone(&self) -> Self
 pub fn ely_core::layout::ScrollSource::from(&gpui::elements::div::ScrollHandle) -> Self
 pub fn ely_core::layout::ScrollSource::from(&gpui::elements::list::ListState) -> Self
+pub fn ely_core::layout::ScrollSource::from(&gpui::elements::uniform_list::UniformListScrollHandle) -> Self
 pub fn ely_core::layout::ScrollToTop::into_any_element(self) -> gpui::element::AnyElement
 pub fn ely_core::layout::ScrollToTop::into_element(self) -> Self::Element
 pub fn ely_core::layout::ScrollToTop::new(impl core::convert::Into<gpui::window::ElementId>, &gpui::elements::div::ScrollHandle) -> Self

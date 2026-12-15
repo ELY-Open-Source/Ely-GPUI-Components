@@ -1,8 +1,9 @@
 use std::{cell::Cell, rc::Rc};
 
 use gpui::{
-    App, Axis, Context, IntoElement, Modifiers, MouseButton, ParentElement, Pixels, Point, Render,
-    Styled, TestAppContext, Window, div, point, px,
+    App, Axis, Context, InteractiveElement, IntoElement, Modifiers, MouseButton, ParentElement,
+    Pixels, Point, Render, Styled, TestAppContext, UniformListScrollHandle, Window, div, point, px,
+    uniform_list,
 };
 
 use super::{ScrollModel, ScrollPlace, ScrollSource, Scrollbar};
@@ -242,6 +243,76 @@ fn a_bar_stays_while_the_pointer_rests_on_it(cx: &mut TestAppContext) {
         cx.debug_bounds("scrollbar-thumb").is_none(),
         "hidden once left"
     );
+}
+
+/// A uniform list with its scrollbar; renders bounded.
+struct Rows(usize, UniformListScrollHandle);
+
+impl Render for Rows {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        self.0 += 1;
+        assert!(self.0 < 100, "the list redraws without end");
+        div()
+            .relative()
+            .w(px(320.))
+            .h(px(200.))
+            .child(
+                uniform_list("rows", 100, |range, _, _| {
+                    range
+                        .map(|ix| {
+                            div()
+                                .debug_selector(move || format!("uniform-row-{ix}"))
+                                .w_full()
+                                .h(px(20.))
+                                .child(format!("Row {ix}"))
+                        })
+                        .collect::<Vec<_>>()
+                })
+                .track_scroll(&self.1)
+                .size_full(),
+            )
+            .child(Scrollbar::new("rows-bar", &self.1, Axis::Vertical))
+    }
+}
+
+#[gpui::test]
+fn a_uniform_list_scrollbar_shows_and_drags_its_base_handle(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    let (view, cx) = cx.add_window_view(|_, _| Rows(0, UniformListScrollHandle::new()));
+    cx.run_until_parked();
+    for _ in 0..4 {
+        cx.update(|window, cx| window.simulate_next_frame(cx));
+        cx.run_until_parked();
+    }
+    let thumb = cx.debug_bounds("scrollbar-thumb").expect("a thumb");
+    assert!(thumb.size.height < px(200.), "thumb fits the list");
+    let handle = cx.update(|_, app| view.read(app).1.clone());
+    assert_eq!(handle.0.borrow().base_handle.offset().y, px(0.));
+    let first = cx.debug_bounds("uniform-row-0").expect("the first row");
+    let grip = thumb.center();
+    cx.simulate_mouse_move(grip, None, Modifiers::none());
+    cx.simulate_mouse_down(grip, MouseButton::Left, Modifiers::none());
+    for down in [10., 20., 80.] {
+        cx.simulate_mouse_move(
+            grip + point(px(0.), px(down)),
+            MouseButton::Left,
+            Modifiers::none(),
+        );
+    }
+    cx.simulate_mouse_up(
+        grip + point(px(0.), px(80.)),
+        MouseButton::Left,
+        Modifiers::none(),
+    );
+    cx.run_until_parked();
+    let offset = handle.0.borrow().base_handle.offset().y;
+    assert!(offset < px(0.), "the drag scrolled to {offset:?}");
+    let followed = cx
+        .debug_bounds("uniform-row-0")
+        .is_none_or(|bounds| bounds.top() < first.top());
+    assert!(followed, "the uniform list followed the base handle");
+    let moved = cx.debug_bounds("scrollbar-thumb").expect("still shown");
+    assert!(moved.top() > thumb.top(), "the thumb followed");
 }
 
 mod gutter;

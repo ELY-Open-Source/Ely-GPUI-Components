@@ -3,13 +3,14 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, Axis, IntoElement, ListOffset, ListState, Pixels, Point, ScrollHandle, canvas, point,
+    App, Axis, IntoElement, ListOffset, ListState, Pixels, Point, ScrollHandle,
+    UniformListScrollHandle, canvas, point,
 };
 
 /// What a scrollbar moves: a box, list or kept scroll.
 #[derive(Clone)]
 pub enum ScrollSource {
-    /// A box's handle.
+    /// A box's handle, or a uniform list's base handle.
     Handle(ScrollHandle),
     /// A gpui list.
     List(ListState),
@@ -36,6 +37,12 @@ impl From<&ScrollHandle> for ScrollSource {
 impl From<&ListState> for ScrollSource {
     fn from(list: &ListState) -> Self {
         Self::List(list.clone())
+    }
+}
+
+impl From<&UniformListScrollHandle> for ScrollSource {
+    fn from(handle: &UniformListScrollHandle) -> Self {
+        Self::Handle(handle.0.borrow().base_handle.clone())
     }
 }
 
