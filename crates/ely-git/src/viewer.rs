@@ -30,25 +30,25 @@ pub enum DiffLayout {
     Split,
 }
 
-/// The source a diff row belongs to.
+/// Which side of a diff a pane or line belongs to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DiffSide {
-    /// The original source, including removed lines.
+    /// The old side (removed lines in unified layout).
     Old,
-    /// The modified source, including added lines.
+    /// The new side (added and unchanged lines in unified layout).
     New,
 }
 
 /// One search hit inside a shown diff row.
 #[derive(Clone, Debug)]
 pub struct FindSpan {
-    /// Shown row index in the uniform list.
+    /// Shown row index in the virtual list (after folds and hunk headers).
     pub row: usize,
-    /// Split side the range belongs to; `None` in Unified layout.
+    /// Side to match: in Split, `Some` matches that pane and `None` both; in Unified, removed lines are `Old`, others `New`, and `None` matches either.
     pub pane: Option<DiffSide>,
-    /// Byte range in that pane's line text.
+    /// Byte range in that row's line text; a reversed, out-of-bounds, or mid-character range is logged and skipped.
     pub range: Range<usize>,
-    /// Whether this is the hit the owner currently landed on.
+    /// Whether this is the active hit the host stepped to, washed stronger than other hits.
     pub current: bool,
 }
 
@@ -234,7 +234,7 @@ impl DiffViewer {
         self
     }
 
-    /// Search hits to wash on their visible rows; the owner recomputes them per query.
+    /// Search hits to wash on their shown rows, with `current` hits washed stronger; spans whose range does not fit their line are logged and skipped.
     pub fn find_spans(mut self, spans: Vec<FindSpan>) -> Self {
         self.find = Rc::new(spans);
         self
