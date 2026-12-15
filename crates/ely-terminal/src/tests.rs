@@ -14,6 +14,33 @@ fn replayed<'a>(
 }
 
 #[gpui::test]
+fn replayed_grid_has_no_process_id(cx: &mut TestAppContext) {
+    let (terminal, cx) = replayed(b"$ ls\r\n", cx);
+    terminal.read_with(cx, |terminal, _| {
+        assert_eq!(terminal.process_id(), None);
+    });
+}
+
+#[cfg(unix)]
+#[gpui::test]
+fn a_spawned_program_reports_its_process_id(cx: &mut TestAppContext) {
+    use crate::Launch;
+    let launch = Launch {
+        program: Some(("/bin/sh".into(), vec!["-c".into(), "true".into()])),
+        ..Launch::default()
+    };
+    let terminal = cx.new(|cx| Terminal::spawn(launch, cx).expect("sh starts"));
+    terminal.read_with(cx, |terminal, _| {
+        let pid = terminal.process_id().expect("a spawned program");
+        assert_ne!(pid, 0);
+    });
+    terminal.update(cx, |terminal, _| {
+        terminal.shutdown();
+        assert_eq!(terminal.process_id(), None, "shutdown clears the pid");
+    });
+}
+
+#[gpui::test]
 fn replayed_output_shows_without_its_codes(cx: &mut TestAppContext) {
     let (terminal, cx) = replayed(b"\x1b[32mok\x1b[0m done\r\n\x1b]0;build\x07next", cx);
     terminal.read_with(cx, |terminal, _| {
@@ -354,7 +381,9 @@ fn a_program_that_takes_sighup_ends_after_shutdown_and_a_second_call_does_nothin
         ..Launch::default()
     };
     let terminal = cx.new(|cx| Terminal::spawn(launch, cx).expect("sh starts"));
-    let program = terminal.read_with(cx, |terminal, _| terminal.child.expect("a spawned program"));
+    let program = terminal.read_with(cx, |terminal, _| {
+        terminal.process_id().expect("a spawned program")
+    });
     let pid = i32::try_from(program)
         .ok()
         .and_then(Pid::from_raw)

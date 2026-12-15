@@ -4,6 +4,7 @@ What changes for an app built on Ely, newest first. An entry names the crates it
 
 ## Unreleased
 
+- `ely-terminal`: `Terminal::process_id()` returns the running program's process id as `Some(u32)`, or `None` for replayed output, after it exits, or after `shutdown()`.
 - `ely-git`: `DiffViewer::find_spans` washes search hits (`FindSpan { side: DiffSide, line, range, current }`) addressed by side and 1-based line number (`DiffLine::old` / `DiffLine::new`), layering `current` over other hits and under selection; in split layout hits show only in their own pane, in unified layout kept lines match either side, folded hits draw once opened, and reversed, out-of-bounds, or mid-character ranges are logged and skipped.
 - `ely-git`: `DiffViewer::from_stretches` logs and skips reversed, out-of-bounds, or mid-character ranges in `DiffLine::words` instead of panicking.
 - `ely-editor`: `CodeEditor::font_family`, `font_size`, `font_weight`, `line_height` and `set_typography` set one editor's code typography (measuring, soft wrap, gutter and IME placement follow); unset keeps the theme's monospace family, small size times scale, normal weight and 1.6 line height, non-positive or NaN sizes and line heights are ignored and logged, and row height stays at least 1 px.
