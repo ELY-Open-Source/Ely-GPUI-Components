@@ -178,6 +178,7 @@ pub fn ely_terminal::Terminal::accepts_text_input(&self, &mut gpui::window::Wind
 pub fn ely_terminal::Terminal::bounds_for_range(&mut self, core::ops::range::Range<usize>, gpui::geometry::Bounds<gpui::geometry::Pixels>, &mut gpui::window::Window, &mut gpui::app::context::Context<'_, Self>) -> core::option::Option<gpui::geometry::Bounds<gpui::geometry::Pixels>>
 pub fn ely_terminal::Terminal::character_index_for_point(&mut self, gpui::geometry::Point<gpui::geometry::Pixels>, &mut gpui::window::Window, &mut gpui::app::context::Context<'_, Self>) -> core::option::Option<usize>
 pub fn ely_terminal::Terminal::clear(&mut self, &mut gpui::app::context::Context<'_, Self>)
+pub fn ely_terminal::Terminal::clear_search(&mut self, &mut gpui::app::context::Context<'_, Self>)
 pub fn ely_terminal::Terminal::drop(&mut self)
 pub fn ely_terminal::Terminal::exit_status(&self) -> core::option::Option<std::process::ExitStatus>
 pub fn ely_terminal::Terminal::find(&mut self, &str, ely_editor::find::FindOptions, &mut gpui::app::context::Context<'_, Self>) -> core::result::Result<usize, alloc::string::String>
