@@ -298,6 +298,7 @@ impl Terminal {
     /// Clears the screen and the scrollback; a shell redraws its prompt.
     pub fn clear(&mut self, cx: &mut Context<Self>) {
         self.search = Search::default();
+        self.hovered = None;
         {
             let mut term = self.term.lock();
             term.clear_screen(ClearMode::Saved);
@@ -314,6 +315,7 @@ impl Terminal {
 
     pub(crate) fn scroll(&mut self, scroll: Scroll, cx: &mut Context<Self>) {
         self.term.lock().scroll_display(scroll);
+        self.hovered = None;
         cx.notify();
     }
 
@@ -327,6 +329,7 @@ impl Terminal {
         if size == self.size && cell == self.sent_cell {
             return;
         }
+        self.hovered = None;
         if size != self.size {
             self.size = size;
             self.term.lock().resize(TermSize::new(size.0, size.1));
@@ -338,13 +341,14 @@ impl Terminal {
         log::debug!("terminal: {columns} by {lines}");
     }
 
-    fn handle(&mut self, events: Vec<Event>, cx: &mut Context<Self>) {
+    pub(crate) fn handle(&mut self, events: Vec<Event>, cx: &mut Context<Self>) {
         let drawn = events
             .iter()
             .any(|event| !matches!(event, Event::MouseCursorDirty | Event::CursorBlinkingChange));
         for event in events {
             match event {
-                Event::Wakeup | Event::MouseCursorDirty | Event::CursorBlinkingChange => {}
+                Event::Wakeup => self.hovered = None,
+                Event::MouseCursorDirty | Event::CursorBlinkingChange => {}
                 Event::Title(title) => {
                     let program = (!title.trim().is_empty()).then(|| SharedString::from(title));
                     self.program_title = program.clone();
@@ -454,6 +458,13 @@ impl Render for Terminal {
         );
         let (found, current) = self.search.visible();
         self.shown = Rc::new(frame(&self.term.lock(), &ink, found, current));
+        if let Some((row, columns, target)) = self.hovered.clone()
+            && !self
+                .link_at(row, columns.start)
+                .is_some_and(|(_, shown, found)| shown == columns && found == target)
+        {
+            self.hovered = None;
+        }
         let flash = self.bell.and_then(|rang| {
             let lasting = motion::duration(motion::SLOW, cx);
             let spent = rang.elapsed();

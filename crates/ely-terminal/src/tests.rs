@@ -145,6 +145,52 @@ fn clearing_drops_the_matches(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_scroll_drops_a_hovered_link(cx: &mut TestAppContext) {
+    use alacritty_terminal::grid::Scroll;
+    let (terminal, cx) = replayed(b"https://e.dev/x\r\nnext", cx);
+    terminal.update(cx, |terminal, cx| {
+        let link = terminal.link_at(0, 0).expect("a link");
+        terminal.hovered = Some(link);
+        terminal.scroll(Scroll::Delta(1), cx);
+        assert_eq!(
+            terminal.hovered, None,
+            "the link no longer sits on that row"
+        );
+    });
+}
+
+#[gpui::test]
+fn new_output_drops_a_hovered_link(cx: &mut TestAppContext) {
+    use alacritty_terminal::event::Event;
+    let (terminal, cx) = replayed(b"https://e.dev/x\r\nnext", cx);
+    terminal.update(cx, |terminal, cx| {
+        let link = terminal.link_at(0, 0).expect("a link");
+        terminal.hovered = Some(link);
+        terminal.handle(vec![Event::Wakeup], cx);
+        assert_eq!(terminal.hovered, None, "new output moves the link");
+    });
+}
+
+#[gpui::test]
+fn a_resize_or_clear_drops_a_hovered_link(cx: &mut TestAppContext) {
+    let (terminal, cx) = replayed(b"https://e.dev/x\r\nnext", cx);
+    terminal.update(cx, |terminal, cx| {
+        let link = terminal.link_at(0, 0).expect("a link");
+        terminal.hovered = Some(link.clone());
+        terminal.resize(20, 3);
+        assert_eq!(terminal.hovered, None, "a grid refit moves its rows");
+        terminal.hovered = Some(link.clone());
+        terminal
+            .find("https", FindOptions::default(), cx)
+            .expect("a search");
+        assert_eq!(terminal.hovered, None, "a reveal moves the grid");
+        terminal.hovered = Some(link);
+        terminal.clear(cx);
+        assert_eq!(terminal.hovered, None, "a clear removes the rows");
+    });
+}
+
+#[gpui::test]
 fn set_typography_refits_the_grid(cx: &mut TestAppContext) {
     let (terminal, cx) = replayed(b"ok", cx);
     let before = terminal.read_with(cx, |terminal, _| terminal.cell);
