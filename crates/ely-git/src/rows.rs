@@ -6,7 +6,7 @@ use gpui::{App, HighlightStyle, Hsla, SharedString, StyledText};
 
 use super::{
     diff::{DiffLine, LineKind, Stretch, pair_places},
-    viewer::DiffLayout,
+    viewer::{DiffLayout, DiffSide, FindSpan},
 };
 use crate::{
     editor::{code_colors_with, stack},
@@ -149,12 +149,21 @@ pub(super) fn colors_of(
     syntax.map_or_else(Vec::new, |syntax| code_colors_with(text, syntax, cx))
 }
 
+/// The shown row and side a search hit is matched against.
+#[derive(Clone, Copy)]
+pub(super) struct FindAt<'a> {
+    pub row: usize,
+    pub side: DiffSide,
+    pub spans: &'a [FindSpan],
+}
+
 /// A line colored as its file reads, changed words washed.
 pub(super) fn code(
     line: &DiffLine,
     colors: &Palette,
     syntax: Option<&Syntax>,
     selection: Range<usize>,
+    find: FindAt<'_>,
     cx: &App,
 ) -> StyledText {
     let (_, word) = washes(line.kind, colors);
@@ -177,8 +186,35 @@ pub(super) fn code(
             },
         ));
     }
+    styles.extend(find_styles(find.spans, find.row, find.side, colors));
     styles.sort_by_key(|(range, _)| range.start);
     StyledText::new(line.text.clone()).with_highlights(stack(styles))
+}
+
+/// The washes a row's search hits add, keeping the current hit stronger.
+fn find_styles(
+    find: &[FindSpan],
+    row: usize,
+    side: DiffSide,
+    colors: &Palette,
+) -> Vec<(Range<usize>, HighlightStyle)> {
+    find.iter()
+        .filter(|span| span.row == row && span.pane.is_none_or(|pane| pane == side))
+        .map(|span| {
+            let color = if span.current {
+                colors.warning.opacity(0.45)
+            } else {
+                colors.warning.opacity(0.22)
+            };
+            (
+                span.range.clone(),
+                HighlightStyle {
+                    background_color: Some(color),
+                    ..Default::default()
+                },
+            )
+        })
+        .collect()
 }
 
 /// A line as assistive tech reads it: number, change, text.
@@ -194,6 +230,55 @@ pub(super) fn spoken(line: &DiffLine) -> SharedString {
 
 #[cfg(test)]
 mod tests {
+    #[gpui::test]
+    fn find_spans_match_their_row_and_side(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| {
+            crate::init_for_tests(cx);
+            let colors = &crate::theme::ActiveTheme::theme(cx).colors;
+            let spans = [
+                super::FindSpan {
+                    row: 2,
+                    pane: None,
+                    range: 0..3,
+                    current: true,
+                },
+                super::FindSpan {
+                    row: 2,
+                    pane: Some(super::DiffSide::Old),
+                    range: 4..6,
+                    current: false,
+                },
+                super::FindSpan {
+                    row: 2,
+                    pane: Some(super::DiffSide::New),
+                    range: 7..9,
+                    current: false,
+                },
+                super::FindSpan {
+                    row: 3,
+                    pane: None,
+                    range: 0..1,
+                    current: false,
+                },
+            ];
+            let new = super::find_styles(&spans, 2, super::DiffSide::New, colors);
+            assert_eq!(
+                new.iter()
+                    .map(|(range, _)| range.clone())
+                    .collect::<Vec<_>>(),
+                [0..3, 7..9]
+            );
+            let old = super::find_styles(&spans, 2, super::DiffSide::Old, colors);
+            assert_eq!(
+                old.iter()
+                    .map(|(range, _)| range.clone())
+                    .collect::<Vec<_>>(),
+                [0..3, 4..6]
+            );
+            assert_ne!(new[0].1.background_color, new[1].1.background_color);
+        });
+    }
+
     #[gpui::test]
     fn each_file_colors_as_its_kind_reads(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| {

@@ -7,6 +7,8 @@ impl core::clone::Clone for ely_git::Commit
 impl core::clone::Clone for ely_git::Conflict
 impl core::clone::Clone for ely_git::DiffLayout
 impl core::clone::Clone for ely_git::DiffLine
+impl core::clone::Clone for ely_git::DiffSide
+impl core::clone::Clone for ely_git::FindSpan
 impl core::clone::Clone for ely_git::GitTag
 impl core::clone::Clone for ely_git::GraphRow
 impl core::clone::Clone for ely_git::Half
@@ -25,6 +27,7 @@ impl core::cmp::Eq for ely_git::ChangeAction
 impl core::cmp::Eq for ely_git::ChangeSection
 impl core::cmp::Eq for ely_git::Conflict
 impl core::cmp::Eq for ely_git::DiffLayout
+impl core::cmp::Eq for ely_git::DiffSide
 impl core::cmp::Eq for ely_git::GraphRow
 impl core::cmp::Eq for ely_git::Half
 impl core::cmp::Eq for ely_git::LineKind
@@ -42,6 +45,7 @@ impl core::cmp::PartialEq for ely_git::Commit
 impl core::cmp::PartialEq for ely_git::Conflict
 impl core::cmp::PartialEq for ely_git::DiffLayout
 impl core::cmp::PartialEq for ely_git::DiffLine
+impl core::cmp::PartialEq for ely_git::DiffSide
 impl core::cmp::PartialEq for ely_git::GitTag
 impl core::cmp::PartialEq for ely_git::GraphRow
 impl core::cmp::PartialEq for ely_git::Half
@@ -65,6 +69,8 @@ impl core::fmt::Debug for ely_git::Commit
 impl core::fmt::Debug for ely_git::Conflict
 impl core::fmt::Debug for ely_git::DiffLayout
 impl core::fmt::Debug for ely_git::DiffLine
+impl core::fmt::Debug for ely_git::DiffSide
+impl core::fmt::Debug for ely_git::FindSpan
 impl core::fmt::Debug for ely_git::GitTag
 impl core::fmt::Debug for ely_git::GraphRow
 impl core::fmt::Debug for ely_git::Half
@@ -83,6 +89,7 @@ impl core::marker::Copy for ely_git::ChangeAction
 impl core::marker::Copy for ely_git::ChangeSection
 impl core::marker::Copy for ely_git::Conflict
 impl core::marker::Copy for ely_git::DiffLayout
+impl core::marker::Copy for ely_git::DiffSide
 impl core::marker::Copy for ely_git::Half
 impl core::marker::Copy for ely_git::LineKind
 impl core::marker::Copy for ely_git::PullState
@@ -99,6 +106,7 @@ impl core::marker::StructuralPartialEq for ely_git::Commit
 impl core::marker::StructuralPartialEq for ely_git::Conflict
 impl core::marker::StructuralPartialEq for ely_git::DiffLayout
 impl core::marker::StructuralPartialEq for ely_git::DiffLine
+impl core::marker::StructuralPartialEq for ely_git::DiffSide
 impl core::marker::StructuralPartialEq for ely_git::GitTag
 impl core::marker::StructuralPartialEq for ely_git::GraphRow
 impl core::marker::StructuralPartialEq for ely_git::Half
@@ -211,6 +219,12 @@ pub ely_git::DiffLine::no_newline: bool
 pub ely_git::DiffLine::old: core::option::Option<usize>
 pub ely_git::DiffLine::text: gpui_shared_string::SharedString
 pub ely_git::DiffLine::words: alloc::vec::Vec<core::ops::range::Range<usize>>
+pub ely_git::DiffSide::New
+pub ely_git::DiffSide::Old
+pub ely_git::FindSpan::current: bool
+pub ely_git::FindSpan::pane: core::option::Option<ely_git::DiffSide>
+pub ely_git::FindSpan::range: core::ops::range::Range<usize>
+pub ely_git::FindSpan::row: usize
 pub ely_git::GitTag::commit: gpui_shared_string::SharedString
 pub ely_git::GitTag::message: core::option::Option<gpui_shared_string::SharedString>
 pub ely_git::GitTag::name: gpui_shared_string::SharedString
@@ -271,6 +285,7 @@ pub ely_git::Take::Theirs
 pub enum ely_git::ChangeAction
 pub enum ely_git::ChangeSection
 pub enum ely_git::DiffLayout
+pub enum ely_git::DiffSide
 pub enum ely_git::Half
 pub enum ely_git::LineKind
 pub enum ely_git::PullState
@@ -362,10 +377,14 @@ pub fn ely_git::DiffLayout::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::f
 pub fn ely_git::DiffLine::clone(&self) -> Self
 pub fn ely_git::DiffLine::eq(&self, &Self) -> bool
 pub fn ely_git::DiffLine::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn ely_git::DiffSide::clone(&self) -> Self
+pub fn ely_git::DiffSide::eq(&self, &Self) -> bool
+pub fn ely_git::DiffSide::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn ely_git::DiffStat::into_any_element(self) -> gpui::element::AnyElement
 pub fn ely_git::DiffStat::into_element(self) -> Self::Element
 pub fn ely_git::DiffStat::new(usize, usize) -> Self
 pub fn ely_git::DiffStat::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
+pub fn ely_git::DiffViewer::find_spans(self, alloc::vec::Vec<ely_git::FindSpan>) -> Self
 pub fn ely_git::DiffViewer::fold_controls(self, bool) -> Self
 pub fn ely_git::DiffViewer::font_family(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
 pub fn ely_git::DiffViewer::font_size(self, f32) -> Self
@@ -393,6 +412,8 @@ pub fn ely_git::FileHistory::new(impl core::convert::Into<gpui::window::ElementI
 pub fn ely_git::FileHistory::on_pick(self, impl core::ops::function::Fn(&gpui_shared_string::SharedString, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
 pub fn ely_git::FileHistory::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
 pub fn ely_git::FileHistory::selected(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
+pub fn ely_git::FindSpan::clone(&self) -> Self
+pub fn ely_git::FindSpan::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn ely_git::GitBlameAnnotation::into_any_element(self) -> gpui::element::AnyElement
 pub fn ely_git::GitBlameAnnotation::into_element(self) -> Self::Element
 pub fn ely_git::GitBlameAnnotation::new(ely_git::Blame) -> Self
@@ -502,6 +523,7 @@ pub struct ely_git::DiffLine
 pub struct ely_git::DiffStat
 pub struct ely_git::DiffViewer
 pub struct ely_git::FileHistory
+pub struct ely_git::FindSpan
 pub struct ely_git::GitBlameAnnotation
 pub struct ely_git::GitStatusBadge
 pub struct ely_git::GitTag
@@ -552,9 +574,11 @@ pub use ely_git::Conflict = ely_git::merging::Conflict
 pub use ely_git::ConflictResolver = ely_git::merge::ConflictResolver
 pub use ely_git::DiffLayout = ely_git::viewer::DiffLayout
 pub use ely_git::DiffLine = ely_git::diff::DiffLine
+pub use ely_git::DiffSide = ely_git::viewer::DiffSide
 pub use ely_git::DiffStat = ely_git::badges::DiffStat
 pub use ely_git::DiffViewer = ely_git::viewer::DiffViewer
 pub use ely_git::FileHistory = ely_git::history::FileHistory
+pub use ely_git::FindSpan = ely_git::viewer::FindSpan
 pub use ely_git::GitBlameAnnotation = ely_git::blame::GitBlameAnnotation
 pub use ely_git::GitStatusBadge = ely_git::badges::GitStatusBadge
 pub use ely_git::GitTag = ely_git::tags::GitTag

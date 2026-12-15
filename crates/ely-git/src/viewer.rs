@@ -1,3 +1,4 @@
+use std::ops::Range;
 use std::rc::Rc;
 
 use gpui::{
@@ -9,7 +10,7 @@ use gpui::{
 use super::{
     badges::DiffStat,
     diff::{DiffLine, LineKind, Stretch, diff, side_numbers},
-    rows::{Place, Shown, ShownOptions, code, shown, spoken, washes},
+    rows::{FindAt, Place, Shown, ShownOptions, code, shown, spoken, washes},
 };
 use crate::{
     buttons::{Button, ButtonVariant, SegmentedControl},
@@ -27,6 +28,28 @@ pub enum DiffLayout {
     Unified,
     /// Old lines left, new lines right.
     Split,
+}
+
+/// The source a diff row belongs to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DiffSide {
+    /// The original source, including removed lines.
+    Old,
+    /// The modified source, including added lines.
+    New,
+}
+
+/// One search hit inside a shown diff row.
+#[derive(Clone, Debug)]
+pub struct FindSpan {
+    /// Shown row index in the uniform list.
+    pub row: usize,
+    /// Split side the range belongs to; `None` in Unified layout.
+    pub pane: Option<DiffSide>,
+    /// Byte range in that pane's line text.
+    pub range: Range<usize>,
+    /// Whether this is the hit the owner currently landed on.
+    pub current: bool,
 }
 
 /// Unchanged lines kept around each change.
@@ -65,6 +88,7 @@ pub struct DiffViewer {
     no_newline_note: bool,
     fold_controls: bool,
     hunk_headers: bool,
+    find: Rc<Vec<FindSpan>>,
     font_family: Option<SharedString>,
     font_size: Option<f32>,
     font_weight: Option<FontWeight>,
@@ -98,6 +122,7 @@ impl DiffViewer {
             no_newline_note: true,
             fold_controls: true,
             hunk_headers: true,
+            find: Rc::default(),
             font_family: None,
             font_size: None,
             font_weight: None,
@@ -209,6 +234,12 @@ impl DiffViewer {
         self
     }
 
+    /// Search hits to wash on their visible rows; the owner recomputes them per query.
+    pub fn find_spans(mut self, spans: Vec<FindSpan>) -> Self {
+        self.find = Rc::new(spans);
+        self
+    }
+
     /// Folded stretches shown in full, by their place.
     pub fn open(mut self, stretches: impl IntoIterator<Item = usize>) -> Self {
         self.open = stretches.into_iter().collect();
@@ -234,6 +265,15 @@ impl DiffViewer {
     ) -> Self {
         self.on_layout = Some(Rc::new(handler));
         self
+    }
+}
+
+/// The side a unified row draws from: removed text is old, everything else new.
+fn unified_side(line: &DiffLine) -> DiffSide {
+    if line.kind == LineKind::Removed {
+        DiffSide::Old
+    } else {
+        DiffSide::New
     }
 }
 
@@ -263,6 +303,7 @@ impl RenderOnce for DiffViewer {
                 headers: self.hunk_headers,
             },
         ));
+        let find = self.find.clone();
         let document = |right: bool| {
             Rc::new(
                 rows.iter()
@@ -448,6 +489,7 @@ impl RenderOnce for DiffViewer {
                             ix: usize,
                             selection: &gpui::Entity<selection::TextSelection>,
                             noted: bool,
+                            pane: DiffSide,
                             cx: &App|
                  -> AnyElement {
                     let (wash, _) = line.map_or(
@@ -481,6 +523,11 @@ impl RenderOnce for DiffViewer {
                                         &colors,
                                         syntax,
                                         selection::range(selection, ix, cx),
+                                        FindAt {
+                                            row: ix,
+                                            side: pane,
+                                            spans: &find,
+                                        },
                                         cx,
                                     ),
                                 ))
@@ -551,6 +598,11 @@ impl RenderOnce for DiffViewer {
                                                 &colors,
                                                 syntax,
                                                 selection::range(&left_rows, ix, cx),
+                                                FindAt {
+                                                    row: ix,
+                                                    side: unified_side(line),
+                                                    spans: &find,
+                                                },
                                                 cx,
                                             ),
                                         ),
@@ -571,6 +623,7 @@ impl RenderOnce for DiffViewer {
                                         ix,
                                         &left_rows,
                                         false,
+                                        DiffSide::Old,
                                         cx,
                                     ))
                                     .child(side(
@@ -580,6 +633,7 @@ impl RenderOnce for DiffViewer {
                                         ix,
                                         &right_rows,
                                         false,
+                                        DiffSide::New,
                                         cx,
                                     ))
                                     .into_any_element()
@@ -594,6 +648,7 @@ impl RenderOnce for DiffViewer {
                                     ix,
                                     &left_rows,
                                     *old,
+                                    DiffSide::Old,
                                     cx,
                                 ))
                                 .child(side(
@@ -603,6 +658,7 @@ impl RenderOnce for DiffViewer {
                                     ix,
                                     &right_rows,
                                     *new,
+                                    DiffSide::New,
                                     cx,
                                 ))
                                 .into_any_element(),
