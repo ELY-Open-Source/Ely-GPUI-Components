@@ -76,7 +76,7 @@ impl ListItem {
         }
     }
 
-    /// A custom body in place of the title, description and detail column; the title stays the row's accessible name, and leading, trailing, selection, hover, press, disabled and ARIA behavior stay the row's.
+    /// A custom body in place of the title, description, detail and editor column; the title stays the row's accessible name, and leading, trailing, selection, hover, press, disabled and ARIA behavior stay the row's. A body supersedes `editor`, `strong`, `quiet`, `struck` and `selectable_text`.
     pub fn body(mut self, body: impl IntoElement) -> Self {
         self.body = Some(body.into_any_element());
         self

@@ -47,7 +47,7 @@ fn a_body_replaces_the_text_column_and_keeps_the_row_s_selectable(cx: &mut TestA
     );
     assert!(
         cx.debug_bounds("item-selected-Custom name").is_some(),
-        "the title stays the row's name"
+        "the selected row keeps its title-derived selector"
     );
     assert!(
         cx.debug_bounds("item-description-hidden description")
