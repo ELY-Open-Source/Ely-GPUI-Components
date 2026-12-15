@@ -10,7 +10,7 @@ use gpui::{
 use super::{
     badges::DiffStat,
     diff::{DiffLine, LineKind, Stretch, diff, side_numbers},
-    rows::{FindAt, Place, Shown, ShownOptions, code, shown, spoken, washes},
+    rows::{Place, Shown, ShownOptions, code, shown, spoken, washes},
 };
 use crate::{
     buttons::{Button, ButtonVariant, SegmentedControl},
@@ -42,11 +42,11 @@ pub enum DiffSide {
 /// One search hit inside a shown diff row.
 #[derive(Clone, Debug)]
 pub struct FindSpan {
-    /// Shown row index in the virtual list (after folds and hunk headers).
-    pub row: usize,
-    /// Side to match: in Split, `Some` matches that pane and `None` both; in Unified, removed lines are `Old`, others `New`, and `None` matches either.
-    pub pane: Option<DiffSide>,
-    /// Byte range in that row's line text; a reversed, out-of-bounds, or mid-character range is logged and skipped.
+    /// The side whose text holds the hit.
+    pub side: DiffSide,
+    /// The hit's line number in that side's text, from one, as `DiffLine::old` and `DiffLine::new` count.
+    pub line: usize,
+    /// Byte range in that line's text; a reversed, out-of-bounds, or mid-character range is logged and skipped.
     pub range: Range<usize>,
     /// Whether this is the active hit the host stepped to, washed stronger than other hits.
     pub current: bool,
@@ -265,15 +265,6 @@ impl DiffViewer {
     ) -> Self {
         self.on_layout = Some(Rc::new(handler));
         self
-    }
-}
-
-/// The side a unified row draws from: removed text is old, everything else new.
-fn unified_side(line: &DiffLine) -> DiffSide {
-    if line.kind == LineKind::Removed {
-        DiffSide::Old
-    } else {
-        DiffSide::New
     }
 }
 
@@ -523,11 +514,7 @@ impl RenderOnce for DiffViewer {
                                         &colors,
                                         syntax,
                                         selection::range(selection, ix, cx),
-                                        FindAt {
-                                            row: ix,
-                                            side: pane,
-                                            spans: &find,
-                                        },
+                                        (&find, Some(pane)),
                                         cx,
                                     ),
                                 ))
@@ -588,25 +575,26 @@ impl RenderOnce for DiffViewer {
                                     .child(
                                         div().flex_none().text_color(colors.fg_subtle).child(sign),
                                     )
-                                    .child(div().flex_1().min_w_0().overflow_hidden().child(
-                                        selection::fragment(
-                                            (id.clone(), format!("text-{ix}")),
-                                            left_rows.clone(),
-                                            ix,
-                                            code(
-                                                line,
-                                                &colors,
-                                                syntax,
-                                                selection::range(&left_rows, ix, cx),
-                                                FindAt {
-                                                    row: ix,
-                                                    side: unified_side(line),
-                                                    spans: &find,
-                                                },
-                                                cx,
-                                            ),
-                                        ),
-                                    ))
+                                    .child(
+                                        div()
+                                            .debug_selector(move || format!("diff-text-{ix}"))
+                                            .flex_1()
+                                            .min_w_0()
+                                            .overflow_hidden()
+                                            .child(selection::fragment(
+                                                (id.clone(), format!("text-{ix}")),
+                                                left_rows.clone(),
+                                                ix,
+                                                code(
+                                                    line,
+                                                    &colors,
+                                                    syntax,
+                                                    selection::range(&left_rows, ix, cx),
+                                                    (&find, None),
+                                                    cx,
+                                                ),
+                                            )),
+                                    )
                                     .into_any_element()
                             }
                             Shown::Pair(left, right) => {

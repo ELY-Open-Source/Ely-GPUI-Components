@@ -149,85 +149,79 @@ pub(super) fn colors_of(
     syntax.map_or_else(Vec::new, |syntax| code_colors_with(text, syntax, cx))
 }
 
-/// The shown row and side a search hit is matched against.
-#[derive(Clone, Copy)]
-pub(super) struct FindAt<'a> {
-    pub row: usize,
-    pub side: DiffSide,
-    pub spans: &'a [FindSpan],
-}
-
 /// A line colored as its file reads, changed words washed.
 pub(super) fn code(
     line: &DiffLine,
     colors: &Palette,
     syntax: Option<&Syntax>,
     selection: Range<usize>,
-    find: FindAt<'_>,
+    find: (&[FindSpan], Option<DiffSide>),
     cx: &App,
 ) -> StyledText {
-    let (_, word) = washes(line.kind, colors);
-    let mut styles = colors_of(&line.text, syntax, cx);
-    styles.extend(line.words.iter().map(|range| {
-        (
-            range.clone(),
-            HighlightStyle {
-                background_color: Some(word),
-                ..HighlightStyle::default()
-            },
-        )
-    }));
-    if !selection.is_empty() {
-        styles.push((
-            selection,
-            HighlightStyle {
-                background_color: Some(colors.selection),
-                ..Default::default()
-            },
-        ));
-    }
-    styles.extend(find_styles(
-        find.spans, find.row, find.side, &line.text, colors,
-    ));
-    styles.sort_by_key(|(range, _)| range.start);
-    StyledText::new(line.text.clone()).with_highlights(stack(styles))
+    let styles = styles(
+        line,
+        colors,
+        colors_of(&line.text, syntax, cx),
+        selection,
+        find,
+    );
+    StyledText::new(line.text.clone()).with_highlights(styles)
 }
 
-/// The washes a row's search hits add, keeping the current hit stronger.
-fn find_styles(
-    find: &[FindSpan],
-    row: usize,
-    side: DiffSide,
-    text: &str,
+/// A line's highlights, each layer over the one before: syntax, changed words, hits, the current hit, the selection.
+fn styles(
+    line: &DiffLine,
     colors: &Palette,
+    syntax: Vec<(Range<usize>, HighlightStyle)>,
+    selection: Range<usize>,
+    (find, pane): (&[FindSpan], Option<DiffSide>),
 ) -> Vec<(Range<usize>, HighlightStyle)> {
-    find.iter()
-        .filter(|span| span.row == row && span.pane.is_none_or(|pane| pane == side))
-        .filter(|span| {
-            let range = &span.range;
-            let fits = range.start <= range.end
-                && text.is_char_boundary(range.start)
-                && text.is_char_boundary(range.end);
-            if !fits {
-                log::error!("diff viewer: find span {range:?} on row {row} does not fit its {} byte line; it is not washed", text.len());
-            }
-            fits
+    let wash = |range: Range<usize>, color: Hsla| {
+        let style = HighlightStyle {
+            background_color: Some(color),
+            ..HighlightStyle::default()
+        };
+        (range, style)
+    };
+    let (_, word) = washes(line.kind, colors);
+    let mut styles = syntax;
+    let words = line
+        .words
+        .iter()
+        .filter(|range| fits(&line.text, range, "changed words"));
+    styles.extend(words.map(|range| wash(range.clone(), word)));
+    let hits: Vec<&FindSpan> = find
+        .iter()
+        .filter(|span| pane.is_none_or(|pane| pane == span.side))
+        .filter(|span| match span.side {
+            DiffSide::Old => line.old == Some(span.line),
+            DiffSide::New => line.new == Some(span.line),
         })
-        .map(|span| {
-            let color = if span.current {
-                colors.warning.opacity(0.45)
-            } else {
-                colors.warning.opacity(0.22)
-            };
-            (
-                span.range.clone(),
-                HighlightStyle {
-                    background_color: Some(color),
-                    ..Default::default()
-                },
-            )
-        })
-        .collect()
+        .filter(|span| fits(&line.text, &span.range, "find span"))
+        .collect();
+    for current in [false, true] {
+        let tone = if current { 0.45 } else { 0.22 };
+        let layer = hits.iter().filter(|span| span.current == current);
+        styles.extend(layer.map(|span| wash(span.range.clone(), colors.warning.opacity(tone))));
+    }
+    if !selection.is_empty() {
+        styles.push(wash(selection, colors.selection));
+    }
+    stack(styles)
+}
+
+/// Whether a range a host gave lies in order on the line's character boundaries; an error names it if not.
+fn fits(text: &str, range: &Range<usize>, what: &str) -> bool {
+    let fits = range.start <= range.end
+        && text.is_char_boundary(range.start)
+        && text.is_char_boundary(range.end);
+    if !fits {
+        log::error!(
+            "diff viewer: {what} {range:?} does not fit its {} byte line; it is not washed",
+            text.len()
+        );
+    }
+    fits
 }
 
 /// A line as assistive tech reads it: number, change, text.
@@ -244,57 +238,38 @@ pub(super) fn spoken(line: &DiffLine) -> SharedString {
 #[cfg(test)]
 mod tests {
     #[gpui::test]
-    fn find_spans_match_their_row_and_side(cx: &mut gpui::TestAppContext) {
+    fn the_current_hit_and_the_selection_stay_on_top(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| {
             crate::init_for_tests(cx);
             let colors = &crate::theme::ActiveTheme::theme(cx).colors;
-            let spans = [
-                super::FindSpan {
-                    row: 2,
-                    pane: None,
-                    range: 0..3,
-                    current: true,
-                },
-                super::FindSpan {
-                    row: 2,
-                    pane: Some(super::DiffSide::Old),
-                    range: 4..6,
-                    current: false,
-                },
-                super::FindSpan {
-                    row: 2,
-                    pane: Some(super::DiffSide::New),
-                    range: 7..9,
-                    current: false,
-                },
-                super::FindSpan {
-                    row: 2,
-                    pane: None,
-                    range: 8..40,
-                    current: false,
-                },
-                super::FindSpan {
-                    row: 3,
-                    pane: None,
-                    range: 0..1,
-                    current: false,
-                },
+            let line = super::DiffLine {
+                kind: super::LineKind::Added,
+                old: None,
+                new: Some(1),
+                text: "abcdefgh".into(),
+                no_newline: false,
+                words: vec![0..3, 3..6],
+            };
+            let hit = |range, current| super::FindSpan {
+                side: super::DiffSide::New,
+                line: 1,
+                range,
+                current,
+            };
+            let spans = [hit(0..6, true), hit(2..4, false)];
+            let styles = super::styles(&line, colors, Vec::new(), 4..5, (&spans, None));
+            let current = colors.warning.opacity(0.45);
+            let shown: Vec<_> = (styles.iter())
+                .map(|(range, style)| (range.clone(), style.background_color))
+                .collect();
+            let expected = [
+                (0..2, Some(current)),
+                (2..3, Some(current)),
+                (3..4, Some(current)),
+                (4..5, Some(colors.selection)),
+                (5..6, Some(current)),
             ];
-            let new = super::find_styles(&spans, 2, super::DiffSide::New, "0123456789", colors);
-            assert_eq!(
-                new.iter()
-                    .map(|(range, _)| range.clone())
-                    .collect::<Vec<_>>(),
-                [0..3, 7..9]
-            );
-            let old = super::find_styles(&spans, 2, super::DiffSide::Old, "0123456789", colors);
-            assert_eq!(
-                old.iter()
-                    .map(|(range, _)| range.clone())
-                    .collect::<Vec<_>>(),
-                [0..3, 4..6]
-            );
-            assert_ne!(new[0].1.background_color, new[1].1.background_color);
+            assert_eq!(shown, expected);
         });
     }
 

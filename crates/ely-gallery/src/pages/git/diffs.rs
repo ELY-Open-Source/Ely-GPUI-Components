@@ -222,20 +222,20 @@ pub fn viewer(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
 fn find(_window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
     let spans = vec![
         FindSpan {
-            row: 2,
-            pane: Some(DiffSide::Old),
+            side: DiffSide::Old,
+            line: 2,
             range: 14..19,
             current: false,
         },
         FindSpan {
-            row: 2,
-            pane: Some(DiffSide::Old),
+            side: DiffSide::Old,
+            line: 2,
             range: 21..24,
             current: false,
         },
         FindSpan {
-            row: 3,
-            pane: Some(DiffSide::New),
+            side: DiffSide::New,
+            line: 2,
             range: 21..24,
             current: true,
         },

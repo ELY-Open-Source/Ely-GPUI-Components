@@ -222,9 +222,9 @@ pub ely_git::DiffLine::words: alloc::vec::Vec<core::ops::range::Range<usize>>
 pub ely_git::DiffSide::New
 pub ely_git::DiffSide::Old
 pub ely_git::FindSpan::current: bool
-pub ely_git::FindSpan::pane: core::option::Option<ely_git::DiffSide>
+pub ely_git::FindSpan::line: usize
 pub ely_git::FindSpan::range: core::ops::range::Range<usize>
-pub ely_git::FindSpan::row: usize
+pub ely_git::FindSpan::side: ely_git::DiffSide
 pub ely_git::GitTag::commit: gpui_shared_string::SharedString
 pub ely_git::GitTag::message: core::option::Option<gpui_shared_string::SharedString>
 pub ely_git::GitTag::name: gpui_shared_string::SharedString
