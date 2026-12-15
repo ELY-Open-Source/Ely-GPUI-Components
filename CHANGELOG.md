@@ -2,7 +2,7 @@
 
 What changes for an app built on Ely, newest first. An entry names the crates it touches. Versions follow semver: below 1.0, a breaking change raises the minor version, and CI's `semver` job fails one that does not.
 
- ## Unreleased
+## Unreleased
 
 - `ely-git`: `DiffViewer::find_spans` washes search hits on their shown rows, with the hit the owner landed on stronger; `DiffSide` says which split pane a hit belongs to and `FindSpan` carries its row, range and current state.
 - `ely-editor`: `CodeEditor::font_family`, `font_size`, `font_weight`, `line_height` and `set_typography` set one editor's code typography (measuring, soft wrap, gutter and IME placement follow); unset keeps the theme's monospace family, small size times scale, normal weight and 1.6 line height, non-positive or NaN sizes and line heights are ignored and logged, and row height stays at least 1 px.

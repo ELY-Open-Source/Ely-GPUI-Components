@@ -186,7 +186,9 @@ pub(super) fn code(
             },
         ));
     }
-    styles.extend(find_styles(find.spans, find.row, find.side, colors));
+    styles.extend(find_styles(
+        find.spans, find.row, find.side, &line.text, colors,
+    ));
     styles.sort_by_key(|(range, _)| range.start);
     StyledText::new(line.text.clone()).with_highlights(stack(styles))
 }
@@ -196,10 +198,21 @@ fn find_styles(
     find: &[FindSpan],
     row: usize,
     side: DiffSide,
+    text: &str,
     colors: &Palette,
 ) -> Vec<(Range<usize>, HighlightStyle)> {
     find.iter()
         .filter(|span| span.row == row && span.pane.is_none_or(|pane| pane == side))
+        .filter(|span| {
+            let range = &span.range;
+            let fits = range.start <= range.end
+                && text.is_char_boundary(range.start)
+                && text.is_char_boundary(range.end);
+            if !fits {
+                log::error!("diff viewer: find span {range:?} on row {row} does not fit its {} byte line; it is not washed", text.len());
+            }
+            fits
+        })
         .map(|span| {
             let color = if span.current {
                 colors.warning.opacity(0.45)
@@ -255,20 +268,26 @@ mod tests {
                     current: false,
                 },
                 super::FindSpan {
+                    row: 2,
+                    pane: None,
+                    range: 8..40,
+                    current: false,
+                },
+                super::FindSpan {
                     row: 3,
                     pane: None,
                     range: 0..1,
                     current: false,
                 },
             ];
-            let new = super::find_styles(&spans, 2, super::DiffSide::New, colors);
+            let new = super::find_styles(&spans, 2, super::DiffSide::New, "0123456789", colors);
             assert_eq!(
                 new.iter()
                     .map(|(range, _)| range.clone())
                     .collect::<Vec<_>>(),
                 [0..3, 7..9]
             );
-            let old = super::find_styles(&spans, 2, super::DiffSide::Old, colors);
+            let old = super::find_styles(&spans, 2, super::DiffSide::Old, "0123456789", colors);
             assert_eq!(
                 old.iter()
                     .map(|(range, _)| range.clone())
