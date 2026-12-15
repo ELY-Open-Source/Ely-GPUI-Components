@@ -675,3 +675,12 @@ PR #47 (a diff viewer washes search hits), merged; the lead first made a span re
 
 - Round 1, df1d014a: FAIL. Blockers: `FindSpan::row` was the viewer's private row index, which a host cannot compute (hunk headers, fold rows and no-newline notes take rows); a plain hit overlapping the current one could cover it, as washes layered by start offset. Needs fix: no test pinned a valid hit to its drawn row and pane. Registered: a host's own `DiffLine::words` reached gpui unchecked (before PR #47).
 - Round 2, 6b0ecf54: PASS. A hit names its side and that side's line number; fixed layers (syntax, words, hits, current hit, selection); painted-quad tests per row and pane, each failing under its mutation; words take the same check. Nit: TASKS' wording, fixed.
+
+## T102–T109, 2026-12-15
+
+PRs #48–#55 (icefery), merged; before review the lead made an OSC 8 link open only `http`, `https` or `file` (a protocol handler had opened like a URL) and logged a failed search.
+
+- Round 1, 8e748f9b: T104, T105 PASS; the rest FAIL. Blockers: an unbounded `tab_size` overflowed capacity; the IME's box for a tab ran past a hint after it; a find's current match was kept by its ordinal, naming another match after output; a link the view's edge cut was offered truncated. Needs fix: the gallery's custom-body row took a click the keyboard could not; a new cell height kept the old hover; the process id test skipped Windows and an ended program kept its id. Registered: a pressable `ListItem` is no Tab stop (T110, before PR #49).
+- Round 2, 32e89642: T103, T104, T105, T106, T108 PASS. FAIL: `tab_size(257)` panicked, a breaking precondition; the edge guard asked for whitespace and hid whole links a quote ends; a step trusted the Wakeup to mark matches stale, and every dirty draw scanned the whole history under the grid's lock.
+- Round 3, 7ab401fa, the last: T102 PASS. FAIL: T107, a URL cut inside its scheme at the top edge was offered as a path; T109, a draw searching only the rows in view lit whole words the edge cut and left a find with no match at a count of zero, so the find box could not step.
+- After round 3, 7919b706, not reviewed: scheme starts join the edge probes, with a test failing under each; a draw searches the whole grid again, as round 1 did, with a failing-first test for a first match. Left for the owner: a dirty draw scans the whole grid under the lock (8–13 ms over 10,000 lines in release).

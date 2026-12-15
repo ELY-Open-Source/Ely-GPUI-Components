@@ -4,7 +4,7 @@ What changes for an app built on Ely, newest first. An entry names the crates it
 
 ## Unreleased
 
-- `ely-terminal`: an active find keeps its compiled pattern so draws rescan only visible rows after output or resize (avoiding full-grid scans on paint), while `step` rescans the full grid including new output; `Terminal::matches()` updates on `find`, `step`, or when a draw drops the current match because grid lines moved (notifying then, with next `step` jumping to the newest), while scrolling keeps matches and current intact.
+- `ely-terminal`: an active find keeps its compiled pattern and rescans the whole grid on the next draw after program output or a resize (notifying when matches change so `Terminal::matches()` and find controls follow new output) and on `step` (including output not yet drawn); the current match drops if grid lines moved (next `step` jumps to the newest), while scrolling keeps matches and current intact.
 - `ely-terminal`: `Terminal::process_id()` returns the running program's process id as `Some(u32)`, or `None` for replayed output, after it exits, or after `shutdown()`.
 - `ely-terminal`: OSC 8 hyperlinks with `http`, `https`, or `file` schemes link the cells they mark (other schemes such as protocol handlers are ignored as links, leaving their text to normal URL detection); a wrapped URL or path stays one link whose segments share the full target, and one whose line runs past the view's top or bottom edge is skipped only when off-screen text could change it (such as a trailing `:line` number).
 - `ely-terminal`: scrolling, program output, resizing, changing cell size (font size or leading), clearing a grid, typing, or moving to a find match clears the hovered link highlight instead of leaving it over a stale row.

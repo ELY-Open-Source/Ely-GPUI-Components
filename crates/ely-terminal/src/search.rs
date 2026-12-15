@@ -73,7 +73,7 @@ fn search_all<T>(term: &Term<T>, regex: &mut RegexSearch) -> Vec<Match> {
 }
 
 impl Terminal {
-    /// Finds `query` across the scrollback and screen and steps to the newest match; keeps the compiled pattern so draws refresh visible matches and `step` rescans the full grid, or returns a bad-pattern error.
+    /// Finds `query` across the scrollback and screen and steps to the newest match; keeps the compiled pattern to rescan the full grid on the next draw after output or resize and on `step`, or returns a bad-pattern error.
     pub fn find(
         &mut self,
         query: &str,
@@ -119,7 +119,7 @@ impl Terminal {
         self.reveal(cx);
     }
 
-    /// Match count and current match index from the last `find` or `step`; a draw drops current to `None` and notifies when grid lines moved since the last search.
+    /// Match count and current match index as of the last `find`, `step`, or draw after output or resize (notifying when a draw changes matches; current drops to `None` when grid lines moved).
     pub fn matches(&self) -> (usize, Option<usize>) {
         (self.search.all.len(), self.search.current)
     }
