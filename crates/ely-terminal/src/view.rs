@@ -458,6 +458,13 @@ impl Render for Terminal {
         );
         let (found, current) = self.search.visible();
         self.shown = Rc::new(frame(&self.term.lock(), &ink, found, current));
+        if let Some((row, columns, target)) = self.hovered.clone()
+            && !self
+                .link_at(row, columns.start)
+                .is_some_and(|(_, shown, found)| shown == columns && found == target)
+        {
+            self.hovered = None;
+        }
         let flash = self.bell.and_then(|rang| {
             let lasting = motion::duration(motion::SLOW, cx);
             let spent = rang.elapsed();
