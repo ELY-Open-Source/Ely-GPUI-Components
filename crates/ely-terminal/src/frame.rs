@@ -330,13 +330,19 @@ fn automatic_links(
             joined.push_str(&text);
             pieces.push((row_index, offset, text, columns));
         }
-        // A line the view cuts may hold more of a link than it shows; such a link is not offered.
+        // A line the view cuts may hold more of a link than it shows; a link that text past the edge could change is not offered.
         let (above, below) = (start == 0 && cut, rows[end - 1].wrap);
-        let whole = |range: &Range<usize>| {
-            let spaced = |text: &str| text.contains(char::is_whitespace);
-            (!above || spaced(&joined[..range.start])) && (!below || spaced(&joined[range.end..]))
+        let whole = |(range, target): &(Range<usize>, Target)| {
+            ["x", "0", "x/x.x"].iter().all(|more| {
+                let shifted = range.start + more.len()..range.end + more.len();
+                let stays = |text: String, range: Range<usize>| {
+                    links(&text).contains(&(range, target.clone()))
+                };
+                (!above || stays(format!("{more}{joined}"), shifted))
+                    && (!below || stays(format!("{joined}{more}"), range.clone()))
+            })
         };
-        for (range, target) in links(&joined).into_iter().filter(|(range, _)| whole(range)) {
+        for (range, target) in links(&joined).into_iter().filter(whole) {
             for (row, offset, text, columns) in &pieces {
                 let lo = range.start.max(*offset);
                 let hi = range.end.min(*offset + text.len());
@@ -463,5 +469,17 @@ mod tests {
             "中 a"
         );
         assert_eq!(shown.text(), "中a", "the empty column is no character");
+    }
+
+    #[test]
+    fn a_path_a_line_or_file_past_the_edge_could_lengthen_is_not_offered() {
+        use alacritty_terminal::grid::Scroll;
+        for (cut, rest) in [("go src/a.rs:", "12"), ("go  dir/a.b/", "c.rs")] {
+            let mut term = replayed(format!("y\r\ny\r\n{cut}{rest}\r\nx\r\nx\r\nx").as_bytes());
+            term.scroll_display(Scroll::Delta(4));
+            let shown = frame(&term, &ink(), &[], None);
+            assert_eq!(shown.rows[2].text, cut);
+            assert_eq!(shown.automatic_link_at(2, 6), None, "{cut}{rest}");
+        }
     }
 }

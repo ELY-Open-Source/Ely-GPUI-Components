@@ -6,10 +6,16 @@ use super::{super::CodeEditor, InlayHint, editor};
 use crate::theme::Theme;
 
 #[gpui::test]
-#[should_panic(expected = "a tab spans at most 256 columns")]
-fn a_tab_wider_than_any_row_is_refused(cx: &mut TestAppContext) {
+fn a_tab_wider_than_any_row_keeps_the_size_before(cx: &mut TestAppContext) {
     cx.update(Theme::init);
-    cx.add_window_view(|window, cx| CodeEditor::new("\tx", window, cx).tab_size(usize::MAX));
+    let (editor, cx) = cx.add_window_view(|window, cx| {
+        CodeEditor::new("\tx", window, cx)
+            .tab_size(8)
+            .tab_size(usize::MAX)
+            .tab_size(257)
+    });
+    cx.run_until_parked();
+    assert_eq!(editor.read_with(cx, |editor, _| editor.options.tab), 8);
 }
 
 #[gpui::test]

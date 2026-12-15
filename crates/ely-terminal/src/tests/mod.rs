@@ -468,6 +468,35 @@ fn a_link_cut_by_the_views_edge_is_not_offered(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_link_the_views_edge_cannot_lengthen_is_offered(cx: &mut TestAppContext) {
+    use alacritty_terminal::grid::Scroll;
+    let (terminal, cx) = replayed(b"", cx);
+    let (columns, lines) = terminal.read_with(cx, |terminal, _| terminal.size);
+    let quoted = "\"https://e.dev/q\"";
+    let words = "a".repeat(columns);
+    let filler = "\r\nx".repeat(lines + 4);
+    output(
+        &terminal,
+        format!("{words}{quoted}{filler}\r\n{quoted}{words}\r\nend").as_bytes(),
+        cx,
+    );
+    let wanted = Target::Url("https://e.dev/q".into());
+    terminal.update(cx, |terminal, cx| terminal.scroll(Scroll::Delta(2), cx));
+    cx.run_until_parked();
+    terminal.update(cx, |terminal, cx| {
+        let (_, _, below) = terminal.link_at(lines - 1, 1).expect("a quote ends it");
+        assert_eq!(below, wanted);
+        terminal.scroll(Scroll::Top, cx);
+        terminal.scroll(Scroll::Delta(-1), cx);
+    });
+    cx.run_until_parked();
+    terminal.read_with(cx, |terminal, _| {
+        let (_, _, above) = terminal.link_at(0, 1).expect("a quote starts it");
+        assert_eq!(above, wanted);
+    });
+}
+
+#[gpui::test]
 fn a_url_wrapped_across_rows_stays_one_link(cx: &mut TestAppContext) {
     cx.update(Theme::init);
     let (terminal, cx) =
