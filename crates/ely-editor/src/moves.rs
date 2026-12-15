@@ -182,7 +182,7 @@ impl CodeEditor {
     fn shown_column(&self, offset: usize, glyph: bool, cx: &App) -> usize {
         let line = self.buffer.line_of(offset);
         let text = self.row_text(line);
-        let shown = Shown::new(text, self.notes(line, cx), Vec::new());
+        let shown = Shown::new(text, self.notes(line, cx), Vec::new()).with_tabs(self.options.tab);
         let column = self.buffer.point(offset).1.min(text.len());
         match glyph {
             true => shown.glyph(text, column),
@@ -194,7 +194,7 @@ impl CodeEditor {
     fn row_offset(&self, ix: usize, column: usize, cx: &App) -> Option<usize> {
         let (line, start, end) = self.piece(ix)?;
         let text = self.row_text(line);
-        let shown = Shown::new(text, self.notes(line, cx), Vec::new());
+        let shown = Shown::new(text, self.notes(line, cx), Vec::new()).with_tabs(self.options.tab);
         let last = end.map_or(shown.text.chars().count(), |end| end - 1);
         let column = shown.caret(text, (start, last), column.max(start).min(last))?;
         Some(self.buffer.offset(line, column))

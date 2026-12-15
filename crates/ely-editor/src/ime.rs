@@ -115,7 +115,8 @@ impl CodeEditor {
     /// A line as drawn and laid out.
     fn measured(&self, line: usize, window: &Window, cx: &Context<Self>) -> (Shown, Measured) {
         let text = self.row_text(line);
-        let shown = Shown::new(text, self.notes(line, cx), self.styles(line, cx));
+        let shown = Shown::new(text, self.notes(line, cx), self.styles(line, cx))
+            .with_tabs(self.options.tab);
         let family = self
             .options
             .font_family

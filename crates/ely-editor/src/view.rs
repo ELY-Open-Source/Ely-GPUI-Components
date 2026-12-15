@@ -98,8 +98,9 @@ impl CodeEditor {
             return None;
         }
         let rows = headers.into_iter().map(|line| {
-            let text = self.buffer.line(line).to_string();
-            let styles = self.line_colors(&text, cx);
+            let text = self.buffer.line(line);
+            let shown = Shown::new(text, Vec::new(), self.line_colors(text, cx))
+                .with_tabs(self.options.tab);
             let jump = cx.entity();
             div()
                 .id(("sticky", line))
@@ -130,7 +131,7 @@ impl CodeEditor {
                         .line_height(self.frame.line)
                         .whitespace_nowrap()
                         .text_color(colors.syntax.variable)
-                        .child(StyledText::new(text).with_highlights(styles)),
+                        .child(StyledText::new(shown.text).with_highlights(shown.styles)),
                 )
         });
         Some(
@@ -157,11 +158,14 @@ impl CodeEditor {
             .map(|row| match row {
                 Row::Line(at) => {
                     let text = self.buffer.line(*at);
-                    self.line_colors(text, cx)
-                        .into_iter()
+                    let shown = Shown::new(text, Vec::new(), self.line_colors(text, cx))
+                        .with_tabs(self.options.tab);
+                    shown
+                        .styles
+                        .iter()
                         .filter_map(|(range, style)| {
-                            let start = text[..range.start].chars().count();
-                            let len = text[range].chars().count();
+                            let start = shown.text[..range.start].chars().count();
+                            let len = shown.text[range.clone()].chars().count();
                             style.color.map(|color| (start, len, color))
                         })
                         .collect()
@@ -382,7 +386,9 @@ impl Render for CodeEditor {
             let pair =
                 matched.filter(|(open, close)| range.contains(open) || range.contains(close));
             let laid = (
-                Shown::new(self.row_text(line), self.notes(line, cx), Vec::new()).text,
+                Shown::new(self.row_text(line), self.notes(line, cx), Vec::new())
+                    .with_tabs(self.options.tab)
+                    .text,
                 pair,
             );
             let starts = match earlier.remove(&line) {
@@ -392,7 +398,8 @@ impl Render for CodeEditor {
                         self.row_text(line),
                         self.notes(line, cx),
                         self.styles(line, cx),
-                    );
+                    )
+                    .with_tabs(self.options.tab);
                     Measured::new(
                         &shown,
                         mono_family.clone(),
