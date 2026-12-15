@@ -30,25 +30,25 @@ pub enum DiffLayout {
     Split,
 }
 
-/// Which side of a diff a pane or line belongs to.
+/// Which side of a diff a text or pane belongs to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DiffSide {
-    /// The old side (removed lines in unified layout).
+    /// The old text (left pane in split layout; removed and kept lines in unified).
     Old,
-    /// The new side (added and unchanged lines in unified layout).
+    /// The new text (right pane in split layout; added and kept lines in unified).
     New,
 }
 
-/// One search hit inside a shown diff row.
+/// One search hit in the old or new text of a diff.
 #[derive(Clone, Debug)]
 pub struct FindSpan {
-    /// The side whose text holds the hit.
+    /// Side whose text holds the hit (`Old` matches only the left pane in split; in unified, kept lines match either side).
     pub side: DiffSide,
-    /// The hit's line number in that side's text, from one, as `DiffLine::old` and `DiffLine::new` count.
+    /// 1-based line number in that side's text, matching `DiffLine::old` / `DiffLine::new`.
     pub line: usize,
     /// Byte range in that line's text; a reversed, out-of-bounds, or mid-character range is logged and skipped.
     pub range: Range<usize>,
-    /// Whether this is the active hit the host stepped to, washed stronger than other hits.
+    /// Whether this is the active hit the host stepped to, washed over other hits and under selection.
     pub current: bool,
 }
 
@@ -234,7 +234,7 @@ impl DiffViewer {
         self
     }
 
-    /// Search hits to wash on their shown rows, with `current` hits washed stronger; spans whose range does not fit their line are logged and skipped.
+    /// Search hits to wash on matching drawn lines (folded hits wait until opened; `current` layers over other hits; invalid ranges are logged and skipped).
     pub fn find_spans(mut self, spans: Vec<FindSpan>) -> Self {
         self.find = Rc::new(spans);
         self
