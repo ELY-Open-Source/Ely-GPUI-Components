@@ -3,6 +3,7 @@ use std::ops::Range;
 use alacritty_terminal::{
     event::EventListener,
     grid::Dimensions,
+    index::Line,
     term::{
         Term,
         cell::{Cell, Flags, Hyperlink},
@@ -69,6 +70,8 @@ pub(crate) struct Frame {
     pub cursor: Option<(usize, usize, CursorShape)>,
     /// OSC 8 links drawn on the frame, split by row.
     pub(crate) explicit_links: Vec<LinkSegment>,
+    /// Whether the line above the top row wraps into it, so the top row starts mid-line.
+    pub(crate) wraps_in: bool,
 }
 
 impl Row {
@@ -210,11 +213,17 @@ pub(crate) fn frame<T: EventListener>(
         content.cursor.shape,
     ));
     let explicit_links = explicit_links(hyperlinks);
+    let above = Line(top - 1);
+    let wraps_in = above >= term.topmost_line()
+        && term.grid()[above][term.last_column()]
+            .flags
+            .contains(Flags::WRAPLINE);
     Frame {
         rows,
         lit,
         cursor,
         explicit_links,
+        wraps_in,
     }
 }
 
@@ -235,7 +244,8 @@ impl Frame {
         while end < self.rows.len() && self.rows[end - 1].wrap {
             end += 1;
         }
-        automatic_links(&self.rows[start..end], start, &self.explicit_links)
+        let cut = start == 0 && self.wraps_in;
+        automatic_links(&self.rows[start..end], start, cut, &self.explicit_links)
             .into_iter()
             .find(|link| link.row == row && link.columns.contains(&column))
             .map(|link| (link.columns, link.target))
@@ -296,7 +306,13 @@ fn mask_explicit(row: usize, text: &str, columns: &[usize], explicit: &[LinkSegm
     masked
 }
 
-fn automatic_links(rows: &[Row], row_start: usize, explicit: &[LinkSegment]) -> Vec<LinkSegment> {
+/// Links found in `rows`, which start at `row_start`; with `cut`, the first row starts mid-line above the view.
+fn automatic_links(
+    rows: &[Row],
+    row_start: usize,
+    cut: bool,
+    explicit: &[LinkSegment],
+) -> Vec<LinkSegment> {
     let mut found = Vec::new();
     let mut start = 0;
     while start < rows.len() {
@@ -314,7 +330,13 @@ fn automatic_links(rows: &[Row], row_start: usize, explicit: &[LinkSegment]) -> 
             joined.push_str(&text);
             pieces.push((row_index, offset, text, columns));
         }
-        for (range, target) in links(&joined) {
+        // A line the view cuts may hold more of a link than it shows; such a link is not offered.
+        let (above, below) = (start == 0 && cut, rows[end - 1].wrap);
+        let whole = |range: &Range<usize>| {
+            let spaced = |text: &str| text.contains(char::is_whitespace);
+            (!above || spaced(&joined[..range.start])) && (!below || spaced(&joined[range.end..]))
+        };
+        for (range, target) in links(&joined).into_iter().filter(|(range, _)| whole(range)) {
             for (row, offset, text, columns) in &pieces {
                 let lo = range.start.max(*offset);
                 let hi = range.end.min(*offset + text.len());

@@ -598,6 +598,40 @@ fn an_osc8_hyperlink_wins_over_text_that_looks_like_a_url(cx: &mut TestAppContex
 }
 
 #[gpui::test]
+fn a_link_cut_by_the_views_edge_is_not_offered(cx: &mut TestAppContext) {
+    use alacritty_terminal::grid::Scroll;
+    let (terminal, cx) = replayed(b"", cx);
+    let (columns, lines) = terminal.read_with(cx, |terminal, _| terminal.size);
+    // The URL's second row reads as a path on its own.
+    let url = format!("https://e.dev/{}dir/file.txt", "a".repeat(columns - 14));
+    let filler = "\r\nx".repeat(lines + 4);
+    output(
+        &terminal,
+        format!("{url}{filler}\r\n{url}\r\nend").as_bytes(),
+        cx,
+    );
+    terminal.update(cx, |terminal, cx| {
+        let (_, _, whole) = terminal.link_at(lines - 3, 0).expect("the whole URL");
+        assert_eq!(whole, Target::Url(url.clone().into()));
+        terminal.scroll(Scroll::Delta(2), cx);
+    });
+    cx.run_until_parked();
+    terminal.update(cx, |terminal, cx| {
+        assert_eq!(
+            terminal.link_at(lines - 1, 0),
+            None,
+            "its end is below the view"
+        );
+        terminal.scroll(Scroll::Top, cx);
+        terminal.scroll(Scroll::Delta(-1), cx);
+    });
+    cx.run_until_parked();
+    terminal.read_with(cx, |terminal, _| {
+        assert_eq!(terminal.link_at(0, 0), None, "its start is above the view");
+    });
+}
+
+#[gpui::test]
 fn a_url_wrapped_across_rows_stays_one_link(cx: &mut TestAppContext) {
     cx.update(Theme::init);
     let (terminal, cx) =
