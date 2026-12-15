@@ -668,3 +668,10 @@ PRs #45 (a terminal, a diff and an editor each choose their typography) and #46 
 - Round 1, d7e25fad: FAIL. Blockers: both new terminal stories imported `Terminal` on wasm, where it is not built; a positive leading such as 0.01 still rounded a cell to 0 px and crashed the terminal. Needs fix: a cell-only change never reached the PTY, since `resize` returned on unchanged rows and columns; the diff test passed with the builders as no-ops; the CHANGELOG named the theme's leading for the editor's 1.6, a gutter that only widens, and a host's initial title.
 - Round 2, b8eaa2ec: FAIL. Blocker: `line_height(f32::MAX)` made an infinite row. Needs fix: the PTY test reads `sent_cell`, not the PTY; the two stories, now native only, have no site captures. Resolved: the wasm gate, the hairline floor, the re-sent cell, the diff test, the copy.
 - Round 3, 861fb30e: FAIL. Blocker: two accepted values of 1e19 still overflow a later row's offset (`paint.rs:75`, the diff's list extent). Needs fix, unchanged from round 2: the PTY test, the site captures (`scripts/shots.py` crops a macOS 2× window; a Windows run here cut the stories, so they wait for the owner's Mac). T99's title behaviour and copy hold. Marked [!].
+
+## T101, 2026-12-15
+
+PR #47 (a diff viewer washes search hits), merged; the lead first made a span reversed, past its line or inside a character logged and left unwashed, which had crashed the viewer.
+
+- Round 1, df1d014a: FAIL. Blockers: `FindSpan::row` was the viewer's private row index, which a host cannot compute (hunk headers, fold rows and no-newline notes take rows); a plain hit overlapping the current one could cover it, as washes layered by start offset. Needs fix: no test pinned a valid hit to its drawn row and pane. Registered: a host's own `DiffLine::words` reached gpui unchecked (before PR #47).
+- Round 2, 6b0ecf54: PASS. A hit names its side and that side's line number; fixed layers (syntax, words, hits, current hit, selection); painted-quad tests per row and pane, each failing under its mutation; words take the same check. Nit: TASKS' wording, fixed.
