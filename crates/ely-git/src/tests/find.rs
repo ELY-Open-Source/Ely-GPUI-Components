@@ -1,5 +1,7 @@
 //! Search hits a host gives a diff.
 
+use std::ops::Range;
+
 use gpui::{Context, IntoElement, ParentElement, Render, Styled, TestAppContext, Window, div, px};
 
 use super::settle;
@@ -24,7 +26,7 @@ impl Render for Found {
     }
 }
 
-fn span(row: usize, pane: Option<DiffSide>, range: std::ops::Range<usize>) -> FindSpan {
+fn span(row: usize, pane: Option<DiffSide>, range: Range<usize>) -> FindSpan {
     FindSpan {
         row,
         pane,
@@ -43,7 +45,7 @@ fn a_hit_past_its_line_or_inside_a_character_still_draws_the_diff(cx: &mut TestA
                     [
                         span(row, pane, 0..400),
                         span(row, pane, 4..5),
-                        span(row, pane, 6..2),
+                        span(row, pane, Range { start: 6, end: 2 }),
                     ]
                 })
             })
