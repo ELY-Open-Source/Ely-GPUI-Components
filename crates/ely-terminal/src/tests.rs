@@ -278,6 +278,89 @@ fn a_link_ends_before_a_wide_character_wrapped_to_the_next_row(cx: &mut TestAppC
 }
 
 #[gpui::test]
+fn an_osc8_hyperlink_links_the_cells_it_marks(cx: &mut TestAppContext) {
+    let (terminal, cx) = replayed(b"\x1b]8;;https://ely.dev/docs\x07link\x1b]8;;\x07", cx);
+    terminal.read_with(cx, |terminal, _| {
+        let (_, columns, target) = terminal.link_at(0, 1).expect("a link under an OSC 8 cell");
+        assert_eq!(columns, 0..4);
+        assert_eq!(target, Target::Url("https://ely.dev/docs".into()));
+        assert!(terminal.link_at(0, 4).is_none(), "after the link");
+    });
+}
+
+#[gpui::test]
+fn an_osc8_hyperlink_wins_over_text_that_looks_like_a_url(cx: &mut TestAppContext) {
+    let (terminal, cx) = replayed(
+        b"\x1b]8;;https://explicit.dev\x07https://shown.dev\x1b]8;;\x07",
+        cx,
+    );
+    terminal.read_with(cx, |terminal, _| {
+        let (_, _, target) = terminal.link_at(0, 0).expect("the explicit link");
+        assert_eq!(target, Target::Url("https://explicit.dev".into()));
+    });
+}
+
+#[gpui::test]
+fn a_url_wrapped_across_rows_stays_one_link(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    let (terminal, cx) =
+        cx.add_window_view(|_, cx| Terminal::replay(b"https://ely.dev/abcdef", 10, 4, cx));
+    cx.run_until_parked();
+    terminal.read_with(cx, |terminal, _| {
+        let wanted = Target::Url("https://ely.dev/abcdef".into());
+        let (_, first, target) = terminal.link_at(0, 0).expect("the first row");
+        assert_eq!(first, 0..10);
+        assert_eq!(target, wanted);
+        let (_, second, target) = terminal.link_at(1, 0).expect("the second row");
+        assert_eq!(second, 0..10);
+        assert_eq!(target, wanted);
+        let (_, third, target) = terminal.link_at(2, 0).expect("the last row");
+        assert_eq!(third, 0..2);
+        assert_eq!(target, wanted);
+    });
+}
+
+#[gpui::test]
+fn wrapped_spaces_do_not_join_a_path(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    let (terminal, cx) =
+        cx.add_window_view(|_, cx| Terminal::replay(b"foo/      bar.txt", 10, 4, cx));
+    cx.run_until_parked();
+    terminal.read_with(cx, |terminal, _| {
+        assert!(terminal.link_at(0, 0).is_none());
+        assert!(terminal.link_at(1, 0).is_none());
+    });
+}
+
+#[gpui::test]
+fn an_osc8_link_breaks_up_an_adjacent_text_link(cx: &mut TestAppContext) {
+    let (terminal, cx) = replayed(
+        b"https://a.dev\x1b]8;;https://b.dev\x07https://b.dev\x1b]8;;\x07",
+        cx,
+    );
+    terminal.read_with(cx, |terminal, _| {
+        let (_, _, first) = terminal.link_at(0, 0).expect("the plain link");
+        assert_eq!(first, Target::Url("https://a.dev".into()));
+        let (_, _, second) = terminal.link_at(0, 13).expect("the explicit link");
+        assert_eq!(second, Target::Url("https://b.dev".into()));
+    });
+}
+
+#[gpui::test]
+fn adjacent_osc8_links_with_the_same_uri_stay_separate(cx: &mut TestAppContext) {
+    let (terminal, cx) = replayed(
+        b"\x1b]8;id=a;https://same.dev\x07one\x1b]8;id=b;https://same.dev\x07two\x1b]8;;\x07",
+        cx,
+    );
+    terminal.read_with(cx, |terminal, _| {
+        let (_, first, _) = terminal.link_at(0, 0).expect("the first link");
+        assert_eq!(first, 0..3);
+        let (_, second, _) = terminal.link_at(0, 3).expect("the second link");
+        assert_eq!(second, 3..6);
+    });
+}
+
+#[gpui::test]
 fn a_wide_character_adds_no_space_to_the_screen_text(cx: &mut TestAppContext) {
     let (terminal, cx) = replayed("例x".as_bytes(), cx);
     terminal.read_with(cx, |terminal, _| assert_eq!(terminal.text(), "例x"));
