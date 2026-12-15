@@ -94,6 +94,7 @@ impl Terminal {
             let start = *self.search.all[at].start();
             self.term.lock().scroll_to_point(start);
         }
+        self.hovered = None;
         cx.notify();
     }
 }

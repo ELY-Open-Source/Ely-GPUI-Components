@@ -106,6 +106,7 @@ impl Terminal {
             term.scroll_display(Scroll::Bottom);
             term.selection = None;
         }
+        self.hovered = None;
         self.write(bytes);
         cx.notify();
     }
