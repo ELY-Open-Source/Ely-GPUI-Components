@@ -15,7 +15,8 @@ use crate::theme::ActiveTheme;
 /// The shown columns each row of line 0 spans, from its start to the line's end.
 fn edges(editor: &Entity<CodeEditor>, cx: &mut VisualTestContext) -> Vec<usize> {
     editor.update(cx, |editor, cx| {
-        let shown = Shown::new(editor.row_text(0), editor.notes(0, cx), Vec::new());
+        let shown = Shown::new(editor.row_text(0), editor.notes(0, cx), Vec::new())
+            .with_tabs(editor.options.tab);
         let mut edges = vec![0];
         edges.extend(editor.frame.rows.iter().filter_map(|row| match row {
             Row::Wrap(0, start) => Some(*start),
@@ -42,7 +43,8 @@ fn each_row_of_a_wrapped_line_fits_the_view(cx: &mut TestAppContext) {
         assert!(edges.len() > 2, "{:.12}: no wrap at {edges:?}", text);
         editor.update_in(cx, |editor, window, cx| {
             let width = editor.wrap_width(editor.frame.advance);
-            let shown = Shown::new(editor.row_text(0), editor.notes(0, cx), Vec::new());
+            let shown = Shown::new(editor.row_text(0), editor.notes(0, cx), Vec::new())
+                .with_tabs(editor.options.tab);
             let family = cx.theme().mono_family.clone();
             let (size, advance) = (editor.metrics.size, editor.frame.advance);
             let measured = Measured::new(
@@ -117,7 +119,8 @@ fn each_row_draws_its_glyphs_where_its_carets_stand(cx: &mut TestAppContext) {
                 editor.row_text(0),
                 editor.notes(0, cx),
                 editor.styles(0, cx),
-            );
+            )
+            .with_tabs(editor.options.tab);
             let family = cx.theme().mono_family.clone();
             let (size, advance) = (editor.metrics.size, editor.frame.advance);
             Measured::new(

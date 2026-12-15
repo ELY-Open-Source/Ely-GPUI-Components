@@ -297,6 +297,22 @@ pub fn wrapping(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
     .child(framed(560.0, 220.0, cx).child(editor))
 }
 
+const TAB_SAMPLE: &str = "fn main() {\n\tlet widths = [2, 4];\n\tfor width in widths {\n\t\tprintln!(\"{width}\");\n\t}\n}\n";
+
+pub fn tabs(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
+    let editor = window.use_keyed_state("editor-tabs", cx, |window, cx| {
+        CodeEditor::new(TAB_SAMPLE, window, cx)
+            .language("Rust")
+            .tab_size(2)
+    });
+    section(
+        "CodeEditor (Tab stops)",
+        "Tabs expand to the editor's tab size when measured, wrapped, painted and hit-tested; syntax colors, selections, carets and indent guides follow the stops. This editor sets two-column stops.",
+        cx,
+    )
+    .child(framed(560.0, 220.0, cx).child(editor))
+}
+
 pub fn changes(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
     let text = &SAMPLE[at(SAMPLE, "impl Palette")..at(SAMPLE, "fn main")];
     let editor = window.use_keyed_state("editor-changes", cx, |window, cx| {

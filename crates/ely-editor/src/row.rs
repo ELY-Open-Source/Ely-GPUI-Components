@@ -1,12 +1,12 @@
 use gpui::{
-    AnyElement, Context, InteractiveElement, IntoElement, MouseButton, ParentElement, Stateful,
-    Styled, StyledText, Window, div, prelude::*,
+    AnyElement, Context, FontStyle, HighlightStyle, InteractiveElement, IntoElement, MouseButton,
+    ParentElement, Stateful, Styled, StyledText, Window, div, prelude::*,
 };
 
 use super::{
     chat::InlineChat,
     gutter::Cell,
-    layout::{CHAT_ROWS, Row},
+    layout::{CHAT_ROWS, Row, Shown},
     state::{CodeEditor, EditorEvent},
 };
 use crate::theme::{ActiveTheme, TextSize};
@@ -57,7 +57,7 @@ impl CodeEditor {
         let theme = cx.theme();
         let colors = theme.colors.clone();
         let lens = &self.marks.lenses[at];
-        let indent = self.buffer.indent(lens.line);
+        let indent = self.indent_column(lens.line);
         let items = lens.items.iter().enumerate().map(|(item, words)| {
             let line = lens.line;
             div()
@@ -103,7 +103,8 @@ impl CodeEditor {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let colors = cx.theme().colors.clone();
-        let text = self.marks.hunks[hunk].removed[at].clone();
+        let shown = Shown::new(&self.marks.hunks[hunk].removed[at], Vec::new(), Vec::new())
+            .with_tabs(self.options.tab);
         base.child(self.gutter(Cell::Removed, ix, cx))
             .child(
                 div()
@@ -114,7 +115,7 @@ impl CodeEditor {
                     .line_height(self.frame.line)
                     .whitespace_nowrap()
                     .text_color(colors.fg_muted)
-                    .child(text),
+                    .child(shown.text),
             )
             .into_any_element()
     }
@@ -132,15 +133,28 @@ impl CodeEditor {
             .ghost
             .as_ref()
             .expect("a ghost row has its ghost");
-        let lines: Vec<&str> = ghost.text.split('\n').collect();
-        let text = lines[at].to_string();
-        let rest = (at + 1 == lines.len()).then(|| {
+        let mut lines = ghost.text.split('\n').skip(at);
+        let mut text = lines.next().unwrap_or_default().to_string();
+        let mut styles = vec![(
+            0..text.len(),
+            HighlightStyle {
+                color: Some(colors.fg_subtle),
+                font_style: Some(FontStyle::Italic),
+                ..HighlightStyle::default()
+            },
+        )];
+        if lines.next().is_none() {
             let line = self.buffer.line_of(ghost.offset);
-            let rest =
-                self.buffer.text()[ghost.offset..self.buffer.line_range(line).end].to_string();
-            let styles = self.line_colors(&rest, cx);
-            StyledText::new(rest).with_highlights(styles)
-        });
+            let rest = &self.buffer.text()[ghost.offset..self.buffer.line_range(line).end];
+            let start = text.len();
+            styles.extend(
+                self.line_colors(rest, cx)
+                    .into_iter()
+                    .map(|(range, style)| (range.start + start..range.end + start, style)),
+            );
+            text.push_str(rest);
+        }
+        let shown = Shown::new(&text, Vec::new(), styles).with_tabs(self.options.tab);
         base.child(self.gutter(Cell::Blank, ix, cx))
             .child(
                 div()
@@ -149,8 +163,7 @@ impl CodeEditor {
                     .pl(self.frame.advance)
                     .line_height(self.frame.line)
                     .whitespace_nowrap()
-                    .child(div().italic().text_color(colors.fg_subtle).child(text))
-                    .children(rest),
+                    .child(StyledText::new(shown.text).with_highlights(shown.styles)),
             )
             .into_any_element()
     }

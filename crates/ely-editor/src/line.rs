@@ -113,11 +113,24 @@ impl CodeEditor {
         stack(spans)
     }
 
+    /// The drawn column a line's leading whitespace ends at, with tab stops.
+    pub(super) fn indent_column(&self, line: usize) -> usize {
+        let mut column = 0;
+        for ch in self.buffer.line(line).chars() {
+            match ch {
+                ' ' => column += 1,
+                '\t' => column += self.options.tab - column % self.options.tab,
+                _ => break,
+            }
+        }
+        column
+    }
+
     /// The columns guides stand at on a line: every tab stop inside its indent, or the next line's when it is blank.
     fn guides(&self, line: usize) -> Vec<usize> {
         let indent = (line..self.buffer.lines())
             .find(|at| !self.buffer.line(*at).trim().is_empty())
-            .map_or(0, |at| self.buffer.indent(at));
+            .map_or(0, |at| self.indent_column(at));
         (0..indent).step_by(self.options.tab).collect()
     }
 
@@ -139,7 +152,13 @@ impl CodeEditor {
             match ch {
                 ' ' | '\t' => {
                     hide.push((start..out.len(), hidden));
-                    out.push(if ch == ' ' { '·' } else { '→' });
+                    if ch == ' ' {
+                        out.push('·');
+                    } else {
+                        let width = self.options.tab - out.chars().count() % self.options.tab;
+                        out.push('→');
+                        out.extend(std::iter::repeat_n(' ', width - 1));
+                    }
                 }
                 _ => {
                     out.push(ch);
@@ -166,7 +185,8 @@ impl CodeEditor {
         let (advance, height) = (self.frame.advance, self.frame.line);
         let text = self.row_text(line);
         let range = self.row_range(line);
-        let shown = Shown::new(text, self.notes(line, cx), self.styles(line, cx));
+        let shown = Shown::new(text, self.notes(line, cx), self.styles(line, cx))
+            .with_tabs(self.options.tab);
         let family = self
             .options
             .font_family
@@ -250,7 +270,7 @@ impl CodeEditor {
                 let at = self.buffer.line_of(primary.head);
                 *header < at && at <= *end
             })
-            .map(|(header, _)| self.buffer.indent(*header))
+            .map(|(header, _)| self.indent_column(*header))
             .next_back();
         let guides = if self.options.guides && first {
             self.guides(line)
@@ -287,10 +307,13 @@ impl CodeEditor {
             .iter()
             .filter(|selection| self.buffer.line_of(selection.head) == line)
             .filter(|_| focused && self.caret_on)
-            .map(|selection| column_of(selection.head))
-            .filter(|column| piece.contains(column) || (last && *column == piece.end))
-            .map(|column| {
-                let (left, wide) = (x(column), x(column + 1) - x(column));
+            .map(|selection| {
+                let at = self.buffer.point(selection.head).1.min(text.len());
+                (shown.column(text, at), shown.column(text, at + 1))
+            })
+            .filter(|(column, _)| piece.contains(column) || (last && *column == piece.end))
+            .map(|(column, next)| {
+                let (left, wide) = (x(column), x(next) - x(column));
                 let caret = theme.caret_width().to_pixels(window.rem_size());
                 let mark = div().absolute().left(left);
                 match self.options.cursor {
