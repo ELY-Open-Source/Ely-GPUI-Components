@@ -30,6 +30,8 @@ pub(crate) type OnSecondary = Rc<dyn Fn(Point<Pixels>, &mut Window, &mut App)>;
 pub struct ListItem {
     id: ElementId,
     title: SharedString,
+    /// A custom layout drawn in place of the title, description and detail.
+    body: Option<AnyElement>,
     /// A field drawn in the title's place.
     editor: Option<AnyElement>,
     description: Option<SharedString>,
@@ -55,6 +57,7 @@ impl ListItem {
         Self {
             id: id.into(),
             title: title.into(),
+            body: None,
             editor: None,
             description: None,
             detail: None,
@@ -71,6 +74,12 @@ impl ListItem {
             on_click: None,
             on_secondary: None,
         }
+    }
+
+    /// A custom body in place of the title, description and detail column; the title stays the row's accessible name, and leading, trailing, selection, hover, press, disabled and ARIA behavior stay the row's.
+    pub fn body(mut self, body: impl IntoElement) -> Self {
+        self.body = Some(body.into_any_element());
+        self
     }
 
     /// Sets the title in the strong weight, as a channel with unread messages has it.
@@ -250,8 +259,9 @@ impl RenderOnce for ListItem {
                 })
             })
             .children(self.leading.map(|leading| div().flex_none().child(leading)))
-            .child(
-                div()
+            .child(match self.body {
+                Some(body) => div().flex_1().min_w_0().child(body).into_any_element(),
+                None => div()
                     .flex_1()
                     .min_w_0()
                     .flex()
@@ -279,8 +289,9 @@ impl RenderOnce for ListItem {
                         line("detail", text)
                             .text_size(theme.text_size(TextSize::Sm))
                             .text_color(colors.fg_subtle)
-                    })),
-            )
+                    }))
+                    .into_any_element(),
+            })
             .children(self.trailing.map(|trailing| {
                 div()
                     .flex_none()
