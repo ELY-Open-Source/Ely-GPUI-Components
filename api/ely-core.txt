@@ -4506,7 +4506,7 @@ pub fn ely_core::navigation::Pagination::new(impl core::convert::Into<gpui::wind
 pub fn ely_core::navigation::Pagination::on_change(self, impl core::ops::function::Fn(usize, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
 pub fn ely_core::navigation::Pagination::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
 pub fn ely_core::navigation::Pagination::size(self, ely_core::theme::ControlSize) -> Self
-pub fn ely_core::navigation::QuickLauncher::open(impl core::ops::function::Fn(&str) -> alloc::vec::Vec<(gpui_shared_string::SharedString, alloc::vec::Vec<ely_core::forms::Choice>)> + 'static, impl core::ops::function::Fn(&gpui_shared_string::SharedString, &mut gpui::window::Window, &mut gpui::app::App) + 'static, &mut gpui::app::App) -> scheduler::executor::Task<anyhow::Result<gpui::window::WindowHandle<ely_core::navigation::QuickLauncher>>>
+pub fn ely_core::navigation::QuickLauncher::open(impl core::ops::function::Fn(&str) -> alloc::vec::Vec<(gpui_shared_string::SharedString, alloc::vec::Vec<ely_core::forms::Choice>)> + 'static, impl core::ops::function::Fn(&gpui_shared_string::SharedString, &mut gpui::window::Window, &mut gpui::app::App) + 'static, &mut gpui::app::App) -> gpui_scheduler::executor::Task<anyhow::Result<gpui::window::WindowHandle<ely_core::navigation::QuickLauncher>>>
 pub fn ely_core::navigation::QuickLauncher::render(&mut self, &mut gpui::window::Window, &mut gpui::app::context::Context<'_, Self>) -> impl gpui::element::IntoElement
 pub fn ely_core::navigation::QuickOpen::into_any_element(self) -> gpui::element::AnyElement
 pub fn ely_core::navigation::QuickOpen::into_element(self) -> Self::Element
@@ -4790,7 +4790,7 @@ pub fn ely_core::shell::AboutDialog::into_any_element(self) -> gpui::element::An
 pub fn ely_core::shell::AboutDialog::into_element(self) -> Self::Element
 pub fn ely_core::shell::AboutDialog::link(self, impl core::convert::Into<gpui_shared_string::SharedString>, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
 pub fn ely_core::shell::AboutDialog::new(impl core::convert::Into<gpui_shared_string::SharedString>, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
-pub fn ely_core::shell::AboutDialog::open(self, &mut gpui::app::App) -> scheduler::executor::Task<anyhow::Result<gpui::window::WindowHandle<ely_core::shell::Hosted<ely_core::shell::AboutDialog>>>>
+pub fn ely_core::shell::AboutDialog::open(self, &mut gpui::app::App) -> gpui_scheduler::executor::Task<anyhow::Result<gpui::window::WindowHandle<ely_core::shell::Hosted<ely_core::shell::AboutDialog>>>>
 pub fn ely_core::shell::AboutDialog::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
 pub fn ely_core::shell::ActivityBar::footer(self, ely_core::shell::ActivityItem) -> Self
 pub fn ely_core::shell::ActivityBar::into_any_element(self) -> gpui::element::AnyElement
@@ -4825,10 +4825,10 @@ pub fn ely_core::shell::CrashReporter::into_element(self) -> Self::Element
 pub fn ely_core::shell::CrashReporter::new(impl core::convert::Into<gpui_shared_string::SharedString>, impl core::convert::Into<gpui_shared_string::SharedString>, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
 pub fn ely_core::shell::CrashReporter::on_dismiss(self, impl core::ops::function::Fn(&mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
 pub fn ely_core::shell::CrashReporter::on_send(self, impl core::ops::function::Fn(&mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
-pub fn ely_core::shell::CrashReporter::open(self, &mut gpui::app::App) -> scheduler::executor::Task<anyhow::Result<gpui::window::WindowHandle<ely_core::shell::Hosted<ely_core::shell::CrashReporter>>>>
+pub fn ely_core::shell::CrashReporter::open(self, &mut gpui::app::App) -> gpui_scheduler::executor::Task<anyhow::Result<gpui::window::WindowHandle<ely_core::shell::Hosted<ely_core::shell::CrashReporter>>>>
 pub fn ely_core::shell::CrashReporter::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
 pub fn ely_core::shell::Hosted<T>::render(&mut self, &mut gpui::window::Window, &mut gpui::app::context::Context<'_, Self>) -> impl gpui::element::IntoElement
-pub fn ely_core::shell::MiniWindow::open(impl core::convert::Into<gpui_shared_string::SharedString>, gpui::geometry::Size<gpui::geometry::Pixels>, core::option::Option<ely_core::shell::Corner>, gpui::view::AnyView, &mut gpui::app::App) -> scheduler::executor::Task<anyhow::Result<gpui::window::WindowHandle<ely_core::shell::MiniWindow>>>
+pub fn ely_core::shell::MiniWindow::open(impl core::convert::Into<gpui_shared_string::SharedString>, gpui::geometry::Size<gpui::geometry::Pixels>, core::option::Option<ely_core::shell::Corner>, gpui::view::AnyView, &mut gpui::app::App) -> gpui_scheduler::executor::Task<anyhow::Result<gpui::window::WindowHandle<ely_core::shell::MiniWindow>>>
 pub fn ely_core::shell::MiniWindow::render(&mut self, &mut gpui::window::Window, &mut gpui::app::context::Context<'_, Self>) -> impl gpui::element::IntoElement
 pub fn ely_core::shell::OfflineIndicator::into_any_element(self) -> gpui::element::AnyElement
 pub fn ely_core::shell::OfflineIndicator::into_element(self) -> Self::Element
@@ -4854,7 +4854,7 @@ pub fn ely_core::shell::SplashScreen::icon(self, ely_core::primitives::IconName)
 pub fn ely_core::shell::SplashScreen::into_any_element(self) -> gpui::element::AnyElement
 pub fn ely_core::shell::SplashScreen::into_element(self) -> Self::Element
 pub fn ely_core::shell::SplashScreen::new(impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
-pub fn ely_core::shell::SplashScreen::open(self, &mut gpui::app::App) -> scheduler::executor::Task<anyhow::Result<gpui::window::WindowHandle<ely_core::shell::Hosted<ely_core::shell::SplashScreen>>>>
+pub fn ely_core::shell::SplashScreen::open(self, &mut gpui::app::App) -> gpui_scheduler::executor::Task<anyhow::Result<gpui::window::WindowHandle<ely_core::shell::Hosted<ely_core::shell::SplashScreen>>>>
 pub fn ely_core::shell::SplashScreen::progress(self, core::option::Option<f32>) -> Self
 pub fn ely_core::shell::SplashScreen::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
 pub fn ely_core::shell::SplashScreen::status(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
@@ -4932,7 +4932,7 @@ pub fn ely_core::shell::UpdateDialog::note(self, impl core::convert::Into<gpui_s
 pub fn ely_core::shell::UpdateDialog::on_download(self, impl core::ops::function::Fn(&mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
 pub fn ely_core::shell::UpdateDialog::on_later(self, impl core::ops::function::Fn(&mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
 pub fn ely_core::shell::UpdateDialog::on_restart(self, impl core::ops::function::Fn(&mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
-pub fn ely_core::shell::UpdateDialog::open(self, &mut gpui::app::App) -> scheduler::executor::Task<anyhow::Result<gpui::window::WindowHandle<ely_core::shell::Hosted<ely_core::shell::UpdateDialog>>>>
+pub fn ely_core::shell::UpdateDialog::open(self, &mut gpui::app::App) -> gpui_scheduler::executor::Task<anyhow::Result<gpui::window::WindowHandle<ely_core::shell::Hosted<ely_core::shell::UpdateDialog>>>>
 pub fn ely_core::shell::UpdateDialog::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
 pub fn ely_core::shell::UpdateDialog::state(self, ely_core::shell::UpdateState) -> Self
 pub fn ely_core::shell::UpdateState::clone(&self) -> Self
@@ -4953,7 +4953,7 @@ pub fn ely_core::shell::WindowControls::platform(self, ely_core::theme::Platform
 pub fn ely_core::shell::WindowControls::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
 pub fn ely_core::shell::WindowManager::default() -> Self
 pub fn ely_core::shell::WindowManager::focus(gpui::window::AnyWindowHandle, &mut gpui::app::App) -> anyhow::Result<()>
-pub fn ely_core::shell::WindowManager::open<V: gpui::element::Render + 'static>(impl core::convert::Into<gpui_shared_string::SharedString>, gpui::geometry::Size<gpui::geometry::Pixels>, &mut gpui::app::App, impl core::ops::function::FnOnce(&mut gpui::window::Window, &mut gpui::app::App) -> gpui::app::entity_map::Entity<V> + 'static) -> scheduler::executor::Task<anyhow::Result<gpui::window::WindowHandle<V>>>
+pub fn ely_core::shell::WindowManager::open<V: gpui::element::Render + 'static>(impl core::convert::Into<gpui_shared_string::SharedString>, gpui::geometry::Size<gpui::geometry::Pixels>, &mut gpui::app::App, impl core::ops::function::FnOnce(&mut gpui::window::Window, &mut gpui::app::App) -> gpui::app::entity_map::Entity<V> + 'static) -> gpui_scheduler::executor::Task<anyhow::Result<gpui::window::WindowHandle<V>>>
 pub fn ely_core::shell::WindowManager::windows(&mut gpui::app::App) -> alloc::vec::Vec<(gpui::window::AnyWindowHandle, gpui_shared_string::SharedString)>
 pub fn ely_core::shell::WindowSwitcher::into_any_element(self) -> gpui::element::AnyElement
 pub fn ely_core::shell::WindowSwitcher::into_element(self) -> Self::Element
@@ -4972,7 +4972,7 @@ pub fn ely_core::shell::ZoomStep::eq(&self, &Self) -> bool
 pub fn ely_core::shell::ZoomStep::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn ely_core::shell::drag_region(impl core::convert::Into<gpui::window::ElementId>, &mut gpui::window::Window, &mut gpui::app::App) -> gpui::elements::div::Stateful<gpui::elements::div::Div>
 pub fn ely_core::shell::guard_close(&mut gpui::window::Window, &mut gpui::app::App, impl core::ops::function::Fn(&mut gpui::window::Window, &mut gpui::app::App) -> bool + 'static)
-pub fn ely_core::shell::open_hosted<T: gpui::element::IntoElement + core::clone::Clone + 'static>(impl core::convert::Into<gpui_shared_string::SharedString>, gpui::geometry::Size<gpui::geometry::Pixels>, T, &mut gpui::app::App) -> scheduler::executor::Task<anyhow::Result<gpui::window::WindowHandle<ely_core::shell::Hosted<T>>>>
+pub fn ely_core::shell::open_hosted<T: gpui::element::IntoElement + core::clone::Clone + 'static>(impl core::convert::Into<gpui_shared_string::SharedString>, gpui::geometry::Size<gpui::geometry::Pixels>, T, &mut gpui::app::App) -> gpui_scheduler::executor::Task<anyhow::Result<gpui::window::WindowHandle<ely_core::shell::Hosted<T>>>>
 pub fn ely_core::tables::Aggregate::clone(&self) -> Self
 pub fn ely_core::tables::Aggregate::eq(&self, &Self) -> bool
 pub fn ely_core::tables::Aggregate::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
