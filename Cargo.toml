@@ -46,9 +46,9 @@ ely-core = { path = "crates/ely-core", version = "0.3.0", default-features = fal
 anyhow = "1"
 emojis = "0.9"
 futures = "0.3"
-gpui = { package = "gpui-pre", version = "=0.3.16", default-features = false }
-gpui_platform = { package = "gpui-pre-platform", version = "=0.3.16" }
-gpui_web = { package = "gpui-pre-web", version = "=0.3.16" }
+gpui = { version = "=0.3.0", default-features = false }
+gpui_platform = { version = "=0.3.0" }
+gpui_web = { package = "gpui_platform_web", version = "=0.3.0" }
 image = { version = "0.25", default-features = false }
 iso_currency = "0.7"
 isocountry = "0.3"
@@ -157,9 +157,9 @@ lto = true
 codegen-units = 1
 
 [patch.crates-io]
-gpui-pre = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "574a5d65c2af810fa252034a404efd0c366e7c22" }
-gpui-pre-windows = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "574a5d65c2af810fa252034a404efd0c366e7c22" }
-gpui-pre-macos = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "574a5d65c2af810fa252034a404efd0c366e7c22" }
-gpui-pre-linux = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "574a5d65c2af810fa252034a404efd0c366e7c22" }
-gpui-pre-d3d11 = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "574a5d65c2af810fa252034a404efd0c366e7c22" }
+gpui = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "c8ea0b55e96eedc072b68d6348d72ce0d252040f" }
+gpui_platform_windows = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "c8ea0b55e96eedc072b68d6348d72ce0d252040f" }
+gpui_platform_macos = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "c8ea0b55e96eedc072b68d6348d72ce0d252040f" }
+gpui_platform_linux = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "c8ea0b55e96eedc072b68d6348d72ce0d252040f" }
+gpui_renderer_d3d11 = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "c8ea0b55e96eedc072b68d6348d72ce0d252040f" }
 pulldown-cmark = { path = "vendor/pulldown-cmark" }

@@ -5,11 +5,11 @@ use toml::Table;
 
 /// gpui's five crates, each patched to one rev of ely-gpui-pre.
 pub const GPUI: [&str; 5] = [
-    "gpui-pre",
-    "gpui-pre-windows",
-    "gpui-pre-macos",
-    "gpui-pre-linux",
-    "gpui-pre-d3d11",
+    "gpui",
+    "gpui_platform_windows",
+    "gpui_platform_macos",
+    "gpui_platform_linux",
+    "gpui_renderer_d3d11",
 ];
 
 /// A patch entry's `git` and `rev`.
@@ -205,10 +205,10 @@ mod tests {
 
     #[test]
     fn a_wrong_rev_behind_a_comment_naming_the_right_one_reads_wrong() {
-        let body = entries("gpui-pre-macos", "0", |name, rev| {
+        let body = entries("gpui_platform_macos", "0", |name, rev| {
             format!("{} # rev = \"{REV}\"", plain(name, rev))
         });
-        reads_as(&document(&body), one(3, "gpui-pre-macos", "0"));
+        reads_as(&document(&body), one(3, "gpui_platform_macos", "0"));
     }
 
     #[test]
@@ -225,18 +225,15 @@ mod tests {
         let text = format!(
             "{}\n~~~toml\n[patch.crates-io]\n{}~~~\n",
             document(&entries("", REV, plain)),
-            entries("gpui-pre", "0", plain)
+            entries("gpui", "0", plain)
         );
         let (patches, found) = read("a.md", &text);
         assert_eq!(found, [] as [&str; 0]);
-        assert_eq!(
-            patches,
-            [one(3, "", REV), one(12, "gpui-pre", "0")].concat()
-        );
+        assert_eq!(patches, [one(3, "", REV), one(12, "gpui", "0")].concat());
         assert_eq!(
             compare("a.md", &patches, &ely()),
             [format!(
-                "a.md:12: gpui-pre at rev 0 of {GIT}; Cargo.toml has rev {REV} of {GIT}"
+                "a.md:12: gpui at rev 0 of {GIT}; Cargo.toml has rev {REV} of {GIT}"
             )]
         );
     }
@@ -244,12 +241,12 @@ mod tests {
     #[test]
     fn a_crate_missing_or_no_patch_block_is_named() {
         let body = entries("", REV, |name, rev| match name {
-            "gpui-pre-d3d11" => String::new(),
+            "gpui_renderer_d3d11" => String::new(),
             _ => plain(name, rev),
         });
         assert_eq!(
             drift("a.md", &document(&body), &ely()),
-            ["a.md:3: no git and rev for gpui-pre-d3d11"]
+            ["a.md:3: no git and rev for gpui_renderer_d3d11"]
         );
         assert_eq!(
             drift("a.md", "no toml here\n```rust\nlet a = 1;\n```\n", &ely()),
@@ -260,7 +257,7 @@ mod tests {
     #[test]
     fn cargo_toml_missing_one_of_the_five_fails() {
         let body = entries("", REV, |name, rev| match name {
-            "gpui-pre-linux" => format!("{name} = {{ git = \"{GIT}\" }}"),
+            "gpui_platform_linux" => format!("{name} = {{ git = \"{GIT}\" }}"),
             _ => plain(name, rev),
         });
         assert_eq!(
@@ -268,7 +265,8 @@ mod tests {
                 "[package]\nname = \"a\"\n\n[patch.crates-io]\n{body}"
             )),
             Err(vec![
-                "Cargo.toml: [patch.crates-io] has no git and rev for gpui-pre-linux".to_string()
+                "Cargo.toml: [patch.crates-io] has no git and rev for gpui_platform_linux"
+                    .to_string()
             ])
         );
     }

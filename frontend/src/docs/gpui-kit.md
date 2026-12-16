@@ -1,18 +1,18 @@
 # GPUI Kit
 
-Ely runs beside Longbridge's [GPUI Kit](https://gpui-kit.com) in one app and one window. Both build on one GPUI: Ely pins `gpui-pre =0.3.16`, the snapshot Kit 0.13.0 pins.
+Ely runs beside Longbridge's [GPUI Kit](https://gpui-kit.com) in one app and one window. Both build on one GPUI: Ely pins `gpui = "=0.3.0"`, the release Kit 1.0.0 pins.
 
 ## Add the dependencies
 
 ```toml
 [dependencies]
-gpui-kit = "0.12"
+gpui-kit = "1.0"
 ely-gpui-component = { git = "https://github.com/ELY-Open-Source/Ely-GPUI-Components" }
 ```
 
 Kit brings GPUI and puts it at its root, so the app writes `use gpui_kit::*` and lists no `gpui` line of its own. Ely follows Kit's default GPUI.
 
-In an app, Cargo picks the newest Kit that shares Ely's GPUI. A Kit release on another `gpui-pre` waits until Ely's pin follows. Ely's CI asks for Kit's newest release on every push and fails on such a release, naming `gpui-pre`.
+In an app, Cargo picks the newest Kit that shares Ely's GPUI. A Kit release on another `gpui` version waits until Ely's pin follows. Ely's CI asks for Kit's newest release on every push and fails on such a release, naming `gpui`.
 
 ## Start both
 

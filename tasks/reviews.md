@@ -684,3 +684,8 @@ PRs #48–#55 (icefery), merged; before review the lead made an OSC 8 link open 
 - Round 2, 32e89642: T103, T104, T105, T106, T108 PASS. FAIL: `tab_size(257)` panicked, a breaking precondition; the edge guard asked for whitespace and hid whole links a quote ends; a step trusted the Wakeup to mark matches stale, and every dirty draw scanned the whole history under the grid's lock.
 - Round 3, 7ab401fa, the last: T102 PASS. FAIL: T107, a URL cut inside its scheme at the top edge was offered as a path; T109, a draw searching only the rows in view lit whole words the edge cut and left a find with no match at a count of zero, so the find box could not step.
 - After round 3, 7919b706, not reviewed: scheme starts join the edge probes, with a test failing under each; a draw searches the whole grid again, as round 1 did, with a failing-first test for a first match. Left for the owner: a dirty draw scans the whole grid under the lock (8–13 ms over 10,000 lines in release).
+
+## T100, 2026-12-16
+
+- Round 1, a8565ad5 with ely-gpui-pre d5b4fb10: the five baselines match crates.io and the 83 replays match their 0.3.16 commits. FAIL: the Kit guide's `gpui-kit = "0.12"` and README's Kit 0.13.0 named Kits on `gpui-pre`; ElyOffice's deny failed on a second ashpd and zbus (oo7 0.7) and two stale skips; ElyOffice's compatibility list still named gpui-pre. Needs fix: ElyOffice's standing rules and UPSTREAM.md, T100's owner clause.
+- Round 2, ely-gpui-pre c8ea0b55 (oo7 0.6): every round-1 finding fixed; FAIL on T111 alone, ELYTerminal's lock still held the local path sources.
