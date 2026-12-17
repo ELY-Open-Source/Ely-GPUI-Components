@@ -1,0 +1,467 @@
+use std::{cell::RefCell, rc::Rc};
+
+use gpui::{
+    Entity, IntoElement, Modifiers, ParentElement, Pixels, Render, Styled, TestAppContext,
+    VisualTestContext, Window, div, px,
+};
+use jiff::Timestamp;
+
+use crate::{
+    Blame, BlameAlignment, BlameAuthor, BlameColumn, BlameLayout, BlameTime, BlameView, BlameWidth,
+    editor::{CodeEditor, GutterColumn},
+    theme::Theme,
+};
+
+fn at(second: i64) -> Timestamp {
+    Timestamp::from_second(second).expect("a timestamp in range")
+}
+
+fn blame(author: &str, subject: &str, second: i64) -> Blame {
+    Blame {
+        commit: "a1".into(),
+        author: author.into(),
+        when: "today".into(),
+        subject: subject.into(),
+        age: 0.0,
+        avatar: None,
+        timestamp: Some(at(second)),
+        offset_minutes: 0,
+    }
+}
+
+fn settle(cx: &mut VisualTestContext) {
+    cx.run_until_parked();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+}
+
+fn set_column(editor: &Entity<CodeEditor>, cx: &mut VisualTestContext, view: BlameView) {
+    editor.update(cx, |editor, cx| {
+        let column: Box<dyn GutterColumn> = Box::new(view);
+        editor.set_gutter_column(Some(column), cx);
+    });
+    settle(cx);
+}
+
+fn shown<'a>(
+    cx: &'a mut TestAppContext,
+    code: &str,
+    view: BlameView,
+) -> (Entity<CodeEditor>, &'a mut VisualTestContext) {
+    cx.update(Theme::init);
+    let code = code.to_string();
+    let (editor, cx) = cx.add_window_view(move |window, cx| CodeEditor::new(code, window, cx));
+    set_column(&editor, cx, view);
+    (editor, cx)
+}
+
+#[gpui::test]
+fn blame_columns_follow_order_and_visibility(cx: &mut TestAppContext) {
+    let view = BlameView::sparse(
+        "blame",
+        "one\ntwo",
+        [Some(0), Some(1)],
+        [
+            blame("Ada", "First", 1_700_000_000),
+            blame("Bob", "Second", 1_700_000_000),
+        ],
+    )
+    .layout(
+        BlameLayout::new()
+            .columns([BlameColumn::Subject, BlameColumn::Author])
+            .subject_width(BlameWidth::Full),
+    );
+    let (_editor, cx) = shown(cx, "one\ntwo", view);
+    let subject = cx
+        .debug_bounds("blame-view-subject-0")
+        .expect("the subject column draws");
+    let author = cx
+        .debug_bounds("blame-view-author-0")
+        .expect("the author column draws");
+    assert!(
+        subject.origin.x < author.origin.x,
+        "subject comes before author: {subject:?} {author:?}"
+    );
+    assert!(
+        cx.debug_bounds("blame-view-date-0").is_none(),
+        "a hidden column draws nothing"
+    );
+}
+
+#[gpui::test]
+fn author_date_layout_hides_subject_and_keeps_a_separate_column(cx: &mut TestAppContext) {
+    let view = BlameView::sparse(
+        "blame",
+        "one",
+        [Some(0)],
+        [blame("Ada", "Subject", 1_700_000_000)],
+    )
+    .layout(
+        BlameLayout::new()
+            .columns([BlameColumn::Author, BlameColumn::Date])
+            .time(BlameTime::Absolute),
+    );
+    let (_editor, cx) = shown(cx, "one", view);
+    let author = cx
+        .debug_bounds("blame-view-author-0")
+        .expect("the author column draws");
+    let date = cx
+        .debug_bounds("blame-view-date-0")
+        .expect("the date column draws");
+    let column = cx
+        .debug_bounds("blame-view-0")
+        .expect("the blame column draws");
+    assert!(cx.debug_bounds("blame-view-subject-0").is_none());
+    assert!(author.origin.x < date.origin.x);
+    assert!(
+        column.origin.x + column.size.width >= date.origin.x + date.size.width,
+        "the blame column covers its columns: {column:?} {date:?}"
+    );
+}
+
+#[gpui::test]
+fn aligned_columns_share_widths_and_natural_rows_pack(cx: &mut TestAppContext) {
+    let blames = vec![
+        blame("A", "First", 1_700_000_000),
+        blame("Long Name", "Second", 1_700_000_000),
+    ];
+    let make = |alignment| {
+        BlameView::sparse("blame", "one\ntwo", [Some(0), Some(1)], blames.clone()).layout(
+            BlameLayout::new()
+                .columns([BlameColumn::Author, BlameColumn::Subject])
+                .alignment(alignment)
+                .subject_width(BlameWidth::Full),
+        )
+    };
+    let (editor, cx) = shown(cx, "one\ntwo", make(BlameAlignment::Columns));
+    let aligned_left = cx
+        .debug_bounds("blame-view-subject-0")
+        .expect("first row subject");
+    let aligned_right = cx
+        .debug_bounds("blame-view-subject-1")
+        .expect("second row subject");
+    assert!(
+        (aligned_left.origin.x - aligned_right.origin.x).abs() < px(0.5),
+        "aligned subjects start together: {aligned_left:?} {aligned_right:?}"
+    );
+    set_column(&editor, cx, make(BlameAlignment::Natural));
+    let left = cx
+        .debug_bounds("blame-view-subject-0")
+        .expect("first row subject");
+    let right = cx
+        .debug_bounds("blame-view-subject-1")
+        .expect("second row subject");
+    assert!(
+        left.origin.x < right.origin.x,
+        "natural subjects follow their author: {left:?} {right:?}"
+    );
+}
+
+#[gpui::test]
+fn a_subject_limit_cuts_the_column_while_full_keeps_it(cx: &mut TestAppContext) {
+    let subject = "A long commit subject that keeps going";
+    let make = |width| {
+        BlameView::sparse(
+            "blame",
+            "one",
+            [Some(0)],
+            [blame("Ada", subject, 1_700_000_000)],
+        )
+        .layout(
+            BlameLayout::new()
+                .columns([BlameColumn::Subject])
+                .subject_width(width),
+        )
+    };
+    let (editor, cx) = shown(cx, "one", make(BlameWidth::Max(8)));
+    let cut = cx
+        .debug_bounds("blame-view-subject-0")
+        .expect("the capped subject draws");
+    let advance = editor.read_with(cx, |editor, _| editor.metrics().advance);
+    assert!(
+        cut.size.width <= advance * 8.0 + px(0.5),
+        "the cap holds: {cut:?} {advance:?}"
+    );
+    set_column(&editor, cx, make(BlameWidth::Full));
+    let full = cx
+        .debug_bounds("blame-view-subject-0")
+        .expect("the full subject draws");
+    assert!(full.size.width > cut.size.width, "{full:?} {cut:?}");
+}
+
+fn author_width(
+    editor: &Entity<CodeEditor>,
+    cx: &mut VisualTestContext,
+    layout: BlameLayout,
+    source: Blame,
+) -> Pixels {
+    set_column(
+        editor,
+        cx,
+        BlameView::sparse("blame", "one", [Some(0)], [source]).layout(layout),
+    );
+    cx.debug_bounds("blame-view-author-0")
+        .expect("the author column draws")
+        .size
+        .width
+}
+
+#[gpui::test]
+fn blame_author_modes_and_time_modes_change_the_gutter(cx: &mut TestAppContext) {
+    let source = blame("Ada Lovelace", "Subject", 0);
+    let (editor, cx) = shown(
+        cx,
+        "one",
+        BlameView::sparse("blame", "one", [Some(0)], [source.clone()]),
+    );
+    let name = author_width(
+        &editor,
+        cx,
+        BlameLayout::new()
+            .columns([BlameColumn::Author])
+            .author(BlameAuthor::Name),
+        source.clone(),
+    );
+    let avatar = author_width(
+        &editor,
+        cx,
+        BlameLayout::new()
+            .columns([BlameColumn::Author])
+            .author(BlameAuthor::Avatar),
+        source.clone(),
+    );
+    let both = author_width(
+        &editor,
+        cx,
+        BlameLayout::new()
+            .columns([BlameColumn::Author])
+            .author(BlameAuthor::AvatarAndName),
+        source.clone(),
+    );
+    assert!(avatar < name, "{avatar:?} {name:?}");
+    assert!(both > name, "{both:?} {name:?}");
+    set_column(
+        &editor,
+        cx,
+        BlameView::sparse("blame", "one", [Some(0)], [source.clone()]).layout(
+            BlameLayout::new()
+                .columns([BlameColumn::Date])
+                .time(BlameTime::Absolute),
+        ),
+    );
+    let absolute = cx
+        .debug_bounds("blame-view-date-0")
+        .expect("the absolute date draws")
+        .size
+        .width;
+    set_column(
+        &editor,
+        cx,
+        BlameView::sparse("blame", "one", [Some(0)], [source]).layout(
+            BlameLayout::new()
+                .columns([BlameColumn::Date])
+                .time(BlameTime::Relative),
+        ),
+    );
+    let relative = cx
+        .debug_bounds("blame-view-date-0")
+        .expect("the relative date draws")
+        .size
+        .width;
+    assert_ne!(absolute, relative, "{absolute:?} {relative:?}");
+}
+
+#[gpui::test]
+fn invalid_offsets_and_missing_times_fall_back(cx: &mut TestAppContext) {
+    let mut invalid = blame("Ada", "Subject", 1_700_000_000);
+    invalid.offset_minutes = 100_000;
+    let make = |source: Blame, time| {
+        BlameView::sparse("blame", "one", [Some(0)], [source])
+            .layout(BlameLayout::new().columns([BlameColumn::Date]).time(time))
+    };
+    let (editor, cx) = shown(cx, "one", make(invalid, BlameTime::Absolute));
+    let fallback = cx
+        .debug_bounds("blame-view-date-0")
+        .expect("an invalid offset still draws a date")
+        .size
+        .width;
+    set_column(
+        &editor,
+        cx,
+        make(blame("Ada", "Subject", 1_700_000_000), BlameTime::Absolute),
+    );
+    let utc = cx
+        .debug_bounds("blame-view-date-0")
+        .expect("the UTC date draws")
+        .size
+        .width;
+    assert!(
+        (fallback - utc).abs() < px(0.01),
+        "an invalid offset falls back to UTC: {fallback:?} {utc:?}"
+    );
+    let mut missing = blame("Ada", "Subject", 1_700_000_000);
+    missing.timestamp = None;
+    missing.when = "today".into();
+    set_column(&editor, cx, make(missing.clone(), BlameTime::Absolute));
+    let when = cx
+        .debug_bounds("blame-view-date-0")
+        .expect("a missing timestamp falls back to when")
+        .size
+        .width;
+    assert!(when < utc, "{when:?} {utc:?}");
+    set_column(&editor, cx, make(missing, BlameTime::Relative));
+    let relative_when = cx
+        .debug_bounds("blame-view-date-0")
+        .expect("a missing timestamp falls back to when")
+        .size
+        .width;
+    assert!(
+        (relative_when - when).abs() < px(0.01),
+        "{relative_when:?} {when:?}"
+    );
+}
+
+#[gpui::test]
+fn shared_blame_runs_draw_only_at_their_heads(cx: &mut TestAppContext) {
+    let view = BlameView::sparse(
+        "blame",
+        "one\ntwo\nthree",
+        [Some(0), Some(0), Some(1)],
+        [
+            blame("Ada", "First", 1_700_000_000),
+            blame("Bob", "Second", 1_700_000_000),
+        ],
+    );
+    let (_editor, cx) = shown(cx, "one\ntwo\nthree", view);
+    assert!(cx.debug_bounds("blame-view-author-0").is_some());
+    assert!(cx.debug_bounds("blame-view-author-1").is_none());
+    assert!(cx.debug_bounds("blame-view-author-2").is_some());
+}
+
+#[gpui::test]
+fn empty_attribution_parts_draw_no_gutter_cells(cx: &mut TestAppContext) {
+    let mut empty = blame("", "", 1_700_000_000);
+    empty.when = "".into();
+    empty.timestamp = None;
+    let view = BlameView::sparse("blame", "one", [Some(0)], [empty]).layout(
+        BlameLayout::new()
+            .columns([BlameColumn::Author, BlameColumn::Date, BlameColumn::Subject])
+            .author(BlameAuthor::Name),
+    );
+    let (_editor, cx) = shown(cx, "one", view);
+    assert!(cx.debug_bounds("blame-view-author-0").is_none());
+    assert!(cx.debug_bounds("blame-view-date-0").is_none());
+    assert!(cx.debug_bounds("blame-view-subject-0").is_none());
+}
+
+#[gpui::test]
+fn an_empty_layout_hides_the_column(cx: &mut TestAppContext) {
+    let view = BlameView::sparse(
+        "blame",
+        "one",
+        [Some(0)],
+        [blame("Ada", "First", 1_700_000_000)],
+    )
+    .layout(BlameLayout::new().columns([]));
+    let (_editor, cx) = shown(cx, "one", view);
+    assert!(cx.debug_bounds("blame-view-0").is_none());
+    assert!(cx.debug_bounds("blame-view-author-0").is_none());
+}
+
+#[gpui::test]
+fn a_gutter_blame_head_picks_its_commit_on_click(cx: &mut TestAppContext) {
+    let picked = Rc::new(RefCell::new(Vec::new()));
+    let held = picked.clone();
+    let view = BlameView::sparse(
+        "blame",
+        "one\ntwo",
+        [Some(0), Some(0)],
+        [blame("Ada", "First", 1_700_000_000)],
+    )
+    .on_commit(move |commit, _, _| held.borrow_mut().push(commit.to_string()));
+    let (_editor, cx) = shown(cx, "one\ntwo", view);
+    cx.update(|window, _| window.activate_window());
+    settle(cx);
+    let head = cx.debug_bounds("blame-view-0").expect("the run head draws");
+    cx.simulate_click(head.center(), Modifiers::none());
+    settle(cx);
+    assert_eq!(picked.borrow().as_slice(), ["a1"]);
+}
+
+#[gpui::test]
+fn sparse_owners_draw_lines_without_attribution(cx: &mut TestAppContext) {
+    let blames = vec![
+        blame("Ada", "First", 1_700_000_000),
+        blame("Bob", "Second", 1_700_000_000),
+    ];
+    let view = BlameView::sparse(
+        "blame",
+        "one\ntwo\nthree",
+        [Some(0), None, Some(1)],
+        blames.clone(),
+    );
+    let (editor, cx) = shown(cx, "one\ntwo\nthree", view);
+    assert!(cx.debug_bounds("blame-view-author-0").is_some());
+    assert!(cx.debug_bounds("blame-view-author-1").is_none());
+    assert!(cx.debug_bounds("blame-view-date-1").is_none());
+    assert!(cx.debug_bounds("blame-view-subject-1").is_none());
+    assert!(cx.debug_bounds("blame-view-author-2").is_some());
+    let invalid = BlameView::sparse(
+        "blame",
+        "one\ntwo\nthree",
+        [Some(0), Some(9), None],
+        blames.clone(),
+    );
+    set_column(&editor, cx, invalid);
+    assert!(cx.debug_bounds("blame-view-author-0").is_some());
+    assert!(cx.debug_bounds("blame-view-author-1").is_none());
+    assert!(cx.debug_bounds("blame-view-author-2").is_none());
+    let short = BlameView::sparse("blame", "one\ntwo\nthree", [Some(0), Some(1)], blames);
+    set_column(&editor, cx, short);
+    assert!(cx.debug_bounds("blame-view-author-0").is_some());
+    assert!(cx.debug_bounds("blame-view-author-1").is_some());
+    assert!(cx.debug_bounds("blame-view-author-2").is_none());
+}
+
+struct Standing {
+    picked: Rc<RefCell<Vec<String>>>,
+}
+
+impl Render for Standing {
+    fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+        let picked = self.picked.clone();
+        let blame = |commit: &str| Blame {
+            commit: commit.into(),
+            author: "Ann".into(),
+            when: "today".into(),
+            subject: "first".into(),
+            age: 0.0,
+            avatar: None,
+            timestamp: None,
+            offset_minutes: 0,
+        };
+        div().w(px(600.0)).h(px(200.0)).child(
+            BlameView::new(
+                "blame",
+                "one\ntwo\nthree",
+                [0, 0, 1],
+                [blame("a1"), blame("b2")],
+            )
+            .on_commit(move |commit, _, _| picked.borrow_mut().push(commit.to_string())),
+        )
+    }
+}
+
+#[gpui::test]
+fn a_standalone_run_head_picks_its_commit_on_click(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    let picked = Rc::new(RefCell::new(Vec::new()));
+    let held = picked.clone();
+    let (_, cx) = cx.add_window_view(move |_, _| Standing { picked: held });
+    cx.update(|window, _| window.activate_window());
+    settle(cx);
+    let head = cx.debug_bounds("blame-view-0").expect("the run head draws");
+    cx.simulate_click(head.center(), Modifiers::none());
+    settle(cx);
+    assert_eq!(picked.borrow().as_slice(), ["a1"]);
+}

@@ -23,6 +23,9 @@ pub fn blame(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
         when: when.to_string().into(),
         subject: subject.to_string().into(),
         age,
+        avatar: None,
+        timestamp: None,
+        offset_minutes: 0,
     };
     let blames = [
         blame(5, "Sam Ortiz", "3 days ago", "First palette", 1.0),

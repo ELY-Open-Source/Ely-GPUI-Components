@@ -1,18 +1,21 @@
-use std::{ops::Range, rc::Rc};
+use std::{cell::RefCell, ops::Range, rc::Rc};
 
 use gpui::{
-    App, ElementId, FontWeight, InteractiveElement, IntoElement, ParentElement, RenderOnce, Role,
-    SharedString, StatefulInteractiveElement, Styled, StyledText, Window, div, prelude::*,
+    AnyElement, App, ElementId, InteractiveElement, IntoElement, ParentElement, Pixels, RenderOnce,
+    Role, SharedString, StatefulInteractiveElement, Styled, StyledText, Window, div, prelude::*,
     relative, uniform_list,
 };
+use jiff::Timestamp;
 
 use crate::{
-    data_display::Avatar,
-    editor::{code_colors, stack},
+    editor::{GutterColumn, code_colors, stack},
     primitives::FocusRing,
-    theme::{ActiveTheme, AvatarSize, TextSize},
-    typography::{Ellipsis, LEADING, selection},
+    theme::{ActiveTheme, TextSize},
+    typography::{LEADING, selection},
 };
+
+mod metrics;
+use metrics::{BlameCellMetrics, BlameCells, BlameMetrics, blame_label, valid_offset};
 
 /// Who last changed lines; age 0 newest, 1 oldest.
 #[derive(Clone, Debug, PartialEq)]
@@ -27,6 +30,145 @@ pub struct Blame {
     pub subject: SharedString,
     /// How old the change is, 0 newest to 1 oldest.
     pub age: f32,
+    /// The author's picture; initials when absent.
+    pub avatar: Option<SharedString>,
+    /// When the commit was made.
+    pub timestamp: Option<Timestamp>,
+    /// The author's offset from UTC in minutes.
+    pub offset_minutes: i32,
+}
+
+/// A column in a blame view.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum BlameColumn {
+    /// The author's name and/or avatar.
+    Author,
+    /// The commit's date.
+    Date,
+    /// The commit's subject.
+    Subject,
+}
+
+impl BlameColumn {
+    fn index(self) -> usize {
+        match self {
+            Self::Author => 0,
+            Self::Date => 1,
+            Self::Subject => 2,
+        }
+    }
+}
+
+/// How the date column reads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BlameTime {
+    /// The commit's date as `YYYY-MM-DD`.
+    Absolute,
+    /// How long ago the commit was.
+    Relative,
+}
+
+/// What the author column shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BlameAuthor {
+    /// The author's name.
+    Name,
+    /// The author's picture, or initials when there is no picture.
+    Avatar,
+    /// The avatar and the name.
+    AvatarAndName,
+}
+
+/// Whether columns line up across lines.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BlameAlignment {
+    /// Every column takes its widest entry across referenced blames.
+    Columns,
+    /// Every row packs its columns at their own widths.
+    Natural,
+}
+
+/// How a column handles content wider than its room.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BlameWidth {
+    /// Shows every character, letting the column grow.
+    Full,
+    /// Caps the subject column at this many character cells, cutting with an ellipsis.
+    Max(usize),
+}
+
+/// How a blame view lays out its columns.
+///
+/// ```
+/// use ely_git::{BlameAuthor, BlameColumn, BlameLayout, BlameTime, BlameWidth};
+///
+/// let layout = BlameLayout::new()
+///     .columns([BlameColumn::Subject, BlameColumn::Author])
+///     .time(BlameTime::Relative)
+///     .author(BlameAuthor::AvatarAndName)
+///     .subject_width(BlameWidth::Max(24));
+/// ```
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BlameLayout {
+    /// Columns in drawing order; an empty list hides the blame columns.
+    pub columns: Vec<BlameColumn>,
+    /// How dates read.
+    pub time: BlameTime,
+    /// What the author column shows.
+    pub author: BlameAuthor,
+    /// Whether columns line up across lines.
+    pub alignment: BlameAlignment,
+    /// How the subject column handles long subjects.
+    pub subject_width: BlameWidth,
+}
+
+impl Default for BlameLayout {
+    fn default() -> Self {
+        Self {
+            columns: vec![BlameColumn::Author, BlameColumn::Date, BlameColumn::Subject],
+            time: BlameTime::Relative,
+            author: BlameAuthor::AvatarAndName,
+            alignment: BlameAlignment::Natural,
+            subject_width: BlameWidth::Max(24),
+        }
+    }
+}
+
+impl BlameLayout {
+    /// The default layout: author, date and subject in an avatar with name, relative time, natural rows and subjects capped at 24 cells.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Columns in drawing order; an empty list hides the blame columns.
+    pub fn columns(mut self, columns: impl IntoIterator<Item = BlameColumn>) -> Self {
+        self.columns = columns.into_iter().collect();
+        self
+    }
+
+    /// How dates read.
+    pub fn time(mut self, time: BlameTime) -> Self {
+        self.time = time;
+        self
+    }
+
+    /// What the author column shows.
+    pub fn author(mut self, author: BlameAuthor) -> Self {
+        self.author = author;
+        self
+    }
+
+    /// Whether columns line up across lines.
+    pub fn alignment(mut self, alignment: BlameAlignment) -> Self {
+        self.alignment = alignment;
+        self
+    }
+
+    /// How the subject column handles long subjects.
+    pub fn subject_width(mut self, width: BlameWidth) -> Self {
+        self.subject_width = width;
+        self
+    }
 }
 
 /// Consecutive lines from one change, with that change's index.
@@ -52,6 +194,9 @@ pub(crate) fn runs(owners: &[Option<usize>]) -> Vec<(Option<usize>, Range<usize>
 ///     when: "3 days ago".into(),
 ///     subject: "Fix the parser".into(),
 ///     age: 0.2,
+///     avatar: None,
+///     timestamp: None,
+///     offset_minutes: 0,
 /// });
 /// ```
 #[derive(IntoElement)]
@@ -83,6 +228,13 @@ impl RenderOnce for GitBlameAnnotation {
 
 type OnCommit = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 
+#[derive(Clone, Copy)]
+struct CachedMetrics {
+    advance: Pixels,
+    rem_size: Pixels,
+    metrics: BlameMetrics,
+}
+
 /// Code beside each run's last author; a press picks it.
 ///
 /// ```
@@ -94,6 +246,9 @@ type OnCommit = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 ///     when: "3 days ago".into(),
 ///     subject: "Fix the parser".into(),
 ///     age: 0.2,
+///     avatar: None,
+///     timestamp: None,
+///     offset_minutes: 0,
 /// };
 /// let view = BlameView::new("blame", "let a = 1;\nlet b = 2;", [0, 0], [blame])
 ///     .current(1)
@@ -105,8 +260,10 @@ pub struct BlameView {
     code: SharedString,
     owners: Vec<Option<usize>>,
     blames: Vec<Blame>,
+    layout: BlameLayout,
     current: Option<usize>,
     on_commit: Option<OnCommit>,
+    cached: RefCell<Option<CachedMetrics>>,
 }
 
 impl BlameView {
@@ -117,11 +274,53 @@ impl BlameView {
         owners: impl IntoIterator<Item = usize>,
         blames: impl IntoIterator<Item = Blame>,
     ) -> Self {
+        let owners = owners.into_iter().map(Some).collect();
+        Self::build(id, code, owners, blames)
+    }
+
+    /// `owners`: each line's entry in `blames`, or none for a line with no attribution.
+    ///
+    /// ```
+    /// use ely_git::{Blame, BlameView};
+    ///
+    /// let blame = Blame {
+    ///     commit: "a1b2c3d".into(),
+    ///     author: "Ana".into(),
+    ///     when: "3 days ago".into(),
+    ///     subject: "Fix the parser".into(),
+    ///     age: 0.2,
+    ///     avatar: None,
+    ///     timestamp: None,
+    ///     offset_minutes: 0,
+    /// };
+    /// let view = BlameView::sparse("blame", "let a = 1;\nlet b = 2;", [Some(0), None], [blame]);
+    /// ```
+    pub fn sparse(
+        id: impl Into<ElementId>,
+        code: impl Into<SharedString>,
+        owners: impl IntoIterator<Item = Option<usize>>,
+        blames: impl IntoIterator<Item = Blame>,
+    ) -> Self {
+        Self::build(id, code, owners.into_iter().collect(), blames)
+    }
+
+    fn build(
+        id: impl Into<ElementId>,
+        code: impl Into<SharedString>,
+        owners: Vec<Option<usize>>,
+        blames: impl IntoIterator<Item = Blame>,
+    ) -> Self {
         let code: SharedString = code.into();
-        let owners: Vec<usize> = owners.into_iter().collect();
         let blames: Vec<Blame> = blames.into_iter().collect();
+        for (index, blame) in blames.iter().enumerate() {
+            if !valid_offset(blame.offset_minutes) {
+                log::error!(
+                    "blame view: blame {index} offset is outside the UTC range; drawn as UTC"
+                );
+            }
+        }
         let lines = code.lines().count();
-        if owners.len() != lines || owners.iter().any(|owner| *owner >= blames.len()) {
+        if owners.len() != lines || owners.iter().flatten().any(|owner| *owner >= blames.len()) {
             log::error!(
                 "blame view: {} owners for {lines} lines and {} blames; lines without one draw bare",
                 owners.len(),
@@ -133,6 +332,7 @@ impl BlameView {
                 owners
                     .get(line)
                     .copied()
+                    .flatten()
                     .filter(|owner| *owner < blames.len())
             })
             .collect();
@@ -141,9 +341,18 @@ impl BlameView {
             code,
             owners,
             blames,
+            layout: BlameLayout::default(),
             current: None,
             on_commit: None,
+            cached: RefCell::new(None),
         }
+    }
+
+    /// How the blame columns lay out.
+    pub fn layout(mut self, layout: BlameLayout) -> Self {
+        self.layout = layout;
+        self.cached.get_mut().take();
+        self
     }
 
     /// The line with the cursor, from zero.
@@ -160,24 +369,173 @@ impl BlameView {
         self.on_commit = Some(Rc::new(handler));
         self
     }
+
+    fn metrics_for(
+        &self,
+        advance: Pixels,
+        rem_size: Pixels,
+        window: &Window,
+        cx: &App,
+    ) -> BlameMetrics {
+        if let Some(cached) = *self.cached.borrow()
+            && cached.advance == advance
+            && cached.rem_size == rem_size
+        {
+            return cached.metrics;
+        }
+        self.measure(advance, rem_size, window, cx)
+    }
+
+    fn measure(
+        &self,
+        advance: Pixels,
+        rem_size: Pixels,
+        window: &Window,
+        cx: &App,
+    ) -> BlameMetrics {
+        let cell = BlameCellMetrics::new(advance, rem_size, cx);
+        let metrics =
+            BlameMetrics::measure(&self.layout, &self.owners, &self.blames, cell, window, cx);
+        *self.cached.borrow_mut() = Some(CachedMetrics {
+            advance,
+            rem_size,
+            metrics,
+        });
+        metrics
+    }
+
+    fn refresh_time(&self, window: &mut Window, cx: &mut App) {
+        if self.layout.time == BlameTime::Relative
+            && self.layout.columns.contains(&BlameColumn::Date)
+            && self.owners.iter().flatten().any(|owner| {
+                self.blames
+                    .get(*owner)
+                    .is_some_and(|blame| blame.timestamp.is_some())
+            })
+        {
+            crate::typography::fresh((self.id.clone(), "time"), window, cx);
+        }
+    }
+}
+
+impl GutterColumn for BlameView {
+    fn width(&self, advance: Pixels, rem_size: Pixels, window: &Window, cx: &App) -> Pixels {
+        let metrics = self.measure(advance, rem_size, window, cx);
+        if metrics.total <= Pixels::ZERO {
+            return Pixels::ZERO;
+        }
+        let border = match self.on_commit.is_some() {
+            true => cx.theme().hairline() * 2.0,
+            false => Pixels::ZERO,
+        };
+        metrics.total + border
+    }
+
+    fn render(
+        &self,
+        line: Option<usize>,
+        width: Pixels,
+        advance: Pixels,
+        rem_size: Pixels,
+        window: &Window,
+        cx: &App,
+    ) -> AnyElement {
+        let theme = cx.theme();
+        let font_family = theme.font_family.clone();
+        let text_size = theme.text_size(TextSize::Xs);
+        let colors = theme.colors.clone();
+        let cell = BlameCellMetrics::new(advance, rem_size, cx);
+        let metrics = self.metrics_for(advance, rem_size, window, cx);
+        let action = self.on_commit.is_some();
+        let base = div()
+            .flex_none()
+            .w(width)
+            .h_full()
+            .flex()
+            .items_center()
+            .overflow_hidden()
+            .whitespace_nowrap()
+            .font_family(font_family)
+            .text_size(text_size)
+            .line_height(relative(LEADING))
+            .when(action, |base| {
+                base.border_1().border_color(gpui::transparent_black())
+            });
+        let Some(line) = line else {
+            return base.into_any_element();
+        };
+        let base = base.debug_selector(move || format!("blame-view-{line}"));
+        let owner = self.owners.get(line).copied().flatten();
+        let head = line == 0 || self.owners.get(line - 1).copied().flatten() != owner;
+        let blame = owner.and_then(|owner| self.blames.get(owner));
+        let cells = match (head, blame) {
+            (true, Some(blame)) => {
+                BlameCells::new(&self.id, line, &self.layout, &metrics, cell, window, cx)
+                    .render(blame)
+            }
+            _ => Vec::new(),
+        };
+        let pressed = match (head, blame, &self.on_commit) {
+            (true, Some(blame), Some(pick)) if !self.layout.columns.is_empty() => {
+                Some((pick.clone(), blame.commit.clone(), blame_label(blame)))
+            }
+            _ => None,
+        };
+        let root = base.children(cells);
+        match pressed {
+            Some((pick, commit, said)) => root
+                .id((self.id.clone(), format!("gutter-{line}")))
+                .role(Role::Button)
+                .aria_label(said)
+                .tab_index(0)
+                .focus_ring(cx)
+                .cursor_pointer()
+                .hover(|style| style.bg(colors.hover))
+                .on_click(move |_, window, cx| pick(&commit, window, cx))
+                .into_any_element(),
+            None => root.into_any_element(),
+        }
+    }
+
+    fn refresh(&self, window: &mut Window, cx: &mut App) {
+        self.refresh_time(window, cx);
+    }
 }
 
 impl RenderOnce for BlameView {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let theme = cx.theme();
+        self.refresh_time(window, cx);
+        let rem_size = window.rem_size();
+        let (mono_family, text_size, text_color, hairline) = {
+            let theme = cx.theme();
+            (
+                theme.mono_family.clone(),
+                theme.text_size(TextSize::Xs),
+                theme.colors.fg,
+                theme.hairline(),
+            )
+        };
+        let text_size_px = text_size.to_pixels(rem_size);
+        let advance = text_size_px * 0.62;
         let frame = div()
             .size_full()
-            .font_family(theme.mono_family.clone())
-            .text_size(theme.text_size(TextSize::Xs))
-            .text_color(theme.colors.fg);
+            .font_family(mono_family)
+            .text_size(text_size)
+            .text_color(text_color);
         let Self {
             id,
             code,
             owners,
             blames,
+            layout,
             current,
             on_commit,
+            cached: _,
         } = self;
+        let cell = BlameCellMetrics::new(advance, rem_size, cx);
+        let metrics = BlameMetrics::measure(&layout, &owners, &blames, cell, window, cx);
+        let gutter_width = metrics.total + gpui::rems(1.0).to_pixels(rem_size) + hairline * 2.0;
+        let show_gutter = metrics.total > Pixels::ZERO;
         let lines: Rc<Vec<SharedString>> =
             Rc::new(code.lines().map(|line| line.to_string().into()).collect());
         let digits = lines.len().to_string().len();
@@ -205,139 +563,119 @@ impl RenderOnce for BlameView {
         );
         let blames = Rc::new(blames);
         let selection_id = (id.clone(), "selection");
-        let list = uniform_list((id.clone(), "lines"), lines.len(), move |range, _, cx| {
-            let theme = cx.theme();
-            let colors = theme.colors.clone();
-            range
-                .map(|line| {
-                    let (owner, head) = heads[line];
-                    let blame = owner.map(|owner| blames[owner].clone());
-                    let fade = blame
-                        .as_ref()
-                        .map(|blame| 1.0 - blame.age.clamp(0.0, 1.0) * 0.8);
-                    let gutter = div()
-                        .id((id.clone(), format!("gutter-{line}")))
-                        .flex_none()
-                        .w_80()
-                        .h_full()
-                        .flex()
-                        .items_center()
-                        .gap_2()
-                        .px_2()
-                        .border_l_2()
-                        .border_color(
-                            fade.map_or(colors.border, |fade| colors.accent.opacity(fade)),
-                        )
-                        .font_family(theme.font_family.clone())
-                        .text_size(theme.text_size(TextSize::Xs));
-                    let gutter = match blame.clone().filter(|_| head) {
-                        Some(blame) => {
-                            // Empty parts, as for uncommitted lines, are left out.
-                            let said: SharedString = [&blame.author, &blame.when, &blame.subject]
-                                .into_iter()
-                                .filter(|part| !part.is_empty())
-                                .map(|part| part.as_ref())
-                                .collect::<Vec<&str>>()
-                                .join(", ")
-                                .into();
-                            let pick = on_commit.clone();
-                            let commit = blame.commit.clone();
-                            gutter
-                                .when_some(pick, |gutter, pick| {
-                                    gutter
-                                        .role(Role::Button)
-                                        .aria_label(said)
-                                        .tab_index(0)
-                                        .border_1()
-                                        .border_color(gpui::transparent_black())
-                                        .focus_ring(cx)
-                                        .cursor_pointer()
-                                        .hover(|gutter| gutter.bg(colors.hover))
-                                        .on_click(move |_, window, cx| pick(&commit, window, cx))
-                                })
-                                .child(
-                                    Avatar::new(
-                                        (id.clone(), format!("author-{line}")),
-                                        blame.author.clone(),
-                                    )
-                                    .size(AvatarSize::Xs),
+        let list = uniform_list(
+            (id.clone(), "lines"),
+            lines.len(),
+            move |range, window, cx| {
+                let window: &Window = window;
+                let colors = cx.theme().colors.clone();
+                let font_family = cx.theme().font_family.clone();
+                let text_size = cx.theme().text_size(TextSize::Xs);
+                range
+                    .map(|line| {
+                        let (owner, head) = heads[line];
+                        let blame = owner.map(|owner| blames[owner].clone());
+                        let fade = blame
+                            .as_ref()
+                            .map(|blame| 1.0 - blame.age.clamp(0.0, 1.0) * 0.8);
+                        let gutter = div()
+                            .id((id.clone(), format!("gutter-{line}")))
+                            .debug_selector(move || format!("blame-view-{line}"))
+                            .flex_none()
+                            .w(gutter_width)
+                            .h_full()
+                            .flex()
+                            .items_center()
+                            .px_2()
+                            .border_l_2()
+                            .border_color(
+                                fade.map_or(colors.border, |fade| colors.accent.opacity(fade)),
+                            )
+                            .font_family(font_family.clone())
+                            .text_size(text_size)
+                            .line_height(relative(LEADING));
+                        let gutter = match blame.clone().filter(|_| head) {
+                            Some(blame) => {
+                                let said = blame_label(&blame);
+                                let pick = on_commit.clone();
+                                let commit = blame.commit.clone();
+                                let cells = BlameCells::new(
+                                    &id, line, &layout, &metrics, cell, window, &*cx,
                                 )
-                                .child(
-                                    div()
-                                        .flex_none()
-                                        .font_weight(FontWeight::MEDIUM)
-                                        .text_color(colors.fg)
-                                        .child(blame.author.clone()),
-                                )
-                                .child(
-                                    div()
-                                        .flex_none()
-                                        .text_color(colors.fg_subtle)
-                                        .child(blame.when.clone()),
-                                )
-                                .child(
-                                    div()
-                                        .flex_1()
-                                        .min_w_0()
-                                        .text_color(colors.fg_muted)
-                                        .child(Ellipsis::new(blame.subject.clone())),
-                                )
-                        }
-                        None => gutter,
-                    };
-                    let text = lines[line].clone();
-                    let styles = code_colors(&text, cx);
-                    div()
-                        .id((id.clone(), format!("line-{line}")))
-                        .role(Role::Label)
-                        .aria_label(SharedString::from(format!("{} {text}", line + 1)))
-                        .w_full()
-                        .flex()
-                        .items_center()
-                        .gap_3()
-                        .border_t_1()
-                        .border_color(if head && line > 0 {
-                            colors.border
-                        } else {
-                            gpui::transparent_black()
-                        })
-                        .whitespace_nowrap()
-                        .line_height(relative(LEADING))
-                        .when(current == Some(line), |row| row.bg(colors.hover))
-                        .child(gutter)
-                        .child(
-                            div()
-                                .flex_none()
-                                .w(theme.text_size(TextSize::Xs) * (digits as f32 * 0.62))
-                                .text_right()
-                                .text_color(colors.fg_subtle)
-                                .child((line + 1).to_string()),
-                        )
-                        .child(selection::fragment(
-                            ("blame-text", line),
-                            picked.clone(),
-                            line,
-                            {
-                                let range = selection::range(&picked, line, cx);
-                                let mut styles = styles;
-                                if !range.is_empty() {
-                                    styles.push((
-                                        range,
-                                        gpui::HighlightStyle {
-                                            background_color: Some(colors.selection),
-                                            ..Default::default()
-                                        },
-                                    ));
-                                }
-                                StyledText::new(text).with_highlights(stack(styles))
-                            },
-                        ))
-                        .when_some(blame.filter(|_| current == Some(line)), |row, blame| {
-                            row.child(GitBlameAnnotation::new(blame))
-                        })
-                })
-                .collect()
-        })
+                                .render(&blame);
+                                gutter
+                                    .when_some(pick, |gutter, pick| {
+                                        gutter
+                                            .role(Role::Button)
+                                            .aria_label(said)
+                                            .tab_index(0)
+                                            .border_1()
+                                            .border_color(gpui::transparent_black())
+                                            .focus_ring(cx)
+                                            .cursor_pointer()
+                                            .hover(|gutter| gutter.bg(colors.hover))
+                                            .on_click(move |_, window, cx| {
+                                                pick(&commit, window, cx)
+                                            })
+                                    })
+                                    .children(cells)
+                            }
+                            None => gutter,
+                        };
+                        let text = lines[line].clone();
+                        let styles = code_colors(&text, cx);
+                        div()
+                            .id((id.clone(), format!("line-{line}")))
+                            .role(Role::Label)
+                            .aria_label(SharedString::from(format!("{} {text}", line + 1)))
+                            .w_full()
+                            .flex()
+                            .items_center()
+                            .gap_3()
+                            .border_t_1()
+                            .border_color(if head && line > 0 {
+                                colors.border
+                            } else {
+                                gpui::transparent_black()
+                            })
+                            .whitespace_nowrap()
+                            .line_height(relative(LEADING))
+                            .when(current == Some(line), |row| row.bg(colors.hover))
+                            .when(show_gutter, move |row| row.child(gutter))
+                            .child(
+                                div()
+                                    .flex_none()
+                                    .w(text_size * (digits as f32 * 0.62))
+                                    .text_right()
+                                    .text_color(colors.fg_subtle)
+                                    .child((line + 1).to_string()),
+                            )
+                            .child(selection::fragment(
+                                ("blame-text", line),
+                                picked.clone(),
+                                line,
+                                {
+                                    let range = selection::range(&picked, line, cx);
+                                    let mut styles = styles;
+                                    if !range.is_empty() {
+                                        styles.push((
+                                            range,
+                                            gpui::HighlightStyle {
+                                                background_color: Some(colors.selection),
+                                                ..Default::default()
+                                            },
+                                        ));
+                                    }
+                                    StyledText::new(text).with_highlights(stack(styles))
+                                },
+                            ))
+                            .when_some(blame.filter(|_| current == Some(line)), |row, blame| {
+                                row.child(GitBlameAnnotation::new(blame))
+                            })
+                    })
+                    .collect()
+            },
+        )
         .track_scroll(&scroll)
         .size_full();
         frame.child(selection::surface(selection_id, selected, list, cx).size_full())

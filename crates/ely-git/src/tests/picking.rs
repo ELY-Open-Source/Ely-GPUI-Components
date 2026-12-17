@@ -115,6 +115,9 @@ impl Render for Lists {
                     when: "today".into(),
                     subject: "first".into(),
                     age: 0.0,
+                    avatar: None,
+                    timestamp: None,
+                    offset_minutes: 0,
                 };
                 frame.child(
                     BlameView::new(

@@ -10,6 +10,7 @@ use ely_core::{
 mod anchors;
 mod buffer;
 mod chat;
+mod column;
 mod console;
 mod cursor;
 mod decor;
@@ -46,6 +47,7 @@ mod welcome;
 
 pub use buffer::Buffer;
 pub use chat::InlineChat;
+pub use column::GutterColumn;
 pub use console::{ConsoleEntry, DebugConsole, OutputPanel};
 pub use cursor::Selection;
 pub use decor::{

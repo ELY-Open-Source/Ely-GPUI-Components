@@ -4,12 +4,19 @@ use ely_gpui_component::{
         CodeEditor, CodeLens, CursorShape, Diagnostic, DiffHunk, GhostText, GitMark, InlayHint,
         LineNumbers, VimMode, VimModeIndicator,
     },
+    git::{
+        Blame, BlameAlignment, BlameAuthor, BlameColumn, BlameLayout, BlameTime, BlameView,
+        BlameWidth,
+    },
     navigation::{Breadcrumb, Crumb},
     primitives::Severity,
     theme::{ActiveTheme, Radius},
-    typography::Caption,
+    typography::{Caption, format},
 };
-use gpui::{App, Div, Entity, FontWeight, IntoElement, ParentElement, Styled, Window, div, px};
+use gpui::{
+    App, Div, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div, px,
+};
+use jiff::SignedDuration;
 
 use crate::{
     probe::probe,
@@ -381,4 +388,249 @@ pub fn changes(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
             .child(VimModeIndicator::new(VimMode::Visual).pending("d2"))
             .child(VimModeIndicator::new(VimMode::Replace)),
     )
+}
+
+const BLAME_SAMPLE: &str = "fn lift(color: Color, amount: f32) -> Color {\n    let base = color.on_surface();\n    base.mix(WHITE, amount.clamp(0.0, 1.0))\n}";
+
+fn blame_entries() -> Vec<Blame> {
+    let now = format::now();
+    vec![
+        Blame {
+            commit: "a1b2c3d".into(),
+            author: "Mei Lin".into(),
+            when: "2 h ago".into(),
+            subject: "Lift palette colors toward white".into(),
+            age: 0.1,
+            avatar: None,
+            timestamp: Some(now - SignedDuration::from_hours(2)),
+            offset_minutes: 480,
+        },
+        Blame {
+            commit: "b2c3d4e".into(),
+            author: "Ada Park".into(),
+            when: "3 days ago".into(),
+            subject: "Keep fallback color for missing entries".into(),
+            age: 0.7,
+            avatar: None,
+            timestamp: Some(now - SignedDuration::from_hours(72)),
+            offset_minutes: -300,
+        },
+        Blame {
+            commit: "c3d4e5f".into(),
+            author: "Mei Lin".into(),
+            when: "5 h ago".into(),
+            subject: "Clamp lift in the public helper".into(),
+            age: 0.3,
+            avatar: None,
+            timestamp: Some(now - SignedDuration::from_hours(5)),
+            offset_minutes: 480,
+        },
+    ]
+}
+
+fn blame_layout(
+    columns: &SharedString,
+    author: &SharedString,
+    time: &SharedString,
+    alignment: &SharedString,
+    subject: &SharedString,
+) -> BlameLayout {
+    BlameLayout::new()
+        .columns(match columns.as_ref() {
+            "date-author-subject" => {
+                vec![BlameColumn::Date, BlameColumn::Author, BlameColumn::Subject]
+            }
+            "author-date" => vec![BlameColumn::Author, BlameColumn::Date],
+            "date-author" => vec![BlameColumn::Date, BlameColumn::Author],
+            _ => vec![BlameColumn::Author, BlameColumn::Date, BlameColumn::Subject],
+        })
+        .author(match author.as_ref() {
+            "avatar" => BlameAuthor::Avatar,
+            "both" => BlameAuthor::AvatarAndName,
+            _ => BlameAuthor::Name,
+        })
+        .time(match time.as_ref() {
+            "relative" => BlameTime::Relative,
+            _ => BlameTime::Absolute,
+        })
+        .alignment(match alignment.as_ref() {
+            "natural" => BlameAlignment::Natural,
+            _ => BlameAlignment::Columns,
+        })
+        .subject_width(match subject.as_ref() {
+            "max" => BlameWidth::Max(24),
+            _ => BlameWidth::Full,
+        })
+}
+
+fn blame_view(layout: BlameLayout, blames: &[Blame]) -> BlameView {
+    let owners: Vec<Option<usize>> = (0..BLAME_SAMPLE.lines().count())
+        .map(|line| (line < blames.len()).then_some(line))
+        .collect();
+    BlameView::sparse(
+        "editor-blame-view",
+        BLAME_SAMPLE,
+        owners,
+        blames.iter().cloned(),
+    )
+    .layout(layout)
+}
+
+#[derive(Clone)]
+struct BlameStory {
+    editor: Entity<CodeEditor>,
+    columns: Entity<SharedString>,
+    author: Entity<SharedString>,
+    time: Entity<SharedString>,
+    alignment: Entity<SharedString>,
+    subject: Entity<SharedString>,
+    blames: Entity<Vec<Blame>>,
+}
+
+impl BlameStory {
+    fn apply(&self, cx: &mut App) {
+        let layout = blame_layout(
+            self.columns.read(cx),
+            self.author.read(cx),
+            self.time.read(cx),
+            self.alignment.read(cx),
+            self.subject.read(cx),
+        );
+        let view = blame_view(layout, self.blames.read(cx));
+        self.editor.update(cx, |editor, cx| {
+            editor.set_gutter_column(Some(Box::new(view)), cx);
+        });
+    }
+}
+
+pub fn blame(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
+    let columns = keep(
+        "editor-blame-columns",
+        || SharedString::from("author-date-subject"),
+        window,
+        cx,
+    );
+    let author = keep(
+        "editor-blame-author",
+        || SharedString::from("name"),
+        window,
+        cx,
+    );
+    let time = keep(
+        "editor-blame-time",
+        || SharedString::from("absolute"),
+        window,
+        cx,
+    );
+    let alignment = keep(
+        "editor-blame-alignment",
+        || SharedString::from("columns"),
+        window,
+        cx,
+    );
+    let subject = keep(
+        "editor-blame-subject",
+        || SharedString::from("full"),
+        window,
+        cx,
+    );
+    let blames = keep("editor-blame-data", blame_entries, window, cx);
+    let (column_key, author_key, time_key, alignment_key, subject_key) = (
+        columns.read(cx).clone(),
+        author.read(cx).clone(),
+        time.read(cx).clone(),
+        alignment.read(cx).clone(),
+        subject.read(cx).clone(),
+    );
+    let initial_layout = blame_layout(
+        &column_key,
+        &author_key,
+        &time_key,
+        &alignment_key,
+        &subject_key,
+    );
+    let initial_view = blame_view(initial_layout, blames.read(cx));
+    let editor = window.use_keyed_state("editor-blame", cx, |window, cx| {
+        CodeEditor::new(BLAME_SAMPLE, window, cx)
+            .language("Rust")
+            .read_only()
+            .read_only_notice(false)
+            .gutter_column(initial_view)
+    });
+    let story = BlameStory {
+        editor: editor.clone(),
+        columns,
+        author,
+        time,
+        alignment,
+        subject,
+        blames,
+    };
+    let column_control = {
+        let story = story.clone();
+        SegmentedControl::new("editor-blame-columns", column_key)
+            .segment("author-date-subject", "Author, Date, Subject", None)
+            .segment("date-author-subject", "Date, Author, Subject", None)
+            .segment("author-date", "Author, Date", None)
+            .segment("date-author", "Date, Author", None)
+            .on_change(move |key, _, cx| {
+                set(&story.columns, key.clone(), cx);
+                story.apply(cx);
+            })
+    };
+    let author_control = {
+        let story = story.clone();
+        SegmentedControl::new("editor-blame-author", author_key)
+            .segment("name", "Name", None)
+            .segment("avatar", "Avatar", None)
+            .segment("both", "Both", None)
+            .on_change(move |key, _, cx| {
+                set(&story.author, key.clone(), cx);
+                story.apply(cx);
+            })
+    };
+    let time_control = {
+        let story = story.clone();
+        SegmentedControl::new("editor-blame-time", time_key)
+            .segment("absolute", "Absolute", None)
+            .segment("relative", "Relative", None)
+            .on_change(move |key, _, cx| {
+                set(&story.time, key.clone(), cx);
+                story.apply(cx);
+            })
+    };
+    let alignment_control = {
+        let story = story.clone();
+        SegmentedControl::new("editor-blame-alignment", alignment_key)
+            .segment("columns", "Columns", None)
+            .segment("natural", "Natural", None)
+            .on_change(move |key, _, cx| {
+                set(&story.alignment, key.clone(), cx);
+                story.apply(cx);
+            })
+    };
+    let subject_control = {
+        let story = story.clone();
+        SegmentedControl::new("editor-blame-subject", subject_key)
+            .segment("full", "Full subject", None)
+            .segment("max", "Subject max 24", None)
+            .on_change(move |key, _, cx| {
+                set(&story.subject, key.clone(), cx);
+                story.apply(cx);
+            })
+    };
+    section(
+        "CodeEditor / Blame",
+        "A BlameView mounted on CodeEditor's gutter column: author and date order, with or without the subject last; absolute or relative dates; an author's name, avatar or both; aligned or natural columns; and a full subject or one capped at 24 cells.",
+        cx,
+    )
+    .child(column_control)
+    .child(
+        row()
+            .child(author_control)
+            .child(time_control)
+            .child(alignment_control)
+            .child(subject_control),
+    )
+    .child(framed(840.0, 220.0, cx).child(editor))
 }

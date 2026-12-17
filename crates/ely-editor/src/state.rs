@@ -8,6 +8,7 @@ use gpui::{
 use super::{
     anchors,
     buffer::Buffer,
+    column::GutterColumn,
     cursor::{Selection, merged},
     decor::{CodeLens, Diagnostic, DiffHunk, GhostText, GitMark, InlayHint},
     view::Frame,
@@ -164,6 +165,8 @@ pub struct CodeEditor {
     pub(crate) folded: BTreeSet<usize>,
     pub(crate) options: Options,
     pub(crate) marks: Marks,
+    /// The custom column drawn beside the rows.
+    pub(crate) column: Option<Box<dyn GutterColumn>>,
     pub(crate) marked: Option<Range<usize>>,
     /// The text before an input method's composition began, while it runs.
     pub(crate) composing: Option<Snapshot>,
@@ -263,6 +266,7 @@ impl CodeEditor {
                 wrap: false,
             },
             marks: Marks::default(),
+            column: None,
             marked: None,
             composing: None,
             metrics: Metrics::default(),
@@ -289,6 +293,12 @@ impl CodeEditor {
     /// How the gutter numbers lines, from the first unless set.
     pub fn line_numbers(mut self, numbers: LineNumbers) -> Self {
         self.options.numbers = numbers;
+        self
+    }
+
+    /// Adds a column drawn beside the rows, before the built-in gutter.
+    pub fn gutter_column(mut self, column: impl GutterColumn) -> Self {
+        self.column = Some(Box::new(column));
         self
     }
 
@@ -452,6 +462,16 @@ impl CodeEditor {
     /// How the gutter numbers lines.
     pub fn set_line_numbers(&mut self, numbers: LineNumbers, cx: &mut Context<Self>) {
         self.options.numbers = numbers;
+        cx.notify();
+    }
+
+    /// Replaces the column drawn beside the rows, or removes it.
+    pub fn set_gutter_column(
+        &mut self,
+        column: Option<Box<dyn GutterColumn>>,
+        cx: &mut Context<Self>,
+    ) {
+        self.column = column;
         cx.notify();
     }
 

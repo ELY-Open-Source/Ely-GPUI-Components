@@ -430,7 +430,7 @@ impl CodeEditor {
                 }),
             );
         let cell = if first { Cell::Line(line) } else { Cell::Blank };
-        base.child(self.gutter(cell, row, cx))
+        base.child(self.gutter(cell, row, window, cx))
             .child(code)
             .into_any_element()
     }

@@ -5,6 +5,7 @@ use gpui::{
 
 use super::DiffViewer;
 
+mod blame;
 mod colors;
 mod commit;
 mod display;
@@ -70,6 +71,9 @@ impl Render for Behind {
             when: "today".into(),
             subject: "first".into(),
             age: 0.0,
+            avatar: None,
+            timestamp: None,
+            offset_minutes: 0,
         };
         div().w(px(600.0)).child(
             super::BlameView::new("blame", "one\ntwo\nthree\nfour", [0, 3, 0], [blame]).current(3),

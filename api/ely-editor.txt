@@ -531,6 +531,7 @@ pub fn ely_editor::CodeEditor::focus_handle(&self, &gpui::app::App) -> gpui::win
 pub fn ely_editor::CodeEditor::font_family(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
 pub fn ely_editor::CodeEditor::font_size(self, f32) -> Self
 pub fn ely_editor::CodeEditor::font_weight(self, gpui::text_system::FontWeight) -> Self
+pub fn ely_editor::CodeEditor::gutter_column(self, impl ely_editor::GutterColumn) -> Self
 pub fn ely_editor::CodeEditor::hide_indent_guides(self) -> Self
 pub fn ely_editor::CodeEditor::highlighter(self, impl core::ops::function::Fn(&str, &gpui::app::App) -> alloc::vec::Vec<(core::ops::range::Range<usize>, ely_core::forms::text::highlight::Highlight)> + 'static) -> Self
 pub fn ely_editor::CodeEditor::is_read_only(&self) -> bool
@@ -570,6 +571,7 @@ pub fn ely_editor::CodeEditor::set_focus_line(&mut self, bool, &mut gpui::app::c
 pub fn ely_editor::CodeEditor::set_ghost_text(&mut self, core::option::Option<ely_editor::GhostText>, &mut gpui::app::context::Context<'_, Self>)
 pub fn ely_editor::CodeEditor::set_git_marks(&mut self, alloc::vec::Vec<(usize, ely_editor::GitMark)>, &mut gpui::app::context::Context<'_, Self>)
 pub fn ely_editor::CodeEditor::set_gutter_bars(&mut self, alloc::vec::Vec<(core::ops::range::Range<usize>, gpui::color::Hsla)>, &mut gpui::app::context::Context<'_, Self>)
+pub fn ely_editor::CodeEditor::set_gutter_column(&mut self, core::option::Option<alloc::boxed::Box<dyn ely_editor::GutterColumn>>, &mut gpui::app::context::Context<'_, Self>)
 pub fn ely_editor::CodeEditor::set_inlay_hints(&mut self, alloc::vec::Vec<ely_editor::InlayHint>, &mut gpui::app::context::Context<'_, Self>)
 pub fn ely_editor::CodeEditor::set_line_numbers(&mut self, ely_editor::LineNumbers, &mut gpui::app::context::Context<'_, Self>)
 pub fn ely_editor::CodeEditor::set_read_only(&mut self, bool, &mut gpui::app::context::Context<'_, Self>)
@@ -677,6 +679,9 @@ pub fn ely_editor::GoToSymbol::into_element(self) -> Self::Element
 pub fn ely_editor::GoToSymbol::new(impl core::convert::Into<gpui::window::ElementId>, impl core::iter::traits::collect::IntoIterator<Item = ely_editor::Symbol>, impl core::ops::function::Fn(&mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
 pub fn ely_editor::GoToSymbol::on_pick(self, impl core::ops::function::Fn(usize, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
 pub fn ely_editor::GoToSymbol::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
+pub fn ely_editor::GutterColumn::refresh(&self, &mut gpui::window::Window, &mut gpui::app::App)
+pub fn ely_editor::GutterColumn::render(&self, core::option::Option<usize>, gpui::geometry::Pixels, gpui::geometry::Pixels, gpui::geometry::Pixels, &gpui::window::Window, &gpui::app::App) -> gpui::element::AnyElement
+pub fn ely_editor::GutterColumn::width(&self, gpui::geometry::Pixels, gpui::geometry::Pixels, &gpui::window::Window, &gpui::app::App) -> gpui::geometry::Pixels
 pub fn ely_editor::Hit::clone(&self) -> Self
 pub fn ely_editor::Hit::eq(&self, &Self) -> bool
 pub fn ely_editor::Hit::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
@@ -999,6 +1004,7 @@ pub struct ely_editor::TaskRunner
 pub struct ely_editor::ThemePreview
 pub struct ely_editor::VimModeIndicator
 pub struct ely_editor::WelcomePage
+pub trait ely_editor::GutterColumn: 'static
 pub type ely_editor::BranchIndicator::Element = gpui::view::ViewElement<ely_editor::BranchIndicator>
 pub type ely_editor::CallHierarchy::Element = gpui::view::ViewElement<ely_editor::CallHierarchy>
 pub type ely_editor::CodeActionMenu::Element = gpui::view::ViewElement<ely_editor::CodeActionMenu>
@@ -1064,6 +1070,7 @@ pub use ely_editor::FindWidget = ely_editor::find::FindWidget
 pub use ely_editor::GhostText = ely_editor::decor::GhostText
 pub use ely_editor::GitMark = ely_editor::decor::GitMark
 pub use ely_editor::GoToSymbol = ely_editor::symbols::GoToSymbol
+pub use ely_editor::GutterColumn = ely_editor::column::GutterColumn
 pub use ely_editor::Hit = ely_editor::search::Hit
 pub use ely_editor::HoverInfo = ely_editor::hover::HoverInfo
 pub use ely_editor::IndentSettings = ely_editor::status::IndentSettings
