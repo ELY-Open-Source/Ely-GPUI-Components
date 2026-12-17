@@ -168,6 +168,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("git.changes.unstage_all", "全部取消暂存"),
     ("git.diff.unified", "行内"),
     ("git.diff.split", "并排"),
+    ("git.diff.code_fold", "折叠或展开代码块"),
     ("git.diff.unchanged.one", "{n} 行未改动"),
     ("git.diff.unchanged.other", "{n} 行未改动"),
     ("git.diff.no_newline", "文件末尾没有换行符"),

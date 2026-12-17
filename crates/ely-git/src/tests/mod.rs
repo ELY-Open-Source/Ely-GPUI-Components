@@ -6,6 +6,7 @@ use gpui::{
 use super::DiffViewer;
 
 mod blame;
+mod code_folds;
 mod colors;
 mod commit;
 mod display;

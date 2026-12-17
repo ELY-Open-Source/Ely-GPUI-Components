@@ -31,6 +31,12 @@ pub(crate) fn folds(buffer: &Buffer) -> Vec<(usize, usize)> {
     out
 }
 
+/// Foldable indentation blocks in `text`, as 0-based `(header, end)` lines.
+#[doc(hidden)]
+pub fn fold_ranges(text: &str) -> Vec<(usize, usize)> {
+    folds(&Buffer::new(text))
+}
+
 /// A bracket in the code, how deep it sits, and where its partner is when it has one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Bracket {

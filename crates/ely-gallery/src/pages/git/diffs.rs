@@ -82,6 +82,9 @@ impl Palette {
 const ENDED: &str = "fn main() {\n    println!(\"Hello, world!\");\n}\n";
 const UNENDED: &str = "fn main() {\n    println!(\"Hello, world!\");\n}";
 
+const FOLD_OLD: &str = "export function createUser(input) {\n  const id = input.id;\n  const name = input.name;\n  return { id, name };\n}\n";
+const FOLD_NEW: &str = "export function createUser(input) {\n  const id = Number(input.id);\n  const name = input.name;\n  const email = input.email.toLowerCase();\n  return { id, name, email };\n}\n";
+
 const TYPE_OLD: &str = "fn lift(c: Color) -> Color {\n    c.mix(WHITE, 0.5)\n}\n";
 const TYPE_NEW: &str = "fn lift(c: Color) -> Color {\n    c.mix(WHITE, 0.6)\n}\n";
 
@@ -214,6 +217,7 @@ pub fn viewer(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
     ));
     div()
         .child(inline)
+        .child(code_folds(window, cx))
         .child(display(window, cx))
         .child(typography(window, cx))
         .child(find(window, cx))
@@ -281,6 +285,42 @@ fn typography(_window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
                 px(400.),
                 cx,
             )),
+    ))
+}
+
+fn code_folds(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
+    let folded = keep(
+        "git-code-folds-state",
+        || vec![(DiffSide::New, 1)],
+        window,
+        cx,
+    );
+    let now = folded.read(cx).clone();
+    let toggle = folded.clone();
+    section(
+        "DiffViewer / Code folds",
+        "JavaScript function blocks fold from gutter chevrons in split and unified diffs; a folded block hides its body rows and leaves its opening and closing lines in place.",
+        cx,
+    )
+    .child(probe(
+        "git-diff-code-folds",
+        framed(
+            DiffViewer::new("git-diff-code-folds", "src/user.js", FOLD_OLD, FOLD_NEW)
+                .layout(DiffLayout::Split)
+                .code_folds(true)
+                .folded_code(now)
+                .on_code_fold(move |side, line, _, cx| {
+                    let mut next = toggle.read(cx).clone();
+                    if let Some(index) = next.iter().position(|target| *target == (side, line)) {
+                        next.remove(index);
+                    } else {
+                        next.push((side, line));
+                    }
+                    set(&toggle, next, cx)
+                }),
+            cx,
+        )
+        .h(px(260.)),
     ))
 }
 
