@@ -120,6 +120,7 @@ pub(crate) struct Extent {
 struct LineWidth {
     matched: Option<(usize, usize)>,
     style: Option<u64>,
+    notes: u64,
     width: Pixels,
 }
 
@@ -168,9 +169,12 @@ impl CodeEditor {
                         .matched
                         .filter(|(open, close)| range.contains(open) || range.contains(close));
                     let style = custom.then(|| self.style_fingerprint(line, cx));
+                    let notes = self.notes_fingerprint(line, cx);
                     let line_width = match cached.remove(&id) {
                         Some(line_width)
-                            if line_width.matched == matched && line_width.style == style =>
+                            if line_width.matched == matched
+                                && line_width.style == style
+                                && line_width.notes == notes =>
                         {
                             line_width
                         }
@@ -179,6 +183,7 @@ impl CodeEditor {
                             LineWidth {
                                 matched,
                                 style,
+                                notes,
                                 width: measured.width(),
                             }
                         }
@@ -229,6 +234,18 @@ impl CodeEditor {
         hasher.finish()
     }
 
+    /// The inlays and ghost a line shows; an edit can move them onto a line it kept.
+    fn notes_fingerprint(&self, line: usize, cx: &Context<Self>) -> u64 {
+        let mut hasher = DefaultHasher::new();
+        for (at, text, style) in self.notes(line, cx) {
+            at.hash(&mut hasher);
+            text.hash(&mut hasher);
+            style.font_weight.hash(&mut hasher);
+            style.font_style.hash(&mut hasher);
+        }
+        hasher.finish()
+    }
+
     /// Gutter, leading space, the widest row, and room for an end-of-line caret.
     pub(crate) fn content_width(&self) -> Pixels {
         let width = self
@@ -273,6 +290,13 @@ impl CodeEditor {
         Shown::new(&text, Vec::new(), styles).with_tabs(self.options.tab)
     }
 
+    /// How far unwrapped rows scroll sideways in a view `view` wide.
+    pub(crate) fn sideways_range(&self, view: Pixels, window: &Window) -> Pixels {
+        // Taffy snaps the measured row width before GPUI rounds its scroll range.
+        let width = window.pixel_snap(self.content_width());
+        (((width - view).max(Pixels::ZERO) * 100.0).round() / 100.0).max(Pixels::ZERO)
+    }
+
     /// Runs before the list prepaints, so fixed row clips use its final X offset; reports whether X moved.
     pub(crate) fn prepare_scroll(
         &mut self,
@@ -286,12 +310,7 @@ impl CodeEditor {
         let wrap = self.frame.wrap;
         let max: Pixels = match wrap {
             true => Pixels::ZERO,
-            false => {
-                // Taffy snaps the measured row width before GPUI rounds its scroll range.
-                let width = window.pixel_snap(self.content_width());
-                (((width - bounds.size.width).max(Pixels::ZERO) * 100.0).round() / 100.0)
-                    .max(Pixels::ZERO)
-            }
+            false => self.sideways_range(bounds.size.width, window),
         };
         offset.x = offset.x.clamp(-max, Pixels::ZERO);
         if !wrap && self.reveal_x && bounds.size.width > Pixels::ZERO && advance > Pixels::ZERO {

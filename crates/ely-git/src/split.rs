@@ -37,80 +37,101 @@ pub(super) fn ratio(value: f32) -> f32 {
     }
 }
 
-/// Everything one split row's divider needs to draw and answer presses.
-pub(super) struct DividerSpec<'a> {
-    pub(super) id: &'a ElementId,
-    pub(super) ix: usize,
-    pub(super) split_ratio: f32,
-    pub(super) label: &'a SharedString,
-    pub(super) hover: Hsla,
-    pub(super) divider_width: Pixels,
-    pub(super) draggable: bool,
-    pub(super) focusable: bool,
-    pub(super) focus: &'a FocusHandle,
-    pub(super) drag_owner: EntityId,
-    pub(super) key_handler: Option<OnSplitRatio>,
-}
-
-/// One split row's divider: its hit target, accessible name and drag payload.
-pub(super) fn divider_handle(spec: DividerSpec<'_>, cx: &App) -> AnyElement {
-    let DividerSpec {
-        id,
-        ix,
-        split_ratio,
-        label,
-        hover,
-        divider_width,
-        draggable,
-        focusable,
-        focus,
-        drag_owner,
-        key_handler,
-    } = spec;
-    let focus = focus.clone();
-    let handle = div()
+/// One split row's gap where the divider stands; the overlay above it takes presses.
+pub(super) fn divider_gap(id: &ElementId, ix: usize, divider_width: Pixels) -> AnyElement {
+    div()
         .id((id.clone(), format!("divider-{ix}")))
         .debug_selector(move || format!("diff-divider-{ix}"))
         .flex_none()
         .w(divider_width)
-        .when(draggable, |handle| {
+        .into_any_element()
+}
+
+/// Everything the divider over the whole split needs to draw and answer presses and keys.
+pub(super) struct Splitter<'a> {
+    pub(super) id: &'a ElementId,
+    pub(super) left: Pixels,
+    pub(super) split_ratio: f32,
+    pub(super) label: SharedString,
+    pub(super) hover: Hsla,
+    pub(super) line: Hsla,
+    pub(super) hairline: Pixels,
+    pub(super) divider_width: Pixels,
+    pub(super) focus: Option<FocusHandle>,
+    pub(super) drag_owner: EntityId,
+    pub(super) on_change: Option<OnSplitRatio>,
+}
+
+/// The divider's line over every row; with an owner's handler, its drag target and the one splitter Tab stop.
+pub(super) fn splitter(spec: Splitter<'_>, cx: &App) -> AnyElement {
+    let Splitter {
+        id,
+        left,
+        split_ratio,
+        label,
+        hover,
+        line,
+        hairline,
+        divider_width,
+        focus,
+        drag_owner,
+        on_change,
+    } = spec;
+    div()
+        .id((id.clone(), "splitter"))
+        .debug_selector(|| "diff-splitter".to_owned())
+        .absolute()
+        .top_0()
+        .bottom_0()
+        .left(left)
+        .w(divider_width)
+        .flex()
+        .justify_center()
+        .when_some(on_change.zip(focus), |handle, (on_change, focus)| {
             handle
                 .cursor_ew_resize()
                 .hover(|handle| handle.bg(hover))
                 .on_drag(SplitDrag { owner: drag_owner }, |_, _, _, cx| {
                     cx.new(|_| EmptyView)
                 })
-                .when(focusable, |handle| {
-                    handle
-                        .role(Role::Splitter)
-                        .aria_label(label.clone())
-                        .aria_numeric_value(f64::from((split_ratio * 100.0).round()))
-                        .aria_min_numeric_value(f64::from((SPLIT_MIN * 100.0).round()))
-                        .aria_max_numeric_value(f64::from((SPLIT_MAX * 100.0).round()))
-                        .aria_orientation(Orientation::Horizontal)
-                        .track_focus(&focus)
-                        .border_1()
-                        .border_color(transparent_black())
-                        .focus_ring(cx)
-                        .on_key_down(move |event, window, cx| {
-                            let next = match event.keystroke.key.as_str() {
-                                "left" => split_ratio - 0.05,
-                                "right" => split_ratio + 0.05,
-                                "home" => SPLIT_MIN,
-                                "end" => SPLIT_MAX,
-                                _ => return,
-                            }
-                            .clamp(SPLIT_MIN, SPLIT_MAX);
-                            cx.stop_propagation();
-                            if (next - split_ratio).abs() > f32::EPSILON
-                                && let Some(handler) = &key_handler
-                            {
-                                handler(next, window, cx);
-                            }
-                        })
+                .role(Role::Splitter)
+                .aria_label(label)
+                .aria_numeric_value(f64::from((split_ratio * 100.0).round()))
+                .aria_min_numeric_value(f64::from((SPLIT_MIN * 100.0).round()))
+                .aria_max_numeric_value(f64::from((SPLIT_MAX * 100.0).round()))
+                .aria_orientation(Orientation::Horizontal)
+                .track_focus(&focus)
+                .border_1()
+                .border_color(transparent_black())
+                .focus_ring(cx)
+                .on_key_down(move |event, window, cx| {
+                    let next = match event.keystroke.key.as_str() {
+                        "left" => split_ratio - 0.05,
+                        "right" => split_ratio + 0.05,
+                        "home" => SPLIT_MIN,
+                        "end" => SPLIT_MAX,
+                        _ => return,
+                    }
+                    .clamp(SPLIT_MIN, SPLIT_MAX);
+                    cx.stop_propagation();
+                    if (next - split_ratio).abs() > f32::EPSILON {
+                        on_change(next, window, cx);
+                    }
                 })
-        });
-    handle.into_any_element()
+        })
+        .child(
+            div()
+                .w(hairline)
+                .h_full()
+                .bg(line)
+                .debug_selector(|| "diff-divider-line".to_owned()),
+        )
+        .into_any_element()
+}
+
+/// Whether a row's measured bounds move the divider; rows differ only in height and place down the list.
+pub(super) fn moves_divider(kept: Bounds<Pixels>, row: Bounds<Pixels>) -> bool {
+    kept.origin.x != row.origin.x || kept.size.width != row.size.width
 }
 
 /// A pointer position as the old pane's share of the measured split content.
@@ -123,4 +144,26 @@ pub(super) fn ratio_at(x: Pixels, bounds: Bounds<Pixels>, divider_width: Pixels)
 /// Text the splitter exposes to assistive technology.
 pub(super) fn label(cx: &App) -> SharedString {
     i18n::text(cx, "git.diff.divider", &[])
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::{bounds, point, px, size};
+
+    use super::moves_divider;
+
+    #[test]
+    fn only_a_rows_left_edge_or_width_moves_the_divider() {
+        let kept = bounds(point(px(10.), px(0.)), size(px(300.), px(20.)));
+        let lower = bounds(point(px(10.), px(40.)), size(px(300.), px(24.)));
+        assert!(!moves_divider(kept, lower), "another row down the list");
+        assert!(moves_divider(
+            kept,
+            bounds(point(px(12.), px(0.)), size(px(300.), px(20.)))
+        ));
+        assert!(moves_divider(
+            kept,
+            bounds(point(px(10.), px(0.)), size(px(280.), px(20.)))
+        ));
+    }
 }

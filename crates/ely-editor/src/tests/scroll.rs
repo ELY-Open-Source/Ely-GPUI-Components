@@ -382,3 +382,83 @@ fn a_gutter_column_moves_unwrapped_text_where_wrapped_text_starts(cx: &mut TestA
         "both modes start the text past the column"
     );
 }
+
+#[gpui::test]
+fn an_edit_that_brings_a_hint_onto_a_long_line_widens_the_view(cx: &mut TestAppContext) {
+    let long = "x".repeat(40);
+    let (_view, editor, cx) = boxed(format!("\n{long}\n"), cx);
+    let draw = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+    };
+    editor.update(cx, |editor, cx| {
+        let hint = crate::InlayHint {
+            offset: 0,
+            text: "h".repeat(200).into(),
+        };
+        editor.set_inlay_hints(vec![hint], cx);
+    });
+    draw(cx);
+    let before = editor.read_with(cx, |editor, _| editor.content_width());
+    editor.update(cx, |editor, cx| editor.edit([(0..1, String::new())], cx));
+    draw(cx);
+    let after = editor.read_with(cx, |editor, _| editor.content_width());
+    assert!(after > before, "{after:?} <= {before:?}");
+}
+
+/// A column a quarter pixel past a whole width.
+struct QuarterColumn;
+
+impl crate::GutterColumn for QuarterColumn {
+    fn width(&self, _: Pixels, _: Pixels, _: &Window, _: &gpui::App) -> Pixels {
+        px(40.25)
+    }
+
+    fn render(
+        &self,
+        _: Option<usize>,
+        width: Pixels,
+        _: Pixels,
+        _: Pixels,
+        _: &Window,
+        _: &gpui::App,
+    ) -> gpui::AnyElement {
+        gpui::div().w(width).h_full().into_any_element()
+    }
+}
+
+#[gpui::test]
+fn a_row_wider_only_before_snapping_scrolls_down_on_a_sideways_wheel(cx: &mut TestAppContext) {
+    let mut lines = vec!["short".to_string(); 80];
+    lines[0] = "x".repeat(40);
+    let (view, editor, cx) = boxed(lines.join("\n"), cx);
+    editor.update(cx, |editor, cx| {
+        let column: Box<dyn crate::GutterColumn> = Box::new(QuarterColumn);
+        editor.set_gutter_column(Some(column), cx);
+    });
+    draw(cx);
+    let width = f32::from(editor.read_with(cx, |editor, _| editor.content_width()));
+    let fraction = width - width.floor();
+    assert!(fraction > 0.0 && fraction < 0.5, "{width}");
+    let handle = editor.read_with(cx, |editor, _| editor.scroll_handle());
+    let shown = handle.bounds().size.width;
+    view.update(cx, |view, cx| {
+        view.width += px(width.floor()) - shown;
+        cx.notify();
+    });
+    draw(cx);
+    assert_eq!(handle.bounds().size.width, px(width.floor()));
+    assert_eq!(
+        handle.max_offset().x,
+        Pixels::ZERO,
+        "nothing to scroll sideways"
+    );
+    cx.simulate_event(gpui::ScrollEvent {
+        position: handle.bounds().center(),
+        delta: gpui::ScrollDelta::Pixels(point(-px(60.0), Pixels::ZERO)),
+        ..Default::default()
+    });
+    draw(cx);
+    assert!(handle.offset().y < Pixels::ZERO, "the wheel scrolled down");
+}

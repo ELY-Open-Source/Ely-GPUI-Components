@@ -465,3 +465,56 @@ fn a_standalone_run_head_picks_its_commit_on_click(cx: &mut TestAppContext) {
     settle(cx);
     assert_eq!(picked.borrow().as_slice(), ["a1"]);
 }
+
+#[gpui::test]
+fn line_breaks_in_attribution_draw_on_one_line(cx: &mut TestAppContext) {
+    let mut broken = blame("Ada\nLovelace", "first\nsecond", 1_700_000_000);
+    broken.when = "to\nday".into();
+    broken.timestamp = None;
+    let view = BlameView::sparse(
+        "blame",
+        "one\ntwo",
+        [Some(0), Some(1)],
+        [broken, blame("Bob", "Second", 1_700_000_000)],
+    )
+    .layout(
+        BlameLayout::new()
+            .columns([BlameColumn::Author, BlameColumn::Date, BlameColumn::Subject])
+            .author(BlameAuthor::Name)
+            .subject_width(BlameWidth::Full),
+    );
+    let (_editor, cx) = shown(cx, "one\ntwo", view);
+    let broken = cx
+        .debug_bounds("blame-view-subject-0")
+        .expect("the broken subject draws");
+    let plain = cx
+        .debug_bounds("blame-view-subject-1")
+        .expect("the plain subject draws");
+    assert_eq!(broken.size.height, plain.size.height);
+}
+
+#[gpui::test]
+fn a_head_with_nothing_to_name_it_is_not_a_button(cx: &mut TestAppContext) {
+    let mut empty = blame("", "", 1_700_000_000);
+    empty.commit = "".into();
+    empty.when = "".into();
+    empty.timestamp = None;
+    empty.avatar = Some("https://example.invalid/a.png".into());
+    let picked = Rc::new(RefCell::new(false));
+    let pick = picked.clone();
+    let view = BlameView::sparse("blame", "one", [Some(0)], [empty])
+        .layout(
+            BlameLayout::new()
+                .columns([BlameColumn::Author])
+                .author(BlameAuthor::Avatar),
+        )
+        .on_commit(move |_, _, _| *pick.borrow_mut() = true);
+    let (_editor, cx) = shown(cx, "one", view);
+    assert!(
+        cx.debug_bounds("blame-view-author-0").is_some(),
+        "the avatar draws"
+    );
+    let at = cx.debug_bounds("blame-view-0").expect("the head draws");
+    cx.simulate_click(at.center(), Modifiers::none());
+    assert!(!*picked.borrow(), "a nameless head picks nothing");
+}

@@ -497,7 +497,8 @@ impl Render for CodeEditor {
         .track_scroll(&self.scroll)
         .size_full();
         // Only rows wider than the view scroll sideways; else a sideways wheel scrolls down, as before.
-        let sideways = !wrap && self.content_width() > self.scroll_handle().bounds().size.width;
+        let view = self.scroll_handle().bounds().size.width;
+        let sideways = !wrap && self.sideways_range(view, window) > Pixels::ZERO;
         let list = match sideways {
             false => list,
             true => list

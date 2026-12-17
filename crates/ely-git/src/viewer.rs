@@ -1,6 +1,8 @@
 use std::ops::Range;
 use std::rc::Rc;
 
+mod options;
+
 use ely_editor::fold_marker;
 use gpui::{
     AnyElement, App, DragMoveEvent, ElementId, FontWeight, InteractiveElement, IntoElement,
@@ -105,227 +107,6 @@ pub struct DiffViewer {
     line_height: Option<f32>,
 }
 
-impl DiffViewer {
-    /// Views the change in `path` from `old` to `new`.
-    pub fn new(
-        id: impl Into<ElementId>,
-        path: impl Into<SharedString>,
-        old: &str,
-        new: &str,
-    ) -> Self {
-        let path: SharedString = path.into();
-        Self {
-            id: id.into(),
-            syntax: syntax_of(&path),
-            path,
-            stretches: Rc::new(diff(old, new, CONTEXT)),
-            stat: super::diff::stat(old, new),
-            layout: DiffLayout::Unified,
-            split_ratio: 0.5,
-            open: Vec::new(),
-            on_open: None,
-            on_close: None,
-            on_layout: None,
-            on_split_ratio_change: None,
-            headless: false,
-            selected: Rc::default(),
-            on_line: None,
-            hunk_action: None,
-            no_newline_note: true,
-            fold_controls: true,
-            code_folds: false,
-            folded_code: Vec::new(),
-            on_code_fold: None,
-            hunk_headers: true,
-            gutter_strip: false,
-            find: Rc::default(),
-            font_family: None,
-            font_size: None,
-            font_weight: None,
-            line_height: None,
-        }
-    }
-
-    /// Stretches made elsewhere, such as from Git's own diff.
-    pub fn from_stretches(
-        id: impl Into<ElementId>,
-        path: impl Into<SharedString>,
-        stretches: Rc<Vec<Stretch>>,
-    ) -> Self {
-        let stat = stretches
-            .iter()
-            .filter_map(|stretch| match stretch {
-                Stretch::Hunk { lines, .. } => Some(lines),
-                Stretch::Folded(_) => None,
-            })
-            .flatten()
-            .fold((0, 0), |(added, removed), line| match line.kind {
-                LineKind::Added => (added + 1, removed),
-                LineKind::Removed => (added, removed + 1),
-                LineKind::Same => (added, removed),
-            });
-        Self {
-            stretches,
-            stat,
-            ..Self::new(id, path, "", "")
-        }
-    }
-
-    /// Changed lines shown as picked.
-    pub fn selected(mut self, places: impl IntoIterator<Item = Place>) -> Self {
-        self.selected = Rc::new(places.into_iter().collect());
-        self
-    }
-
-    /// Makes changed lines pressable; true when Shift was held.
-    pub fn on_line(
-        mut self,
-        handler: impl Fn(Place, bool, &mut Window, &mut App) + 'static,
-    ) -> Self {
-        self.on_line = Some(Rc::new(handler));
-        self
-    }
-
-    /// A button on each hunk header, given its place.
-    pub fn hunk_action(
-        mut self,
-        label: impl Into<SharedString>,
-        handler: impl Fn(usize, &mut Window, &mut App) + 'static,
-    ) -> Self {
-        self.hunk_action = Some((label.into(), Rc::new(handler)));
-        self
-    }
-
-    /// Leaves header, path, counts and layout to the owner.
-    pub fn headless(mut self) -> Self {
-        self.headless = true;
-        self
-    }
-
-    /// How its lines lay out.
-    pub fn layout(mut self, layout: DiffLayout) -> Self {
-        self.layout = layout;
-        self
-    }
-
-    /// The font for this viewer's text, without changing the theme.
-    pub fn font_family(mut self, family: impl Into<SharedString>) -> Self {
-        self.font_family = Some(family.into());
-        self
-    }
-
-    /// Text size in pixels; otherwise the theme's extra-small text size.
-    pub fn font_size(mut self, size: f32) -> Self {
-        self.font_size = positive(size, "font size");
-        self
-    }
-
-    /// The base text weight, retaining semantic syntax highlights.
-    pub fn font_weight(mut self, weight: FontWeight) -> Self {
-        self.font_weight = Some(weight);
-        self
-    }
-
-    /// Row height as a multiple of the text size; otherwise the theme's leading.
-    pub fn line_height(mut self, multiplier: f32) -> Self {
-        self.line_height = positive(multiplier, "line height");
-        self
-    }
-
-    /// Whether to show the "no newline" note after a line without a trailing line end; on by default.
-    pub fn no_newline_note(mut self, show: bool) -> Self {
-        self.no_newline_note = show;
-        self
-    }
-
-    /// Whether folded stretches keep their fold rows and controls; off expands every stretch; on by default.
-    pub fn fold_controls(mut self, show: bool) -> Self {
-        self.fold_controls = show;
-        self
-    }
-
-    /// Whether hunk headers (`@@ … @@`) and any `hunk_action` button on them draw; on by default.
-    pub fn hunk_headers(mut self, show: bool) -> Self {
-        self.hunk_headers = show;
-        self
-    }
-
-    /// Whether indentation code blocks show gutter fold controls and hide folded lines; off by default.
-    pub fn code_folds(mut self, show: bool) -> Self {
-        self.code_folds = show;
-        self
-    }
-
-    /// Code block headers shown folded, by side and 1-based line.
-    pub fn folded_code(mut self, folds: impl IntoIterator<Item = (DiffSide, usize)>) -> Self {
-        self.folded_code = folds.into_iter().collect();
-        self
-    }
-
-    /// Runs with the side and 1-based header line when a code-block fold control is pressed.
-    pub fn on_code_fold(
-        mut self,
-        handler: impl Fn(DiffSide, usize, &mut Window, &mut App) + 'static,
-    ) -> Self {
-        self.on_code_fold = Some(Rc::new(handler));
-        self
-    }
-
-    /// Whether line-number gutter cells draw on the theme's sunken strip; off by default.
-    pub fn gutter_strip(mut self, show: bool) -> Self {
-        self.gutter_strip = show;
-        self
-    }
-
-    /// Search hits to wash on matching drawn lines (folded hits wait until opened; `current` layers over other hits; invalid ranges are logged and skipped).
-    pub fn find_spans(mut self, spans: Vec<FindSpan>) -> Self {
-        self.find = Rc::new(spans);
-        self
-    }
-
-    /// Folded stretches shown in full, by their place.
-    pub fn open(mut self, stretches: impl IntoIterator<Item = usize>) -> Self {
-        self.open = stretches.into_iter().collect();
-        self
-    }
-
-    /// Runs with the place of a folded stretch pressed open.
-    pub fn on_open(mut self, handler: impl Fn(usize, &mut Window, &mut App) + 'static) -> Self {
-        self.on_open = Some(Rc::new(handler));
-        self
-    }
-
-    /// Runs with the place of an opened stretch pressed closed; its control stays above the lines it shows.
-    pub fn on_close(mut self, handler: impl Fn(usize, &mut Window, &mut App) + 'static) -> Self {
-        self.on_close = Some(Rc::new(handler));
-        self
-    }
-
-    /// Runs with the layout picked.
-    pub fn on_layout(
-        mut self,
-        handler: impl Fn(DiffLayout, &mut Window, &mut App) + 'static,
-    ) -> Self {
-        self.on_layout = Some(Rc::new(handler));
-        self
-    }
-
-    /// The old pane's share of the split width, clamped to 0.2..0.8; non-finite values log and keep 0.5.
-    pub fn split_ratio(mut self, ratio: f32) -> Self {
-        self.split_ratio = split::ratio(ratio);
-        self
-    }
-
-    /// Runs with the new old-pane share when the split divider is dragged; clamped to 0.2..0.8.
-    pub fn on_split_ratio_change(
-        mut self,
-        handler: impl Fn(f32, &mut Window, &mut App) + 'static,
-    ) -> Self {
-        self.on_split_ratio_change = Some(Rc::new(handler));
-        self
-    }
-}
-
 /// A folded stretch's size, as the viewer says it.
 fn unchanged(cx: &App, count: usize) -> SharedString {
     i18n::text(
@@ -404,17 +185,17 @@ impl RenderOnce for DiffViewer {
         });
         let drag_owner = split_bounds.entity_id();
         let draggable = self.on_split_ratio_change.is_some();
-        let split = self.layout == DiffLayout::Split;
-        let first_divider = rows
-            .iter()
-            .position(|row| matches!(row, Shown::Pair(..) | Shown::Note { .. }));
+        // A divider stands only while some shown row splits in two.
+        let divided = self.layout == DiffLayout::Split
+            && rows
+                .iter()
+                .any(|row| matches!(row, Shown::Pair(..) | Shown::Note { .. }));
         let focus = tab_stop(
             (self.id.clone(), "split-focus").into(),
-            draggable && split && first_divider.is_some(),
+            draggable && divided,
             window,
             cx,
         );
-        let key_handler = self.on_split_ratio_change.clone();
         let measure_bounds = split_bounds.clone();
         let theme = cx.theme();
         let divider_width = theme.icon_size(IconSize::Xs).to_pixels(window.rem_size());
@@ -525,10 +306,15 @@ impl RenderOnce for DiffViewer {
                         .text_color(colors.fg_subtle)
                         .children(value.map(|value| value.to_string()))
                 };
-                let gutter = |at: String| {
+                // A pickable split side adds its own border inside the row's; the strip reaches past both.
+                let gutter = |at: String, nested: bool| {
                     let gutter = div().flex_none().self_stretch();
+                    let reach = if nested { hairline * 2.0 } else { hairline };
                     let gutter = if gutter_strip {
-                        gutter.mt(-hairline).mb(-hairline)
+                        gutter
+                            .mt(-reach)
+                            .mb(-reach)
+                            .when(nested, |gutter| gutter.ml(-hairline))
                     } else {
                         gutter
                     };
@@ -698,6 +484,8 @@ impl RenderOnce for DiffViewer {
                         |(_, line)| washes(line.kind, &colors),
                     );
                     let own = ElementId::from(SharedString::from(at.to_string()));
+                    let nested = on_line.is_some()
+                        && line.is_some_and(|(_, line)| line.kind != LineKind::Same);
                     let marker = fold
                         .filter(|(_, _, folded)| *folded)
                         .map(|(side, line, _)| folded_marker(side, line, cx));
@@ -713,7 +501,7 @@ impl RenderOnce for DiffViewer {
                         .when(!gutter_strip, |side| side.overflow_hidden())
                         .when_some(wash, |side, wash| side.bg(wash))
                         .child(
-                            gutter(at.to_string())
+                            gutter(at.to_string(), nested)
                                 .child(number(shown))
                                 .when_some(fold, |gutter, (fold_side, line, folded)| {
                                     gutter.child(fold_control(fold_side, line, folded, cx))
@@ -757,29 +545,12 @@ impl RenderOnce for DiffViewer {
                         None => element.id(own).into_any_element(),
                     }
                 };
-                let divider = |ix: usize| -> AnyElement {
-                    split::divider_handle(
-                        split::DividerSpec {
-                            id: &id,
-                            ix,
-                            split_ratio,
-                            label: &split_label,
-                            hover: colors.hover.opacity(0.5),
-                            divider_width,
-                            draggable,
-                            focusable: draggable && Some(ix) == first_divider,
-                            focus: &focus,
-                            drag_owner,
-                            key_handler: key_handler.clone(),
-                        },
-                        cx,
-                    )
-                };
+                let divider = |ix: usize| split::divider_gap(&id, ix, divider_width);
                 let divide = || -> AnyElement {
                     let split_bounds = measure_bounds.clone();
                     canvas(
                         move |bounds, window, cx| {
-                            if split_bounds.read(cx).row != bounds {
+                            if split::moves_divider(split_bounds.read(cx).row, bounds) {
                                 split_bounds.update(cx, |split, cx| {
                                     split.row = bounds;
                                     cx.notify();
@@ -844,7 +615,7 @@ impl RenderOnce for DiffViewer {
                                     .when_some(wash, |row, wash| row.bg(wash));
                                 pick(row, ElementId::from(ix), *place, line, cx)
                                     .child(
-                                        gutter(ix.to_string())
+                                        gutter(ix.to_string(), false)
                                             .child(number(line.old))
                                             .child(number(line.new))
                                             .when(folds.is_some(), |gutter| {
@@ -898,12 +669,9 @@ impl RenderOnce for DiffViewer {
                                 let right_fold = right
                                     .as_ref()
                                     .and_then(|(_, line)| fold_target(None, line.new));
-                                let left_fold = if right_fold.is_none() {
-                                    left.as_ref()
-                                        .and_then(|(_, line)| fold_target(line.old, None))
-                                } else {
-                                    None
-                                };
+                                let left_fold = left
+                                    .as_ref()
+                                    .and_then(|(_, line)| fold_target(line.old, None));
                                 row.id(ix)
                                     .when(gutter_strip, |row| row.pl_0())
                                     .child(
@@ -985,7 +753,7 @@ impl RenderOnce for DiffViewer {
                                 .when(gutter_strip, |row| row.pl_0())
                                 .gap_2()
                                 .child(
-                                    gutter(ix.to_string())
+                                    gutter(ix.to_string(), false)
                                         .child(number(None))
                                         .child(number(None))
                                         .when(folds.is_some(), |gutter| {
@@ -1039,7 +807,7 @@ impl RenderOnce for DiffViewer {
         )
         .track_scroll(&scroll)
         .size_full();
-        let line_left = split
+        let line_left = divided
             .then(|| {
                 let state = split_bounds.read(cx);
                 let row = state.row;
@@ -1070,7 +838,7 @@ impl RenderOnce for DiffViewer {
         div()
             .id((self.id.clone(), "split-surface"))
             .on_drag_move(move |event: &DragMoveEvent<SplitDrag>, window, cx| {
-                if !split || event.drag(cx).owner != drag_owner {
+                if !divided || event.drag(cx).owner != drag_owner {
                     return;
                 }
                 let Some(on_change) = &drag_handler else {
@@ -1130,62 +898,23 @@ impl RenderOnce for DiffViewer {
                     )
                     .child(area_canvas)
                     .when_some(line_left, |view, left| {
-                        view.child(
-                            div()
-                                .absolute()
-                                .top_0()
-                                .bottom_0()
-                                .left(left)
-                                .w(divider_width)
-                                .flex()
-                                .justify_center()
-                                .child(
-                                    div()
-                                        .w(hairline)
-                                        .h_full()
-                                        .bg(colors.border)
-                                        .debug_selector(|| "diff-divider-line".to_owned()),
-                                ),
-                        )
+                        view.child(split::splitter(
+                            split::Splitter {
+                                id: &self.id,
+                                left,
+                                split_ratio,
+                                label: split_label,
+                                hover: colors.hover.opacity(0.5),
+                                line: colors.border,
+                                hairline,
+                                divider_width,
+                                focus: draggable.then_some(focus),
+                                drag_owner,
+                                on_change: self.on_split_ratio_change,
+                            },
+                            cx,
+                        ))
                     }),
             )
-    }
-}
-
-/// A size or multiplier a host gave, if it is above zero and its square finite; otherwise an error names it.
-fn positive(value: f32, what: &'static str) -> Option<f32> {
-    // A finite square keeps any size times any leading finite.
-    if value > 0.0 && (value * value).is_finite() {
-        return Some(value);
-    }
-    log::error!("diff viewer: {what} {value} is not above zero or is too large; the default stays");
-    None
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn split_ratio_is_clamped_and_non_finite_keeps_the_middle() {
-        let viewer =
-            |ratio| super::DiffViewer::new("ratio", "a.txt", "a\n", "b\n").split_ratio(ratio);
-        assert_eq!(viewer(0.0).split_ratio, 0.2);
-        assert_eq!(viewer(0.7).split_ratio, 0.7);
-        assert_eq!(viewer(1.0).split_ratio, 0.8);
-        assert_eq!(viewer(f32::NAN).split_ratio, 0.5);
-        assert_eq!(viewer(f32::INFINITY).split_ratio, 0.5);
-    }
-
-    #[test]
-    fn stretches_made_elsewhere_count_their_lines() {
-        let stretches = std::rc::Rc::new(super::diff("a\nb\nc\n", "a\nx\ny\nc\n", 1));
-        let viewer = super::DiffViewer::from_stretches("counted", "a.txt", stretches);
-        assert_eq!(viewer.stat, (2, 1));
-    }
-
-    #[test]
-    fn gutter_strip_is_opt_in() {
-        let viewer = super::DiffViewer::new("gutter", "a.txt", "", "");
-        assert!(!viewer.gutter_strip);
-        assert!(viewer.gutter_strip(true).gutter_strip);
     }
 }

@@ -476,11 +476,15 @@ impl GutterColumn for BlameView {
             _ => Vec::new(),
         };
         let pressed = match (head, blame, &self.on_commit) {
-            (true, Some(blame), Some(pick)) if !self.layout.columns.is_empty() => {
-                Some((pick.clone(), blame.commit.clone(), blame_label(blame)))
-            }
+            (true, Some(blame), Some(pick)) if !self.layout.columns.is_empty() => Some((
+                pick.clone(),
+                blame.commit.clone(),
+                blame_label(blame, self.layout.time, cell, cx),
+            )),
             _ => None,
-        };
+        }
+        // A head with nothing to name it by stays plain text.
+        .filter(|(_, _, said)| !said.is_empty());
         let root = base.children(cells);
         match pressed {
             Some((pick, commit, said)) => root
@@ -596,8 +600,8 @@ impl RenderOnce for BlameView {
                             .line_height(relative(LEADING));
                         let gutter = match blame.clone().filter(|_| head) {
                             Some(blame) => {
-                                let said = blame_label(&blame);
-                                let pick = on_commit.clone();
+                                let said = blame_label(&blame, layout.time, cell, &*cx);
+                                let pick = on_commit.clone().filter(|_| !said.is_empty());
                                 let commit = blame.commit.clone();
                                 let cells = BlameCells::new(
                                     &id, line, &layout, &metrics, cell, window, &*cx,

@@ -32,6 +32,7 @@ struct Display {
     layout: DiffLayout,
     ratio: f32,
     gutter_strip: bool,
+    pickable: bool,
     notes: Option<bool>,
     controls: Option<bool>,
     headers: Option<bool>,
@@ -46,6 +47,7 @@ impl Display {
             layout: DiffLayout::Unified,
             ratio: 0.5,
             gutter_strip: false,
+            pickable: false,
             notes: None,
             controls: None,
             headers: None,
@@ -69,6 +71,7 @@ impl Render for Display {
                     })
                 })
                 .gutter_strip(self.gutter_strip)
+                .when(self.pickable, |viewer| viewer.on_line(|_, _, _, _| {}))
                 .when_some(self.notes, DiffViewer::no_newline_note)
                 .when_some(self.controls, DiffViewer::fold_controls)
                 .when_some(self.headers, DiffViewer::hunk_headers)
@@ -519,4 +522,85 @@ fn a_size_and_leading_set_the_row_height(cx: &mut TestAppContext) {
         "20 px at 1.0 and 10 px at 2.0 make one row height"
     );
     assert!(heights[2] < heights[0], "{heights:?}");
+}
+
+#[gpui::test]
+fn the_splitter_takes_keys_after_its_first_row_scrolls_away(cx: &mut TestAppContext) {
+    let old: String = (1..=400).map(|line| format!("old {line}\n")).collect();
+    let new: String = (1..=400).map(|line| format!("new {line}\n")).collect();
+    let mut display = Display::new(old, new);
+    display.layout = DiffLayout::Split;
+    let (view, cx) = start(cx, display);
+    settle(cx);
+    let area = cx
+        .debug_bounds("diff-split-area")
+        .expect("split area draws");
+    cx.simulate_event(gpui::ScrollEvent {
+        position: area.center(),
+        delta: gpui::ScrollDelta::Pixels(point(px(0.0), -px(4000.0))),
+        modifiers: Modifiers::none(),
+        touch_phase: gpui::TouchPhase::Moved,
+        ..Default::default()
+    });
+    settle(cx);
+    assert!(
+        cx.debug_bounds("diff-divider-1").is_none(),
+        "the first row scrolled away"
+    );
+    let splitter = cx.debug_bounds("diff-splitter").expect("splitter draws");
+    cx.simulate_click(splitter.center(), Modifiers::none());
+    settle(cx);
+    cx.simulate_keystrokes("right");
+    settle(cx);
+    assert_eq!(view.read_with(cx, |display, _| display.ratio), 0.55);
+}
+
+#[gpui::test]
+fn pickable_split_lines_keep_their_gutter_strip_unbroken(cx: &mut TestAppContext) {
+    let mut display = Display::new("a\nb\nc\nd\n".to_owned(), "a\nx\ny\nd\n".to_owned());
+    display.layout = DiffLayout::Split;
+    display.gutter_strip = true;
+    display.pickable = true;
+    let (_view, cx) = start(cx, display);
+    settle(cx);
+    for side in ["left", "right"] {
+        let gutters: Vec<_> = (0..12)
+            .filter_map(|ix| {
+                let selector: &'static str =
+                    Box::leak(format!("diff-gutter-{side}-{ix}").into_boxed_str());
+                cx.debug_bounds(selector)
+            })
+            .collect();
+        assert!(gutters.len() >= 4, "{side}: {gutters:?}");
+        for pair in gutters.windows(2) {
+            assert!(
+                pair[1].origin.y <= pair[0].origin.y + pair[0].size.height,
+                "pickable split gutters touch: {pair:?}"
+            );
+            assert_eq!(pair[0].origin.x, pair[1].origin.x, "one strip column");
+        }
+    }
+}
+
+#[gpui::test]
+fn closing_the_last_split_rows_takes_the_splitter_away(cx: &mut TestAppContext) {
+    let mut display = Display::new("a\nb\n".to_owned(), "a\nb\n".to_owned());
+    display.layout = DiffLayout::Split;
+    display.opened = vec![0];
+    let (view, cx) = start(cx, display);
+    settle(cx);
+    assert!(
+        cx.debug_bounds("diff-splitter").is_some(),
+        "open rows split"
+    );
+    view.update(cx, |display, cx| {
+        display.opened.clear();
+        cx.notify();
+    });
+    settle(cx);
+    assert!(cx.debug_bounds("diff-fold-0").is_some());
+    assert!(
+        cx.debug_bounds("diff-splitter").is_none(),
+        "no split row is left"
+    );
 }

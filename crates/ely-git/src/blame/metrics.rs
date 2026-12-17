@@ -15,14 +15,34 @@ use crate::{
 
 use super::{Blame, BlameAlignment, BlameAuthor, BlameColumn, BlameLayout, BlameTime, BlameWidth};
 
-/// The accessible name of a blame's populated parts.
-pub(super) fn blame_label(blame: &Blame) -> SharedString {
-    [&blame.author, &blame.when, &blame.subject]
-        .into_iter()
-        .filter(|part| !part.is_empty())
-        .map(|part| part.as_ref())
-        .collect::<Vec<&str>>()
-        .join(", ")
+/// The accessible name of a blame's populated parts, the date as its cell shows it; the commit when none has text.
+pub(super) fn blame_label(
+    blame: &Blame,
+    time: BlameTime,
+    cell: BlameCellMetrics,
+    cx: &App,
+) -> SharedString {
+    let said = [
+        blame.author.clone(),
+        date_text(blame, time, cell.now, cx),
+        blame.subject.clone(),
+    ]
+    .iter()
+    .map(|part| one_line(part).trim().to_string())
+    .filter(|part| !part.is_empty())
+    .collect::<Vec<_>>()
+    .join(", ");
+    match said.is_empty() {
+        true => one_line(&blame.commit).trim().to_string().into(),
+        false => said.into(),
+    }
+}
+
+/// A part as one shaped line: control characters, line breaks among them, become spaces.
+fn one_line(text: &str) -> SharedString {
+    text.chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect::<String>()
         .into()
 }
 
@@ -135,6 +155,7 @@ fn text_width(
     if text.is_empty() {
         return Pixels::ZERO;
     }
+    let text = one_line(text);
     let mut face = font(cx.theme().font_family.clone());
     face.weight = weight;
     let run = TextRun {
@@ -147,12 +168,7 @@ fn text_width(
     };
     window
         .text_system()
-        .shape_line(
-            SharedString::from(text.to_string()),
-            cell.text_size,
-            &[run],
-            None,
-        )
+        .shape_line(text, cell.text_size, &[run], None)
         .width
         + cell.advance * 0.1
 }
@@ -292,7 +308,7 @@ impl<'a> BlameCells<'a> {
                     .whitespace_nowrap()
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(colors.fg)
-                    .child(Ellipsis::new(blame.author.clone()))
+                    .child(Ellipsis::new(one_line(&blame.author)))
                     .into_any_element(),
                 BlameAuthor::Avatar => cell.child(self.avatar(blame)).into_any_element(),
                 BlameAuthor::AvatarAndName => cell
@@ -305,24 +321,24 @@ impl<'a> BlameCells<'a> {
                             .whitespace_nowrap()
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(colors.fg)
-                            .child(Ellipsis::new(blame.author.clone())),
+                            .child(Ellipsis::new(one_line(&blame.author))),
                     )
                     .into_any_element(),
             },
             BlameColumn::Date => cell
                 .whitespace_nowrap()
                 .text_color(colors.fg_subtle)
-                .child(Ellipsis::new(date_text(
+                .child(Ellipsis::new(one_line(&date_text(
                     blame,
                     self.layout.time,
                     self.cell.now,
                     self.cx,
-                )))
+                ))))
                 .into_any_element(),
             BlameColumn::Subject => cell
                 .whitespace_nowrap()
                 .text_color(colors.fg_muted)
-                .child(Ellipsis::new(blame.subject.clone()))
+                .child(Ellipsis::new(one_line(&blame.subject)))
                 .into_any_element(),
         }
     }
@@ -337,5 +353,62 @@ impl<'a> BlameCells<'a> {
             Some(source) => avatar.image(source.clone()),
             None => avatar,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::{TestAppContext, px};
+
+    use super::{BlameCellMetrics, blame_label, one_line};
+    use crate::{Blame, BlameTime, theme::Theme};
+
+    #[test]
+    fn line_breaks_and_controls_become_spaces() {
+        assert_eq!(
+            one_line("first\nsecond\r\tthird").as_ref(),
+            "first second  third"
+        );
+        assert_eq!(one_line("plain").as_ref(), "plain");
+    }
+
+    #[gpui::test]
+    fn a_blame_with_only_a_date_names_its_button_by_the_date(cx: &mut TestAppContext) {
+        cx.update(Theme::init);
+        let blame = Blame {
+            commit: "a1".into(),
+            author: "".into(),
+            when: "".into(),
+            subject: "".into(),
+            age: 0.0,
+            avatar: None,
+            timestamp: Some(jiff::Timestamp::from_second(1_700_000_000).expect("in range")),
+            offset_minutes: 0,
+        };
+        let said = cx.update(|cx| {
+            let cell = BlameCellMetrics::new(px(8.0), px(16.0), cx);
+            blame_label(&blame, BlameTime::Absolute, cell, cx)
+        });
+        assert_eq!(said.as_ref(), "2023-11-14");
+    }
+
+    #[gpui::test]
+    fn a_blame_with_no_text_names_its_button_by_the_commit(cx: &mut TestAppContext) {
+        cx.update(Theme::init);
+        let blame = Blame {
+            commit: "a1b2c3".into(),
+            author: " ".into(),
+            when: "".into(),
+            subject: "\n".into(),
+            age: 0.0,
+            avatar: None,
+            timestamp: None,
+            offset_minutes: 0,
+        };
+        let said = cx.update(|cx| {
+            let cell = BlameCellMetrics::new(px(8.0), px(16.0), cx);
+            blame_label(&blame, BlameTime::Absolute, cell, cx)
+        });
+        assert_eq!(said.as_ref(), "a1b2c3");
     }
 }

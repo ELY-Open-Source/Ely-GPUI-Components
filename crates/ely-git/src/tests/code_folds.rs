@@ -216,3 +216,42 @@ fn a_fold_control_sits_inside_the_gutter_strip(cx: &mut TestAppContext) {
         "split"
     );
 }
+
+struct FoldedOld(Rc<RefCell<Clicks>>);
+
+impl Render for FoldedOld {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let clicks = self.0.clone();
+        div().w(px(760.0)).h(px(360.0)).child(
+            DiffViewer::new("folded-old", "schema.sql", OLD, NEW)
+                .headless()
+                .layout(DiffLayout::Split)
+                .code_folds(true)
+                .folded_code(vec![(DiffSide::Old, 1)])
+                .on_code_fold(move |side, line, _, _| {
+                    clicks.borrow_mut().folds.push((side, line));
+                }),
+        )
+    }
+}
+
+#[gpui::test]
+fn a_folded_old_header_keeps_its_control_in_split(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    let clicks = Rc::new(RefCell::new(Clicks::default()));
+    let (_, cx) = cx.add_window_view({
+        let clicks = clicks.clone();
+        move |_, _| FoldedOld(clicks)
+    });
+    draw(cx);
+    let old = cx
+        .debug_bounds("diff-code-fold-old-1")
+        .expect("the old side's fold control draws");
+    let new = cx
+        .debug_bounds("diff-code-fold-new-1")
+        .expect("the new side's fold control draws");
+    assert!(old.right() < new.left(), "each sits on its own side");
+    cx.simulate_click(old.center(), gpui::Modifiers::none());
+    draw(cx);
+    assert_eq!(clicks.borrow().folds, [(DiffSide::Old, 1)]);
+}
