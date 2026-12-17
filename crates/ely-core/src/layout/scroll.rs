@@ -2,7 +2,7 @@ use std::{cell::Cell, rc::Rc};
 
 use gpui::{
     AnyElement, App, Axis, Bounds, Canvas, Div, ElementId, EmptyView, Entity, EntityId,
-    FocusHandle, HoverListenerMode, InteractiveElement, IntoElement, ParentElement, Pixels,
+    FocusHandle, HoverListenerMode, Hsla, InteractiveElement, IntoElement, ParentElement, Pixels,
     RenderOnce, ScrollHandle, StatefulInteractiveElement, StyleRefinement, Styled, Window, canvas,
     div, point, prelude::*,
 };
@@ -12,10 +12,12 @@ mod shown;
 mod source;
 #[cfg(test)]
 mod tests;
+mod thumb;
 
 use shown::{Activity, still, track_activity};
 pub use source::{ScrollModel, ScrollPlace, ScrollSource};
 use source::{follow, seen};
+use thumb::thumb_fills;
 
 use super::ScrollShadow;
 use crate::theme::ActiveTheme;
@@ -123,6 +125,7 @@ pub struct Scrollbar {
     shown: Shown,
     /// The area whose hover its track holds.
     area: Option<Entity<Activity>>,
+    surface: Option<Hsla>,
 }
 
 impl Scrollbar {
@@ -134,6 +137,7 @@ impl Scrollbar {
             axis,
             shown: Shown::Given(1.0),
             area: None,
+            surface: None,
         }
     }
 
@@ -157,7 +161,7 @@ impl Scrollbar {
         }
     }
 
-    /// Fades the thumb; 0 hides it.
+    /// Fades the thumb; 0 hides it, and below 1 it stands out less than [`Scrollbar::over`] promises.
     pub fn presence(mut self, presence: f32) -> Self {
         self.shown = Shown::Given(presence.clamp(0.0, 1.0));
         self
@@ -166,6 +170,12 @@ impl Scrollbar {
     /// Shows while scrolling or under the pointer, then fades.
     pub fn auto(mut self) -> Self {
         self.shown = Shown::Auto;
+        self
+    }
+
+    /// Draws a fully shown thumb at 3:1 at rest and 4.5:1 hovered or dragged on `surface`, the fill beneath it where the theme did not paint it, like a document's own page; its alpha is ignored. Unset, it holds that on the theme's ground, surface, sunken and overlay fills, or on the ground alone where those differ too much for one thumb.
+    pub fn over(mut self, surface: Hsla) -> Self {
+        self.surface = Some(surface);
         self
     }
 }
@@ -218,13 +228,13 @@ impl RenderOnce for Scrollbar {
         let start = travel * place.passed;
         let axis = self.axis;
         let handle = self.handle.clone();
-        let (idle, busy) = (theme.colors.fg.opacity(0.22), theme.colors.fg.opacity(0.42));
+        let (idle, busy) = thumb_fills(&theme.colors, self.surface);
         let thumb = div()
             .id("thumb")
             .debug_selector(|| "scrollbar-thumb".into())
             .absolute()
             .rounded_full()
-            .bg(idle)
+            .bg(if held { busy } else { idle })
             .hover(|style| style.bg(busy))
             .on_drag(
                 ThumbDrag {
@@ -321,6 +331,7 @@ pub struct ScrollArea {
     shadows: bool,
     vertical: bool,
     handle: Option<ScrollHandle>,
+    surface: Option<Hsla>,
     body: SmallVec<[AnyElement; 2]>,
 }
 
@@ -333,6 +344,7 @@ impl ScrollArea {
             shadows: false,
             vertical: false,
             handle: None,
+            surface: None,
             body: SmallVec::new(),
         }
     }
@@ -352,6 +364,12 @@ impl ScrollArea {
     /// Scrolls down only; content keeps the area's width.
     pub fn vertical(mut self) -> Self {
         self.vertical = true;
+        self
+    }
+
+    /// Draws its bars to stand out on `surface`, as [`Scrollbar::over`] does.
+    pub fn over(mut self, surface: Hsla) -> Self {
+        self.surface = Some(surface);
         self
     }
 }
@@ -377,6 +395,7 @@ impl RenderOnce for ScrollArea {
             Some(handle) => handle,
             None => state.read(cx).handle.clone(),
         };
+        let surface = self.surface;
         let presence = match cx.theme().scrollbars_shown {
             true => still(&state, cx),
             false => track_activity(&state, handle.offset(), window, cx),
@@ -430,13 +449,15 @@ impl RenderOnce for ScrollArea {
             .child(
                 Scrollbar::new("scrollbar-y", &handle, Axis::Vertical)
                     .presence(presence)
-                    .within(&state),
+                    .within(&state)
+                    .when_some(surface, Scrollbar::over),
             )
             .when(!self.vertical, |area| {
                 area.child(
                     Scrollbar::new("scrollbar-x", &handle, Axis::Horizontal)
                         .presence(presence)
-                        .within(&state),
+                        .within(&state)
+                        .when_some(surface, Scrollbar::over),
                 )
             })
     }

@@ -3923,6 +3923,7 @@ pub fn ely_core::layout::ScrollArea::extend(&mut self, impl core::iter::traits::
 pub fn ely_core::layout::ScrollArea::into_any_element(self) -> gpui::element::AnyElement
 pub fn ely_core::layout::ScrollArea::into_element(self) -> Self::Element
 pub fn ely_core::layout::ScrollArea::new(impl core::convert::Into<gpui::window::ElementId>) -> Self
+pub fn ely_core::layout::ScrollArea::over(self, gpui::color::Hsla) -> Self
 pub fn ely_core::layout::ScrollArea::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
 pub fn ely_core::layout::ScrollArea::shadows(self) -> Self
 pub fn ely_core::layout::ScrollArea::style(&mut self) -> &mut gpui::style::StyleRefinement
@@ -3947,6 +3948,7 @@ pub fn ely_core::layout::Scrollbar::auto(self) -> Self
 pub fn ely_core::layout::Scrollbar::into_any_element(self) -> gpui::element::AnyElement
 pub fn ely_core::layout::Scrollbar::into_element(self) -> Self::Element
 pub fn ely_core::layout::Scrollbar::new(impl core::convert::Into<gpui::window::ElementId>, impl core::convert::Into<ely_core::layout::ScrollSource>, gpui::geometry::Axis) -> Self
+pub fn ely_core::layout::Scrollbar::over(self, gpui::color::Hsla) -> Self
 pub fn ely_core::layout::Scrollbar::presence(self, f32) -> Self
 pub fn ely_core::layout::Scrollbar::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
 pub fn ely_core::layout::Section::action(self, impl gpui::element::IntoElement) -> Self

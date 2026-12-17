@@ -315,6 +315,7 @@ fn a_uniform_list_scrollbar_shows_and_drags_its_base_handle(cx: &mut TestAppCont
     assert!(moved.top() > thumb.top(), "the thumb followed");
 }
 
+mod fill;
 mod gutter;
 mod hold;
 
