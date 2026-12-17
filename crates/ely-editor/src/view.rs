@@ -496,18 +496,13 @@ impl Render for CodeEditor {
         )
         .track_scroll(&self.scroll)
         .size_full();
-        let overflow = !wrap
-            && (line * count as f32 > self.metrics.height
-                || self.content_width() > self.scroll_handle().bounds().size.width);
-        let padding = match overflow {
-            true => line.max(self.metrics.advance * 3.0),
-            false => Pixels::ZERO,
-        };
-        let list = match wrap {
-            true => list,
-            false => list
+        // Only rows wider than the view scroll sideways; else a sideways wheel scrolls down, as before.
+        let sideways = !wrap && self.content_width() > self.scroll_handle().bounds().size.width;
+        let list = match sideways {
+            false => list,
+            true => list
                 .with_horizontal_sizing_behavior(ListHorizontalSizingBehavior::Unconstrained)
-                .pb(padding),
+                .pb(line.max(self.metrics.advance * 3.0)),
         };
         let (top, focus, input) = (cx.entity(), self.focus.clone(), cx.entity());
         let unlock = cx.entity();
