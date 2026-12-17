@@ -31,6 +31,7 @@ struct Display {
     new: String,
     layout: DiffLayout,
     ratio: f32,
+    gutter_strip: bool,
     notes: Option<bool>,
     controls: Option<bool>,
     headers: Option<bool>,
@@ -44,6 +45,7 @@ impl Display {
             new,
             layout: DiffLayout::Unified,
             ratio: 0.5,
+            gutter_strip: false,
             notes: None,
             controls: None,
             headers: None,
@@ -66,6 +68,7 @@ impl Render for Display {
                         cx.notify();
                     })
                 })
+                .gutter_strip(self.gutter_strip)
                 .when_some(self.notes, DiffViewer::no_newline_note)
                 .when_some(self.controls, DiffViewer::fold_controls)
                 .when_some(self.headers, DiffViewer::hunk_headers)
@@ -197,6 +200,107 @@ fn start(cx: &mut TestAppContext, display: Display) -> (Entity<Display>, &mut Vi
 
 fn settle(cx: &mut VisualTestContext) {
     super::settle(cx);
+}
+
+#[gpui::test]
+fn line_numbers_sit_on_a_gutter_strip(cx: &mut TestAppContext) {
+    let mut display = Display::new("a\nb\n".to_owned(), "a\nc\n".to_owned());
+    display.gutter_strip = true;
+    let (_view, cx) = start(cx, display);
+    settle(cx);
+    let gutter = cx
+        .debug_bounds("diff-gutter-1")
+        .expect("unified gutter draws");
+    let text = cx.debug_bounds("diff-text-1").expect("unified text draws");
+    assert!(gutter.origin.x < text.origin.x);
+    assert!(gutter.size.width > px(0.0));
+    assert!(gutter.size.height >= text.size.height);
+    let gutters: Vec<_> = (0..12)
+        .filter_map(|ix| {
+            let selector: &'static str = Box::leak(format!("diff-gutter-{ix}").into_boxed_str());
+            cx.debug_bounds(selector)
+        })
+        .collect();
+    assert!(gutters.len() >= 2);
+    for pair in gutters.windows(2) {
+        assert!(
+            pair[1].origin.y <= pair[0].origin.y + pair[0].size.height,
+            "unified gutters touch: {pair:?}"
+        );
+    }
+    let mut display = Display::new("a\nb\n".to_owned(), "a\nc\n".to_owned());
+    display.layout = DiffLayout::Split;
+    display.gutter_strip = true;
+    let (_view, cx) = start(cx, display);
+    settle(cx);
+    for (gutter_selector, text_selector) in [
+        ("diff-gutter-left-1", "diff-text-left-1"),
+        ("diff-gutter-right-1", "diff-text-right-1"),
+    ] {
+        let gutter = cx
+            .debug_bounds(gutter_selector)
+            .expect("split gutter draws");
+        let text = cx.debug_bounds(text_selector).expect("split text draws");
+        assert!(gutter.origin.x < text.origin.x);
+        assert!(gutter.size.width > px(0.0));
+        assert!(gutter.size.height >= text.size.height);
+    }
+    for side in ["left", "right"] {
+        let gutters: Vec<_> = (0..12)
+            .filter_map(|ix| {
+                let selector: &'static str =
+                    Box::leak(format!("diff-gutter-{side}-{ix}").into_boxed_str());
+                cx.debug_bounds(selector)
+            })
+            .collect();
+        assert!(gutters.len() >= 2);
+        for pair in gutters.windows(2) {
+            assert!(
+                pair[1].origin.y <= pair[0].origin.y + pair[0].size.height,
+                "split gutters touch: {pair:?}"
+            );
+        }
+    }
+}
+
+#[gpui::test]
+fn no_newline_note_rows_keep_their_gutter_strip(cx: &mut TestAppContext) {
+    let mut display = Display::new(ENDED.to_owned(), UNENDED.to_owned());
+    display.gutter_strip = true;
+    let (_view, cx) = start(cx, display);
+    settle(cx);
+    let ix = (0..20)
+        .find(|ix| {
+            let selector: &'static str = Box::leak(format!("diff-note-{ix}").into_boxed_str());
+            cx.debug_bounds(selector).is_some()
+        })
+        .expect("unified no-newline note draws");
+    let gutter_selector: &'static str = Box::leak(format!("diff-gutter-{ix}").into_boxed_str());
+    let gutter = cx
+        .debug_bounds(gutter_selector)
+        .expect("unified note gutter draws");
+    assert!(gutter.size.width > px(0.0));
+    assert!(gutter.size.height > px(0.0));
+    let mut display = Display::new(ENDED.to_owned(), UNENDED.to_owned());
+    display.layout = DiffLayout::Split;
+    display.gutter_strip = true;
+    let (_view, cx) = start(cx, display);
+    settle(cx);
+    let ix = (0..20)
+        .find(|ix| {
+            ["left", "right"].into_iter().any(|side| {
+                let selector: &'static str =
+                    Box::leak(format!("diff-note-{side}-{ix}").into_boxed_str());
+                cx.debug_bounds(selector).is_some()
+            })
+        })
+        .expect("split no-newline note draws");
+    for side in ["left", "right"] {
+        let selector: &'static str = Box::leak(format!("diff-gutter-{side}-{ix}").into_boxed_str());
+        let gutter = cx.debug_bounds(selector).expect("split note gutter draws");
+        assert!(gutter.size.width > px(0.0));
+        assert!(gutter.size.height > px(0.0));
+    }
 }
 
 #[gpui::test]

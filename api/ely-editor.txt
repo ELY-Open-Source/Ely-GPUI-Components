@@ -532,6 +532,7 @@ pub fn ely_editor::CodeEditor::font_family(self, impl core::convert::Into<gpui_s
 pub fn ely_editor::CodeEditor::font_size(self, f32) -> Self
 pub fn ely_editor::CodeEditor::font_weight(self, gpui::text_system::FontWeight) -> Self
 pub fn ely_editor::CodeEditor::gutter_column(self, impl ely_editor::GutterColumn) -> Self
+pub fn ely_editor::CodeEditor::gutter_strip(self, bool) -> Self
 pub fn ely_editor::CodeEditor::hide_indent_guides(self) -> Self
 pub fn ely_editor::CodeEditor::highlighter(self, impl core::ops::function::Fn(&str, &gpui::app::App) -> alloc::vec::Vec<(core::ops::range::Range<usize>, ely_core::forms::text::highlight::Highlight)> + 'static) -> Self
 pub fn ely_editor::CodeEditor::is_read_only(&self) -> bool

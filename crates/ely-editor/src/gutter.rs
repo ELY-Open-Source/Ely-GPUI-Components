@@ -116,11 +116,13 @@ impl CodeEditor {
         let total = self.column_total();
         let base = div()
             .id(("gutter", row))
+            .debug_selector(move || format!("editor-gutter-{row}"))
             .flex_none()
             .w(advance * self.gutter_columns() as f32 + total)
             .h_full()
             .flex()
             .items_center()
+            .when(self.options.gutter_strip, |gutter| gutter.bg(colors.sunken))
             .text_color(colors.fg_subtle);
         let cell_line = match &cell {
             Cell::Line(line) => Some(*line),

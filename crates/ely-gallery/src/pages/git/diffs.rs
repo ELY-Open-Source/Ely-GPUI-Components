@@ -88,6 +88,17 @@ const FOLD_NEW: &str = "export function createUser(input) {\n  const id = Number
 const TYPE_OLD: &str = "fn lift(c: Color) -> Color {\n    c.mix(WHITE, 0.5)\n}\n";
 const TYPE_NEW: &str = "fn lift(c: Color) -> Color {\n    c.mix(WHITE, 0.6)\n}\n";
 
+const GUTTER_OLD: &str = r#"fn total(items: &[i32]) -> i32 {
+    let base = items.len() as i32;
+    base + 1
+}
+"#;
+const GUTTER_NEW: &str = r#"fn total(items: &[i32]) -> i32 {
+    let base = items.len() as i32;
+    base + 2
+}
+"#;
+
 const FIND_OLD: &str = "fn lift() {\n    color.mix(WHITE, 0.5)\n}\n";
 const FIND_NEW: &str = "fn lift() {\n    color.mix(WHITE, 0.6)\n}\n";
 
@@ -227,9 +238,40 @@ pub fn viewer(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
     div()
         .child(inline)
         .child(code_folds(window, cx))
+        .child(gutter(window, cx))
         .child(display(window, cx))
         .child(typography(window, cx))
         .child(find(window, cx))
+}
+
+fn gutter(_window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
+    section(
+        "DiffViewer / Gutter",
+        "When `gutter_strip` is on, line numbers sit on the theme's sunken gutter strip at the left of each pane, in unified and split layouts.",
+        cx,
+    )
+    .child(probe(
+        "git-diff-gutter",
+        row()
+            .w(px(840.))
+            .h(px(220.))
+            .items_stretch()
+            .gap_4()
+            .child(framed_in(
+                DiffViewer::new("git-gutter-unified", "src/total.rs", GUTTER_OLD, GUTTER_NEW)
+                    .layout(DiffLayout::Unified)
+                    .gutter_strip(true),
+                px(400.),
+                cx,
+            ))
+            .child(framed_in(
+                DiffViewer::new("git-gutter-split", "src/total.rs", GUTTER_OLD, GUTTER_NEW)
+                    .layout(DiffLayout::Split)
+                    .gutter_strip(true),
+                px(400.),
+                cx,
+            )),
+    ))
 }
 
 fn find(_window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {

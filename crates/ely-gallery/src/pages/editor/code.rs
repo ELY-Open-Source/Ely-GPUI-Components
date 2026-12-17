@@ -103,6 +103,7 @@ fn main_editor(window: &mut Window, cx: &mut App) -> Entity<CodeEditor> {
     window.use_keyed_state("editor-main", cx, |window, cx| {
         let mut editor = CodeEditor::new(SAMPLE, window, cx)
             .language("Rust")
+            .gutter_strip(true)
             .minimap()
             .sticky_scroll()
             .rainbow_brackets()
@@ -183,7 +184,7 @@ pub fn editor(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
     );
     section(
         "CodeEditor / EditorGutter / LineNumbers / FoldingControl / Minimap / Ruler / IndentGuide / BracketMatcher / RainbowBrackets / MultiCursor / SelectionHighlight / StickyScroll / Breadcrumb / InlayHints / CodeLens / InlineDecoration",
-        "Rust, colored as it reads. The gutter holds breakpoints, problems, numbers, folds and git marks, and the blocks around the top line stay pinned as it scrolls. Cmd-D selects the next match, Cmd-Alt-Down adds a cursor, Alt-click adds one anywhere, Cmd-/ comments, Tab indents.",
+        "Rust, colored as it reads. The gutter holds breakpoints, problems, numbers, folds and git marks (on the theme's sunken strip when `gutter_strip` is enabled), and the blocks around the top line stay pinned as it scrolls. Cmd-D selects the next match, Cmd-Alt-Down adds a cursor, Alt-click adds one anywhere, Cmd-/ comments, Tab indents.",
         cx,
     )
     .child(crumbs)

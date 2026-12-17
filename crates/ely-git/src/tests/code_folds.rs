@@ -171,3 +171,48 @@ fn code_folds_draw_and_answer_clicks(cx: &mut TestAppContext) {
         [(DiffSide::New, 1), (DiffSide::New, 1)]
     );
 }
+
+struct StripCode(DiffLayout);
+
+impl Render for StripCode {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().w(px(760.0)).h(px(360.0)).child(
+            DiffViewer::new("strip-fold", "schema.sql", OLD, NEW)
+                .headless()
+                .layout(self.0)
+                .code_folds(true)
+                .gutter_strip(true),
+        )
+    }
+}
+
+/// Whether the new side's fold control for line 1 lies inside a drawn gutter strip named by `prefix`.
+fn fold_inside_strip(layout: DiffLayout, prefix: &str, cx: &mut TestAppContext) -> bool {
+    cx.update(Theme::init);
+    let (_, cx) = cx.add_window_view(move |_, _| StripCode(layout));
+    draw(cx);
+    let control = cx
+        .debug_bounds("diff-code-fold-new-1")
+        .expect("the fold control draws");
+    (0..20).any(|ix| {
+        let selector: &'static str = Box::leak(format!("{prefix}{ix}").into_boxed_str());
+        cx.debug_bounds(selector).is_some_and(|gutter| {
+            gutter.left() <= control.left()
+                && control.right() <= gutter.right()
+                && gutter.top() <= control.top()
+                && control.bottom() <= gutter.bottom()
+        })
+    })
+}
+
+#[gpui::test]
+fn a_fold_control_sits_inside_the_gutter_strip(cx: &mut TestAppContext) {
+    assert!(
+        fold_inside_strip(DiffLayout::Unified, "diff-gutter-", cx),
+        "unified"
+    );
+    assert!(
+        fold_inside_strip(DiffLayout::Split, "diff-gutter-right-", cx),
+        "split"
+    );
+}
