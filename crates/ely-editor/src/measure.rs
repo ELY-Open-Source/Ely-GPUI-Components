@@ -1,8 +1,8 @@
 //! Where drawn columns fall, as gpui lays them out.
 
 use std::{
-    collections::{BTreeSet, HashMap, hash_map::DefaultHasher},
-    hash::{Hash, Hasher},
+    collections::{BTreeSet, HashMap, HashSet, hash_map::DefaultHasher},
+    hash::{BuildHasherDefault, Hash, Hasher},
     sync::Arc,
 };
 
@@ -112,9 +112,31 @@ pub(crate) struct Extent {
     tab: usize,
     matched: Option<(usize, usize)>,
     folded: BTreeSet<usize>,
-    widths: HashMap<u64, LineWidth>,
+    widths: Widths,
     width: Pixels,
 }
+
+/// Line ids are fresh counters; one multiply spreads them over the table.
+#[derive(Default)]
+struct IdHasher(u64);
+
+impl Hasher for IdHasher {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    fn write(&mut self, bytes: &[u8]) {
+        for byte in bytes {
+            self.write_u64((self.0 << 8) | u64::from(*byte));
+        }
+    }
+
+    fn write_u64(&mut self, id: u64) {
+        self.0 = id.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    }
+}
+
+type Widths = HashMap<u64, LineWidth, BuildHasherDefault<IdHasher>>;
 
 /// One line's shaped width and the width-affecting state it came from.
 struct LineWidth {
@@ -146,7 +168,7 @@ impl CodeEditor {
         {
             return;
         }
-        let mut cached = match self.extent.take() {
+        let mut widths = match self.extent.take() {
             Some(extent)
                 if extent.font == font
                     && extent.size == size
@@ -155,9 +177,9 @@ impl CodeEditor {
             {
                 extent.widths
             }
-            _ => HashMap::new(),
+            _ => Widths::default(),
         };
-        let mut widths = HashMap::with_capacity(self.frame.rows.len());
+        let ghost_line = (self.marks.ghost.as_ref()).map(|ghost| self.buffer.line_of(ghost.offset));
         let mut width = Pixels::ZERO;
         for row in &self.frame.rows {
             let shown = match *row {
@@ -169,27 +191,31 @@ impl CodeEditor {
                         .matched
                         .filter(|(open, close)| range.contains(open) || range.contains(close));
                     let style = custom.then(|| self.style_fingerprint(line, cx));
-                    let notes = self.notes_fingerprint(line, cx);
-                    let line_width = match cached.remove(&id) {
+                    let notes = self.notes_fingerprint(&range, ghost_line == Some(line));
+                    let line_width = match widths.get(&id) {
                         Some(line_width)
                             if line_width.matched == matched
                                 && line_width.style == style
                                 && line_width.notes == notes =>
                         {
-                            line_width
+                            line_width.width
                         }
                         _ => {
                             let (_, measured) = self.measured(line, window, cx);
-                            LineWidth {
-                                matched,
-                                style,
-                                notes,
-                                width: measured.width(),
-                            }
+                            let line_width = measured.width();
+                            widths.insert(
+                                id,
+                                LineWidth {
+                                    matched,
+                                    style,
+                                    notes,
+                                    width: line_width,
+                                },
+                            );
+                            line_width
                         }
                     };
-                    width = width.max(line_width.width);
-                    widths.insert(id, line_width);
+                    width = width.max(line_width);
                     continue;
                 }
                 Row::Removed(hunk, at) => {
@@ -208,6 +234,16 @@ impl CodeEditor {
                 window,
             );
             width = width.max(measured.width());
+        }
+        // Lines gone or folded keep their widths until the cache outgrows the rows twice over.
+        if widths.len() > self.frame.rows.len() * 2 + 64 {
+            let shown: HashSet<u64, BuildHasherDefault<IdHasher>> = (self.frame.rows.iter())
+                .filter_map(|row| match *row {
+                    Row::Line(line) => Some(self.buffer.line_id(line)),
+                    _ => None,
+                })
+                .collect();
+            widths.retain(|id, _| shown.contains(id));
         }
         self.extent = Some(Extent {
             stamp: self.buffer.stamp(),
@@ -234,14 +270,22 @@ impl CodeEditor {
         hasher.finish()
     }
 
-    /// The inlays and ghost a line shows; an edit can move them onto a line it kept.
-    fn notes_fingerprint(&self, line: usize, cx: &Context<Self>) -> u64 {
+    /// The inlays and ghost a row shows, as `notes` picks them; an edit can move them onto a line it kept.
+    fn notes_fingerprint(&self, range: &std::ops::Range<usize>, ghost: bool) -> u64 {
+        let hints = &self.marks.hints;
+        let first = hints.partition_point(|hint| hint.offset < range.start);
+        let last = hints.partition_point(|hint| hint.offset <= range.end);
+        if first == last && !ghost {
+            return 0;
+        }
         let mut hasher = DefaultHasher::new();
-        for (at, text, style) in self.notes(line, cx) {
-            at.hash(&mut hasher);
-            text.hash(&mut hasher);
-            style.font_weight.hash(&mut hasher);
-            style.font_style.hash(&mut hasher);
+        for hint in &hints[first..last] {
+            (hint.offset - range.start).hash(&mut hasher);
+            hint.text.hash(&mut hasher);
+        }
+        if let Some(ghost) = self.marks.ghost.as_ref().filter(|_| ghost) {
+            (ghost.offset - range.start).hash(&mut hasher);
+            ghost.text.split('\n').next().hash(&mut hasher);
         }
         hasher.finish()
     }

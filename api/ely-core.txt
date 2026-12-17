@@ -3963,6 +3963,10 @@ pub fn ely_core::layout::Scrollbar::over(self, gpui::color::Hsla) -> Self
 pub fn ely_core::layout::Scrollbar::presence(self, f32) -> Self
 pub fn ely_core::layout::Scrollbar::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
 pub fn ely_core::layout::Scrollbar::visibility(self, ely_core::layout::ScrollbarVisibility) -> Self
+pub fn ely_core::layout::ScrollbarVisibility::clone(&self) -> Self
+pub fn ely_core::layout::ScrollbarVisibility::default() -> Self
+pub fn ely_core::layout::ScrollbarVisibility::eq(&self, &Self) -> bool
+pub fn ely_core::layout::ScrollbarVisibility::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn ely_core::layout::Section::action(self, impl gpui::element::IntoElement) -> Self
 pub fn ely_core::layout::Section::description(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
 pub fn ely_core::layout::Section::extend(&mut self, impl core::iter::traits::collect::IntoIterator<Item = gpui::element::AnyElement>)
