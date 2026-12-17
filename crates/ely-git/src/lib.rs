@@ -9,6 +9,7 @@ use ely_editor as editor;
 mod badges;
 mod blame;
 mod changes;
+mod code_fold;
 mod commits;
 mod diff;
 mod graph;

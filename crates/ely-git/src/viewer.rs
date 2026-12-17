@@ -1,6 +1,7 @@
 use std::ops::Range;
 use std::rc::Rc;
 
+use ely_editor::fold_marker;
 use gpui::{
     AnyElement, App, ElementId, FontWeight, InteractiveElement, IntoElement, MouseButton,
     ParentElement, RenderOnce, Role, SharedString, StatefulInteractiveElement, Styled, Window, div,
@@ -14,10 +15,11 @@ use super::{
 };
 use crate::{
     buttons::{Button, ButtonVariant, SegmentedControl},
+    code_fold::{CodeFolds, Hidden, visible_rows},
     forms::{Syntax, syntax_of},
     i18n,
-    primitives::FocusRing,
-    theme::{ActiveTheme, ControlSize, TextSize},
+    primitives::{Disclosure, FocusRing},
+    theme::{ActiveTheme, ControlSize, IconSize, TextSize},
     typography::{Ellipsis, LEADING, selection},
 };
 
@@ -58,6 +60,7 @@ const CONTEXT: usize = 3;
 type OnIndex = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 type OnLayout = Rc<dyn Fn(DiffLayout, &mut Window, &mut App)>;
 type OnLine = Rc<dyn Fn(Place, bool, &mut Window, &mut App)>;
+type OnCodeFold = Rc<dyn Fn(DiffSide, usize, &mut Window, &mut App)>;
 
 /// A file's changes, unified or split; fills its box.
 ///
@@ -87,6 +90,9 @@ pub struct DiffViewer {
     hunk_action: Option<(SharedString, OnIndex)>,
     no_newline_note: bool,
     fold_controls: bool,
+    code_folds: bool,
+    folded_code: Vec<(DiffSide, usize)>,
+    on_code_fold: Option<OnCodeFold>,
     hunk_headers: bool,
     find: Rc<Vec<FindSpan>>,
     font_family: Option<SharedString>,
@@ -121,6 +127,9 @@ impl DiffViewer {
             hunk_action: None,
             no_newline_note: true,
             fold_controls: true,
+            code_folds: false,
+            folded_code: Vec::new(),
+            on_code_fold: None,
             hunk_headers: true,
             find: Rc::default(),
             font_family: None,
@@ -234,6 +243,27 @@ impl DiffViewer {
         self
     }
 
+    /// Whether indentation code blocks show gutter fold controls and hide folded lines; off by default.
+    pub fn code_folds(mut self, show: bool) -> Self {
+        self.code_folds = show;
+        self
+    }
+
+    /// Code block headers shown folded, by side and 1-based line.
+    pub fn folded_code(mut self, folds: impl IntoIterator<Item = (DiffSide, usize)>) -> Self {
+        self.folded_code = folds.into_iter().collect();
+        self
+    }
+
+    /// Runs with the side and 1-based header line when a code-block fold control is pressed.
+    pub fn on_code_fold(
+        mut self,
+        handler: impl Fn(DiffSide, usize, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_code_fold = Some(Rc::new(handler));
+        self
+    }
+
     /// Search hits to wash on matching drawn lines (folded hits wait until opened; `current` layers over other hits; invalid ranges are logged and skipped).
     pub fn find_spans(mut self, spans: Vec<FindSpan>) -> Self {
         self.find = Rc::new(spans);
@@ -283,7 +313,7 @@ fn unchanged(cx: &App, count: usize) -> SharedString {
 
 impl RenderOnce for DiffViewer {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let rows = Rc::new(shown(
+        let shown_rows = shown(
             &self.stretches,
             ShownOptions {
                 layout: self.layout,
@@ -293,7 +323,17 @@ impl RenderOnce for DiffViewer {
                 folds: self.fold_controls,
                 headers: self.hunk_headers,
             },
-        ));
+        );
+        let folds = self
+            .code_folds
+            .then(|| Rc::new(CodeFolds::from_stretches(&self.stretches)));
+        let hidden = folds
+            .as_ref()
+            .map(|folds| Hidden::new(folds, &self.folded_code));
+        let rows = Rc::new(match &hidden {
+            Some(hidden) => visible_rows(shown_rows, hidden),
+            None => shown_rows,
+        });
         let find = self.find.clone();
         let document = |right: bool| {
             Rc::new(
@@ -415,6 +455,11 @@ impl RenderOnce for DiffViewer {
             self.on_line.clone(),
             self.hunk_action.clone(),
         );
+        let folded_code = Rc::new(self.folded_code.clone());
+        let on_code_fold = self.on_code_fold.clone();
+        let fold_size = theme.icon_size(IconSize::Xs).to_pixels(window.rem_size());
+        let fold_width = fold_size * 4.0 / 3.0;
+        let fold_label = i18n::text(cx, "git.diff.code_fold", &[]);
         let split = self.layout == DiffLayout::Split;
         let list = uniform_list(
             (self.id.clone(), "rows"),
@@ -461,6 +506,104 @@ impl RenderOnce for DiffViewer {
                         _ => element.id(own).role(Role::Label).aria_label(spoken(line)),
                     }
                 };
+                let fold_target =
+                    |old: Option<usize>, new: Option<usize>| -> Option<(DiffSide, usize, bool)> {
+                        let folds = folds.as_ref()?;
+                        let old = old
+                            .filter(|line| folds.starts(DiffSide::Old, *line))
+                            .map(|line| (DiffSide::Old, line));
+                        let new = new
+                            .filter(|line| folds.starts(DiffSide::New, *line))
+                            .map(|line| (DiffSide::New, line));
+                        let chosen = new
+                            .filter(|target| folded_code.contains(target))
+                            .or_else(|| old.filter(|target| folded_code.contains(target)));
+                        let target = chosen.or(new).or(old)?;
+                        Some((target.0, target.1, folded_code.contains(&target)))
+                    };
+                let fold_control =
+                    |side: DiffSide, line: usize, folded: bool, cx: &App| -> AnyElement {
+                        let label = match side {
+                            DiffSide::Old => "old",
+                            DiffSide::New => "new",
+                        };
+                        let disclosure = Disclosure::new(
+                            (id.clone(), format!("code-fold-{label}-{line}")),
+                            !folded,
+                        )
+                        .size(IconSize::Xs)
+                        .color(colors.fg_subtle);
+                        let slot = div()
+                            .id((id.clone(), format!("code-fold-slot-{label}-{line}")))
+                            .debug_selector(move || format!("diff-code-fold-{label}-{line}"))
+                            .flex_none()
+                            .w(fold_width)
+                            .h_full()
+                            .flex()
+                            .justify_center()
+                            .items_center()
+                            .child(disclosure);
+                        match on_code_fold.clone() {
+                            Some(handler) => slot
+                                .role(Role::Button)
+                                .aria_label(fold_label.clone())
+                                .aria_expanded(!folded)
+                                .tab_index(0)
+                                .border_1()
+                                .border_color(transparent_black())
+                                .focus_ring(cx)
+                                .cursor_pointer()
+                                .hover(|slot| slot.bg(colors.hover))
+                                .on_mouse_down(MouseButton::Left, |_, window, cx| {
+                                    window.prevent_default();
+                                    cx.stop_propagation();
+                                })
+                                .on_click(move |_, window, cx| {
+                                    cx.stop_propagation();
+                                    handler(side, line, window, cx);
+                                })
+                                .into_any_element(),
+                            None => slot
+                                .role(Role::Label)
+                                .aria_label(fold_label.clone())
+                                .into_any_element(),
+                        }
+                    };
+                let folded_marker = |side: DiffSide, line: usize, cx: &App| -> AnyElement {
+                    let label = match side {
+                        DiffSide::Old => "old",
+                        DiffSide::New => "new",
+                    };
+                    let marker = fold_marker(cx.theme())
+                        .line_height(relative(leading * 0.8))
+                        .id((id.clone(), format!("code-fold-marker-{label}-{line}")))
+                        .debug_selector(move || format!("diff-code-fold-marker-{label}-{line}"))
+                        .flex_none();
+                    match on_code_fold.clone() {
+                        Some(handler) => marker
+                            .role(Role::Button)
+                            .aria_label(fold_label.clone())
+                            .aria_expanded(false)
+                            .tab_index(0)
+                            .border_1()
+                            .border_color(transparent_black())
+                            .focus_ring(cx)
+                            .cursor_pointer()
+                            .on_mouse_down(MouseButton::Left, |_, window, cx| {
+                                window.prevent_default();
+                                cx.stop_propagation();
+                            })
+                            .on_click(move |_, window, cx| {
+                                cx.stop_propagation();
+                                handler(side, line, window, cx);
+                            })
+                            .into_any_element(),
+                        None => marker
+                            .role(Role::Label)
+                            .aria_label(fold_label.clone())
+                            .into_any_element(),
+                    }
+                };
                 // A line that ended without a line end, said after it.
                 let note = |at: String| {
                     let said = i18n::text(cx, "git.diff.no_newline", &[]);
@@ -481,6 +624,7 @@ impl RenderOnce for DiffViewer {
                             selection: &gpui::Entity<selection::TextSelection>,
                             noted: bool,
                             pane: DiffSide,
+                            fold: Option<(DiffSide, usize, bool)>,
                             cx: &App|
                  -> AnyElement {
                     let (wash, _) = line.map_or(
@@ -488,6 +632,9 @@ impl RenderOnce for DiffViewer {
                         |(_, line)| washes(line.kind, &colors),
                     );
                     let own = ElementId::from(SharedString::from(at.to_string()));
+                    let marker = fold
+                        .filter(|(_, _, folded)| *folded)
+                        .map(|(side, line, _)| folded_marker(side, line, cx));
                     let element = div()
                         .flex_1()
                         .min_w_0()
@@ -498,14 +645,25 @@ impl RenderOnce for DiffViewer {
                         .overflow_hidden()
                         .when_some(wash, |side, wash| side.bg(wash))
                         .child(number(shown))
+                        .when_some(fold, |side, (fold_side, line, folded)| {
+                            side.child(fold_control(fold_side, line, folded, cx))
+                        })
+                        .when(folds.is_some() && fold.is_none(), |side| {
+                            side.child(div().flex_none().w(fold_width))
+                        })
                         .children(line.map(|(_, line)| {
                             div()
                                 .debug_selector({
                                     let at = at.to_string();
                                     move || format!("diff-text-{at}")
                                 })
-                                .whitespace_nowrap()
-                                .child(selection::fragment(
+                                .flex_1()
+                                .min_w_0()
+                                .overflow_hidden()
+                                .flex()
+                                .items_center()
+                                .gap_1()
+                                .child(div().whitespace_nowrap().child(selection::fragment(
                                     at.to_string(),
                                     selection.clone(),
                                     ix,
@@ -517,7 +675,8 @@ impl RenderOnce for DiffViewer {
                                         (&find, Some(pane)),
                                         cx,
                                     ),
-                                ))
+                                )))
+                                .children(marker)
                         }))
                         .children(noted.then(|| note(at.to_string())));
                     match line {
@@ -568,10 +727,24 @@ impl RenderOnce for DiffViewer {
                                     LineKind::Added => "+",
                                     LineKind::Removed => "−",
                                 };
+                                let fold = fold_target(line.old, line.new);
+                                let marker = fold
+                                    .filter(|(_, _, folded)| *folded)
+                                    .map(|(side, line, _)| folded_marker(side, line, cx));
                                 let row = row.gap_2().when_some(wash, |row, wash| row.bg(wash));
                                 pick(row, ElementId::from(ix), *place, line, cx)
                                     .child(number(line.old))
                                     .child(number(line.new))
+                                    .when(folds.is_some(), |row| {
+                                        row.child(match fold {
+                                            Some((side, line, folded)) => {
+                                                fold_control(side, line, folded, cx)
+                                            }
+                                            None => {
+                                                div().flex_none().w(fold_width).into_any_element()
+                                            }
+                                        })
+                                    })
                                     .child(
                                         div().flex_none().text_color(colors.fg_subtle).child(sign),
                                     )
@@ -581,19 +754,25 @@ impl RenderOnce for DiffViewer {
                                             .flex_1()
                                             .min_w_0()
                                             .overflow_hidden()
-                                            .child(selection::fragment(
-                                                (id.clone(), format!("text-{ix}")),
-                                                left_rows.clone(),
-                                                ix,
-                                                code(
-                                                    line,
-                                                    &colors,
-                                                    syntax,
-                                                    selection::range(&left_rows, ix, cx),
-                                                    (&find, None),
-                                                    cx,
+                                            .flex()
+                                            .items_center()
+                                            .gap_1()
+                                            .child(div().whitespace_nowrap().child(
+                                                selection::fragment(
+                                                    (id.clone(), format!("text-{ix}")),
+                                                    left_rows.clone(),
+                                                    ix,
+                                                    code(
+                                                        line,
+                                                        &colors,
+                                                        syntax,
+                                                        selection::range(&left_rows, ix, cx),
+                                                        (&find, None),
+                                                        cx,
+                                                    ),
                                                 ),
-                                            )),
+                                            ))
+                                            .children(marker),
                                     )
                                     .into_any_element()
                             }
@@ -602,6 +781,15 @@ impl RenderOnce for DiffViewer {
                                     left.as_ref().map(|(_, line)| line),
                                     right.as_ref().map(|(_, line)| line),
                                 );
+                                let right_fold = right
+                                    .as_ref()
+                                    .and_then(|(_, line)| fold_target(None, line.new));
+                                let left_fold = if right_fold.is_none() {
+                                    left.as_ref()
+                                        .and_then(|(_, line)| fold_target(line.old, None))
+                                } else {
+                                    None
+                                };
                                 row.id(ix)
                                     .gap_1()
                                     .child(side(
@@ -612,6 +800,7 @@ impl RenderOnce for DiffViewer {
                                         &left_rows,
                                         false,
                                         DiffSide::Old,
+                                        left_fold,
                                         cx,
                                     ))
                                     .child(side(
@@ -622,6 +811,7 @@ impl RenderOnce for DiffViewer {
                                         &right_rows,
                                         false,
                                         DiffSide::New,
+                                        right_fold,
                                         cx,
                                     ))
                                     .into_any_element()
@@ -637,6 +827,7 @@ impl RenderOnce for DiffViewer {
                                     &left_rows,
                                     *old,
                                     DiffSide::Old,
+                                    None,
                                     cx,
                                 ))
                                 .child(side(
@@ -647,6 +838,7 @@ impl RenderOnce for DiffViewer {
                                     &right_rows,
                                     *new,
                                     DiffSide::New,
+                                    None,
                                     cx,
                                 ))
                                 .into_any_element(),
@@ -655,6 +847,9 @@ impl RenderOnce for DiffViewer {
                                 .gap_2()
                                 .child(number(None))
                                 .child(number(None))
+                                .when(folds.is_some(), |row| {
+                                    row.child(div().flex_none().w(fold_width))
+                                })
                                 .child(div().flex_none().text_color(colors.fg_subtle).child(" "))
                                 .child(note(ix.to_string()))
                                 .into_any_element(),

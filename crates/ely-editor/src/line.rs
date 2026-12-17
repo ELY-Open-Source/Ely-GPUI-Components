@@ -13,10 +13,7 @@ use super::{
     measure::Measured,
     state::{CodeEditor, CursorShape},
 };
-use crate::{
-    charts::tint,
-    theme::{ActiveTheme, Radius},
-};
+use crate::{charts::tint, fold::fold_marker, theme::ActiveTheme};
 
 impl CodeEditor {
     /// A line's own styles: syntax colors, rainbow brackets, problems, washes, matches and the matched pair.
@@ -347,15 +344,7 @@ impl CodeEditor {
                 .h(height)
                 .flex()
                 .items_center()
-                .child(
-                    div()
-                        .px_1()
-                        .rounded(theme.radius(Radius::Sm))
-                        .bg(colors.hover)
-                        .text_color(colors.fg_muted)
-                        .line_height(height * 0.8)
-                        .child("⋯"),
-                )
+                .child(fold_marker(theme).line_height(height * 0.8))
                 .cursor_pointer()
                 .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                     window.prevent_default();

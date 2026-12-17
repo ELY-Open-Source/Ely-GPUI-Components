@@ -177,6 +177,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("git.changes.unstage_all", "ביטול הכנת הכול"),
     ("git.diff.unified", "מאוחד"),
     ("git.diff.split", "מפוצל"),
+    ("git.diff.code_fold", "כווץ או פרוס בלוק קוד"),
     ("git.diff.unchanged.one", "שורה {n} ללא שינוי"),
     ("git.diff.unchanged.other", "{n} שורות ללא שינוי"),
     ("git.diff.no_newline", "אין ירידת שורה בסוף הקובץ"),
