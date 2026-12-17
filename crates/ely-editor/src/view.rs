@@ -2,9 +2,9 @@ use std::{collections::HashMap, mem, ops::Range};
 
 use gpui::{
     AnyElement, Bounds, Context, ElementInputHandler, FontWeight, InteractiveElement, IntoElement,
-    MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement, Pixels, Render, Role, ScrollHandle,
-    ScrollStrategy, SharedString, StatefulInteractiveElement, Styled, StyledText, Window, canvas,
-    div, fill, point, px, size, uniform_list,
+    ListHorizontalSizingBehavior, MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement,
+    Pixels, Render, Role, ScrollHandle, ScrollStrategy, SharedString, StatefulInteractiveElement,
+    Styled, StyledText, Window, canvas, div, fill, point, px, size, uniform_list,
 };
 
 use super::{
@@ -38,6 +38,8 @@ pub(crate) struct Frame {
     pub stamp: u64,
     /// The minimap's box, from its last paint.
     pub minimap: Bounds<Pixels>,
+    /// Whether rows wrap at the view's width rather than scrolling horizontally.
+    pub wrap: bool,
     /// Each wrapped line's shown text and matched pair, and where its further rows start, at `wrap_key`.
     pub wrapped: HashMap<usize, (Laid, Vec<usize>)>,
     /// The wrap width and font `wrapped` was laid out at.
@@ -76,7 +78,7 @@ impl CodeEditor {
             .scroll_to_item_strict(line + self.pad, ScrollStrategy::Top);
     }
 
-    /// The handle the code scrolls by, for a bar beside it.
+    /// The shared horizontal and vertical scroll offset and bounds, for bars beside the code.
     pub fn scroll_handle(&self) -> ScrollHandle {
         self.scroll.0.borrow().base_handle.clone()
     }
@@ -128,16 +130,26 @@ impl CodeEditor {
                 .child(
                     div()
                         .flex_none()
-                        .w(self.frame.advance * (self.gutter_columns() + 1) as f32
-                            + self.column_total()),
+                        .w(self.frame.advance * self.gutter_columns() as f32 + self.column_total()),
                 )
-                .child(
-                    div()
+                .child(match self.frame.wrap {
+                    true => div()
+                        .pl(self.frame.advance)
                         .line_height(self.frame.line)
                         .whitespace_nowrap()
                         .text_color(colors.syntax.variable)
                         .child(StyledText::new(shown.text).with_highlights(shown.styles)),
-                )
+                    false => div().flex_1().min_w_0().overflow_hidden().child(
+                        div()
+                            .relative()
+                            .left(self.frame.advance + self.scroll_handle().offset().x)
+                            .w(self.content_width())
+                            .line_height(self.frame.line)
+                            .whitespace_nowrap()
+                            .text_color(colors.syntax.variable)
+                            .child(StyledText::new(shown.text).with_highlights(shown.styles)),
+                    ),
+                })
         });
         Some(
             div()
@@ -249,7 +261,9 @@ impl CodeEditor {
         let state = self.scroll.0.borrow();
         let viewport = state.base_handle.bounds().size.height;
         let top = (self.frame.line * row - viewport / 2.0).max(Pixels::ZERO);
-        state.base_handle.set_offset(point(Pixels::ZERO, -top));
+        state
+            .base_handle
+            .set_offset(point(state.base_handle.offset().x, -top));
         drop(state);
         cx.notify();
     }
@@ -257,6 +271,8 @@ impl CodeEditor {
     /// Text size against the theme's, for a writing view.
     pub fn set_scale(&mut self, scale: f32, cx: &mut Context<Self>) {
         self.options.scale = scale;
+        self.extent = None;
+        self.centered = None;
         cx.notify();
     }
 
@@ -282,6 +298,7 @@ impl CodeEditor {
         self.options.font_size = size;
         self.options.font_weight = Some(weight);
         self.options.line_height = line_height;
+        self.extent = None;
         self.frame.wrapped.clear();
         self.centered = None;
         cx.notify();
@@ -408,6 +425,7 @@ impl Render for CodeEditor {
             occurrences,
             stamp: self.buffer.stamp(),
             minimap,
+            wrap,
             wrapped: HashMap::new(),
             wrap_key,
         };
@@ -455,6 +473,7 @@ impl Render for CodeEditor {
         self.metrics.advance = advance;
         self.metrics.line = line;
         self.metrics.size = pixels;
+        self.measure_extent(window, cx);
         // Typewriter: the caret's row centers as it moves.
         let centered = (self.primary_row(cx), self.metrics.height, line);
         if self.options.typewriter && self.centered != Some(centered) {
@@ -477,6 +496,19 @@ impl Render for CodeEditor {
         )
         .track_scroll(&self.scroll)
         .size_full();
+        let overflow = !wrap
+            && (line * count as f32 > self.metrics.height
+                || self.content_width() > self.scroll_handle().bounds().size.width);
+        let padding = match overflow {
+            true => line.max(self.metrics.advance * 3.0),
+            false => Pixels::ZERO,
+        };
+        let list = match wrap {
+            true => list,
+            false => list
+                .with_horizontal_sizing_behavior(ListHorizontalSizingBehavior::Unconstrained)
+                .pb(padding),
+        };
         let (top, focus, input) = (cx.entity(), self.focus.clone(), cx.entity());
         let unlock = cx.entity();
         let banner = (self.options.read_only && self.options.read_only_notice).then(|| {
@@ -494,31 +526,28 @@ impl Render for CodeEditor {
         let body = div()
             .relative()
             .flex_1()
+            .min_w_0()
             .h_full()
             .min_h_0()
-            .child(list)
-            .children(sticky)
             .child(
                 canvas(
                     move |bounds, window, cx| {
                         // The list's text style, so its wheel line.
                         let wheel = window.line_height();
-                        let resized = top.update(cx, |editor, cx| {
-                            // A new width wraps again.
-                            if editor.width != bounds.size.width {
+                        let changed = top.update(cx, |editor, cx| {
+                            let width = editor.width != bounds.size.width;
+                            if width {
                                 editor.width = bounds.size.width;
-                                if editor.options.wrap {
-                                    cx.notify();
-                                }
+                                cx.notify();
                             }
                             editor.metrics.wheel = wheel;
                             editor.metrics.top = bounds.origin.y;
-                            let resized = editor.metrics.height != bounds.size.height;
+                            let height = editor.metrics.height != bounds.size.height;
                             editor.metrics.height = bounds.size.height;
-                            resized
+                            let scrolled = editor.prepare_scroll(bounds, window, cx);
+                            width || height || scrolled
                         });
-                        // A new height centers the caret again.
-                        if resized {
+                        if changed {
                             window.request_animation_frame();
                         }
                     },
@@ -528,7 +557,9 @@ impl Render for CodeEditor {
                 .top_0()
                 .left_0()
                 .size_full(),
-            );
+            )
+            .child(list)
+            .children(sticky);
         let root = div()
             .id(("code-editor", cx.entity_id().as_u64()))
             .role(Role::MultilineTextInput)

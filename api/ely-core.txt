@@ -31,6 +31,7 @@ impl core::clone::Clone for ely_core::layout::DockSide
 impl core::clone::Clone for ely_core::layout::Edge
 impl core::clone::Clone for ely_core::layout::PaneLayout
 impl core::clone::Clone for ely_core::layout::ScrollSource
+impl core::clone::Clone for ely_core::layout::ScrollbarVisibility
 impl core::clone::Clone for ely_core::layout::Spot
 impl core::clone::Clone for ely_core::layout::Transform
 impl core::clone::Clone for ely_core::layout::Workspace
@@ -120,6 +121,7 @@ impl core::cmp::Eq for ely_core::i18n::Direction
 impl core::cmp::Eq for ely_core::i18n::Locale
 impl core::cmp::Eq for ely_core::layout::DockSide
 impl core::cmp::Eq for ely_core::layout::Edge
+impl core::cmp::Eq for ely_core::layout::ScrollbarVisibility
 impl core::cmp::Eq for ely_core::lists::DropAt
 impl core::cmp::Eq for ely_core::lists::GitStatus
 impl core::cmp::Eq for ely_core::motion::Entrance
@@ -174,6 +176,7 @@ impl core::cmp::PartialEq for ely_core::layout::DockLayout
 impl core::cmp::PartialEq for ely_core::layout::DockSide
 impl core::cmp::PartialEq for ely_core::layout::Edge
 impl core::cmp::PartialEq for ely_core::layout::PaneLayout
+impl core::cmp::PartialEq for ely_core::layout::ScrollbarVisibility
 impl core::cmp::PartialEq for ely_core::layout::Spot
 impl core::cmp::PartialEq for ely_core::layout::Transform
 impl core::cmp::PartialEq for ely_core::layout::Workspace
@@ -260,6 +263,7 @@ impl core::default::Default for ely_core::forms::SelectAll
 impl core::default::Default for ely_core::layout::AppShell
 impl core::default::Default for ely_core::layout::Card
 impl core::default::Default for ely_core::layout::Frame
+impl core::default::Default for ely_core::layout::ScrollbarVisibility
 impl core::default::Default for ely_core::layout::Well
 impl core::default::Default for ely_core::layout::ZStack
 impl core::default::Default for ely_core::lists::List
@@ -317,6 +321,7 @@ impl core::fmt::Debug for ely_core::layout::DockPanel
 impl core::fmt::Debug for ely_core::layout::DockSide
 impl core::fmt::Debug for ely_core::layout::Edge
 impl core::fmt::Debug for ely_core::layout::PaneLayout
+impl core::fmt::Debug for ely_core::layout::ScrollbarVisibility
 impl core::fmt::Debug for ely_core::layout::Spot
 impl core::fmt::Debug for ely_core::layout::Transform
 impl core::fmt::Debug for ely_core::layout::Workspace
@@ -397,6 +402,7 @@ impl core::marker::Copy for ely_core::i18n::Direction
 impl core::marker::Copy for ely_core::i18n::Locale
 impl core::marker::Copy for ely_core::layout::DockSide
 impl core::marker::Copy for ely_core::layout::Edge
+impl core::marker::Copy for ely_core::layout::ScrollbarVisibility
 impl core::marker::Copy for ely_core::layout::Spot
 impl core::marker::Copy for ely_core::layout::Transform
 impl core::marker::Copy for ely_core::lists::DropAt
@@ -468,6 +474,7 @@ impl core::marker::StructuralPartialEq for ely_core::layout::DockLayout
 impl core::marker::StructuralPartialEq for ely_core::layout::DockSide
 impl core::marker::StructuralPartialEq for ely_core::layout::Edge
 impl core::marker::StructuralPartialEq for ely_core::layout::PaneLayout
+impl core::marker::StructuralPartialEq for ely_core::layout::ScrollbarVisibility
 impl core::marker::StructuralPartialEq for ely_core::layout::Spot
 impl core::marker::StructuralPartialEq for ely_core::layout::Transform
 impl core::marker::StructuralPartialEq for ely_core::layout::Workspace
@@ -2236,6 +2243,8 @@ pub ely_core::layout::ScrollPlace::span: gpui::geometry::Pixels
 pub ely_core::layout::ScrollSource::Handle(gpui::elements::div::ScrollHandle)
 pub ely_core::layout::ScrollSource::List(gpui::elements::list::ListState)
 pub ely_core::layout::ScrollSource::Model(alloc::rcs::rc::Rc<dyn ely_core::layout::ScrollModel>)
+pub ely_core::layout::ScrollbarVisibility::Always
+pub ely_core::layout::ScrollbarVisibility::Overflow
 pub ely_core::layout::Spot::Docked(ely_core::layout::DockSide)
 pub ely_core::layout::Spot::Floating
 pub ely_core::layout::Spot::Floating::x: f32
@@ -2533,6 +2542,7 @@ pub enum ely_core::layout::DockSide
 pub enum ely_core::layout::Edge
 pub enum ely_core::layout::PaneLayout
 pub enum ely_core::layout::ScrollSource
+pub enum ely_core::layout::ScrollbarVisibility
 pub enum ely_core::layout::Spot
 pub enum ely_core::lists::DropAt
 pub enum ely_core::lists::GitStatus
@@ -3932,6 +3942,7 @@ pub fn ely_core::layout::ScrollArea::vertical(self) -> Self
 pub fn ely_core::layout::ScrollModel::offset(&self, &gpui::app::App) -> gpui::geometry::Point<gpui::geometry::Pixels>
 pub fn ely_core::layout::ScrollModel::place(&self, gpui::geometry::Axis, &gpui::app::App) -> core::option::Option<ely_core::layout::ScrollPlace>
 pub fn ely_core::layout::ScrollModel::set(&self, gpui::geometry::Axis, f32, &mut gpui::app::App)
+pub fn ely_core::layout::ScrollModel::span(&self, gpui::geometry::Axis, &gpui::app::App) -> core::option::Option<gpui::geometry::Pixels>
 pub fn ely_core::layout::ScrollShadow::into_any_element(self) -> gpui::element::AnyElement
 pub fn ely_core::layout::ScrollShadow::into_element(self) -> Self::Element
 pub fn ely_core::layout::ScrollShadow::new(&gpui::elements::div::ScrollHandle) -> Self
@@ -3951,6 +3962,7 @@ pub fn ely_core::layout::Scrollbar::new(impl core::convert::Into<gpui::window::E
 pub fn ely_core::layout::Scrollbar::over(self, gpui::color::Hsla) -> Self
 pub fn ely_core::layout::Scrollbar::presence(self, f32) -> Self
 pub fn ely_core::layout::Scrollbar::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
+pub fn ely_core::layout::Scrollbar::visibility(self, ely_core::layout::ScrollbarVisibility) -> Self
 pub fn ely_core::layout::Section::action(self, impl gpui::element::IntoElement) -> Self
 pub fn ely_core::layout::Section::description(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
 pub fn ely_core::layout::Section::extend(&mut self, impl core::iter::traits::collect::IntoIterator<Item = gpui::element::AnyElement>)
@@ -6534,6 +6546,7 @@ pub use ely_core::layout::ScrollShadow = ely_core::layout::scroll_aids::ScrollSh
 pub use ely_core::layout::ScrollSource = ely_core::layout::scroll::source::ScrollSource
 pub use ely_core::layout::ScrollToTop = ely_core::layout::scroll_aids::ScrollToTop
 pub use ely_core::layout::Scrollbar = ely_core::layout::scroll::Scrollbar
+pub use ely_core::layout::ScrollbarVisibility = ely_core::layout::scroll::ScrollbarVisibility
 pub use ely_core::layout::Section = ely_core::layout::surface::Section
 pub use ely_core::layout::Sheet = ely_core::layout::sheet::Sheet
 pub use ely_core::layout::Sidebar = ely_core::layout::sidebar::Sidebar

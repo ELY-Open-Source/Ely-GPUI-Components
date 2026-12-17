@@ -1,6 +1,6 @@
 use gpui::{
-    AnyElement, Context, FontStyle, HighlightStyle, InteractiveElement, IntoElement, MouseButton,
-    ParentElement, Stateful, Styled, StyledText, Window, div, prelude::*,
+    AnyElement, Context, InteractiveElement, IntoElement, MouseButton, ParentElement, Stateful,
+    Styled, StyledText, Window, div, prelude::*,
 };
 
 use super::{
@@ -17,17 +17,29 @@ const FADED: f32 = 0.35;
 impl CodeEditor {
     /// Row `ix` as the list draws it.
     pub(crate) fn row(&self, ix: usize, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let base = div()
-            .id(("editor-row", ix))
-            .w_full()
-            .h(self.frame.line)
-            .flex();
+        let base = match self.frame.wrap {
+            true => div()
+                .id(("editor-row", ix))
+                .w_full()
+                .h(self.frame.line)
+                .flex(),
+            false => {
+                let handle = self.scroll_handle();
+                div()
+                    .id(("editor-row", ix))
+                    .absolute()
+                    .left(-handle.offset().x)
+                    .w(handle.bounds().size.width)
+                    .h(self.frame.line)
+                    .flex()
+            }
+        };
         let caret = self.buffer.line_of(self.primary().head);
         let base = match self.frame.rows[ix] {
             Row::Line(line) => base.debug_selector(move || format!("editor-line-{line}")),
             _ => base,
         };
-        match self.frame.rows[ix] {
+        let row = match self.frame.rows[ix] {
             Row::Line(_) | Row::Wrap(..) => {
                 let Some((line, start, end)) = self.piece(ix) else {
                     return base.into_any_element();
@@ -44,6 +56,16 @@ impl CodeEditor {
             Row::Chat(at) => self.chat_row(base, ix, at, window, cx),
             Row::Room => base
                 .child(self.gutter(Cell::Blank, ix, window, cx))
+                .into_any_element(),
+        };
+        match self.frame.wrap {
+            true => row,
+            false => div()
+                .relative()
+                .w_full()
+                .min_w(self.content_width())
+                .h(self.frame.line)
+                .child(row)
                 .into_any_element(),
         }
     }
@@ -81,20 +103,29 @@ impl CodeEditor {
                 gap.into_iter().chain([item.into_any_element()])
             })
             .collect();
-        base.child(gutter)
-            .child(
-                div()
-                    .flex_1()
-                    .flex()
-                    .items_center()
-                    .gap_1p5()
-                    .pl(self.frame.advance * (indent + 1) as f32)
-                    .font_family(theme.font_family.clone())
-                    .text_size(theme.text_size(TextSize::Xs))
-                    .text_color(colors.fg_subtle)
-                    .children(items),
-            )
-            .into_any_element()
+        let lens = div()
+            .flex()
+            .items_center()
+            .gap_1p5()
+            .pl(self.frame.advance * (indent + 1) as f32)
+            .font_family(theme.font_family.clone())
+            .text_size(theme.text_size(TextSize::Xs))
+            .text_color(colors.fg_subtle)
+            .children(items);
+        let lens = match self.frame.wrap {
+            true => lens.flex_1(),
+            false => div()
+                .flex_1()
+                .min_w_0()
+                .h(self.frame.line)
+                .overflow_hidden()
+                .child(
+                    lens.relative()
+                        .left(self.scroll_handle().offset().x)
+                        .w(self.content_width()),
+                ),
+        };
+        base.child(gutter).child(lens).into_any_element()
     }
 
     fn removed_row(
@@ -109,18 +140,37 @@ impl CodeEditor {
         let colors = cx.theme().colors.clone();
         let shown = Shown::new(&self.marks.hunks[hunk].removed[at], Vec::new(), Vec::new())
             .with_tabs(self.options.tab);
+        let content = match self.frame.wrap {
+            true => div()
+                .flex_1()
+                .h_full()
+                .pl(self.frame.advance)
+                .bg(colors.danger.opacity(0.08))
+                .line_height(self.frame.line)
+                .whitespace_nowrap()
+                .text_color(colors.fg_muted)
+                .child(shown.text)
+                .into_any_element(),
+            false => div()
+                .flex_1()
+                .min_w_0()
+                .h_full()
+                .overflow_hidden()
+                .bg(colors.danger.opacity(0.08))
+                .child(
+                    div()
+                        .relative()
+                        .left(self.frame.advance + self.scroll_handle().offset().x)
+                        .w(self.content_width())
+                        .line_height(self.frame.line)
+                        .whitespace_nowrap()
+                        .text_color(colors.fg_muted)
+                        .child(shown.text),
+                )
+                .into_any_element(),
+        };
         base.child(self.gutter(Cell::Removed, ix, window, cx))
-            .child(
-                div()
-                    .flex_1()
-                    .h_full()
-                    .pl(self.frame.advance)
-                    .bg(colors.danger.opacity(0.08))
-                    .line_height(self.frame.line)
-                    .whitespace_nowrap()
-                    .text_color(colors.fg_muted)
-                    .child(shown.text),
-            )
+            .child(content)
             .into_any_element()
     }
 
@@ -132,44 +182,34 @@ impl CodeEditor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let colors = cx.theme().colors.clone();
-        let ghost = self
-            .marks
-            .ghost
-            .as_ref()
-            .expect("a ghost row has its ghost");
-        let mut lines = ghost.text.split('\n').skip(at);
-        let mut text = lines.next().unwrap_or_default().to_string();
-        let mut styles = vec![(
-            0..text.len(),
-            HighlightStyle {
-                color: Some(colors.fg_subtle),
-                font_style: Some(FontStyle::Italic),
-                ..HighlightStyle::default()
-            },
-        )];
-        if lines.next().is_none() {
-            let line = self.buffer.line_of(ghost.offset);
-            let rest = &self.buffer.text()[ghost.offset..self.buffer.line_range(line).end];
-            let start = text.len();
-            styles.extend(
-                self.line_colors(rest, cx)
-                    .into_iter()
-                    .map(|(range, style)| (range.start + start..range.end + start, style)),
-            );
-            text.push_str(rest);
-        }
-        let shown = Shown::new(&text, Vec::new(), styles).with_tabs(self.options.tab);
+        let shown = self.ghost_shown(at, cx);
+        let content = match self.frame.wrap {
+            true => div()
+                .flex_1()
+                .flex()
+                .pl(self.frame.advance)
+                .line_height(self.frame.line)
+                .whitespace_nowrap()
+                .child(StyledText::new(shown.text).with_highlights(shown.styles))
+                .into_any_element(),
+            false => div()
+                .flex_1()
+                .min_w_0()
+                .h_full()
+                .overflow_hidden()
+                .child(
+                    div()
+                        .relative()
+                        .left(self.frame.advance + self.scroll_handle().offset().x)
+                        .w(self.content_width())
+                        .line_height(self.frame.line)
+                        .whitespace_nowrap()
+                        .child(StyledText::new(shown.text).with_highlights(shown.styles)),
+                )
+                .into_any_element(),
+        };
         base.child(self.gutter(Cell::Blank, ix, window, cx))
-            .child(
-                div()
-                    .flex_1()
-                    .flex()
-                    .pl(self.frame.advance)
-                    .line_height(self.frame.line)
-                    .whitespace_nowrap()
-                    .child(StyledText::new(shown.text).with_highlights(shown.styles)),
-            )
+            .child(content)
             .into_any_element()
     }
 

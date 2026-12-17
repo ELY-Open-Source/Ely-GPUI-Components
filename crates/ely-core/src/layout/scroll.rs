@@ -108,6 +108,16 @@ enum Shown {
     Auto,
 }
 
+/// When a scrollbar draws along its axis.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ScrollbarVisibility {
+    /// Draws only while the content overflows along its axis.
+    #[default]
+    Overflow,
+    /// Draws a full-length thumb while content fits; presence and auto still apply.
+    Always,
+}
+
 /// Overlay thumb over a box or list; drag to scroll.
 ///
 /// ```
@@ -122,6 +132,7 @@ pub struct Scrollbar {
     id: ElementId,
     handle: ScrollSource,
     axis: Axis,
+    visibility: ScrollbarVisibility,
     shown: Shown,
     /// The area whose hover its track holds.
     area: Option<Entity<Activity>>,
@@ -135,6 +146,7 @@ impl Scrollbar {
             id: id.into(),
             handle: source.into(),
             axis,
+            visibility: ScrollbarVisibility::Overflow,
             shown: Shown::Given(1.0),
             area: None,
             surface: None,
@@ -178,15 +190,19 @@ impl Scrollbar {
         self.surface = Some(surface);
         self
     }
+
+    /// Draws a full thumb while fitting; overflow by default, presence and auto still apply.
+    pub fn visibility(mut self, visibility: ScrollbarVisibility) -> Self {
+        self.visibility = visibility;
+        self
+    }
 }
 
 impl RenderOnce for Scrollbar {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let follows = follow(
-            self.handle.clone(),
-            self.axis,
-            seen(&self.handle, self.axis, cx),
-        );
+        let visibility = self.visibility;
+        let drawn = seen(&self.handle, self.axis, visibility, cx);
+        let follows = follow(self.handle.clone(), self.axis, visibility, drawn);
         let grip = window.use_keyed_state(self.id.clone(), cx, |_, _| false);
         let owner = grip.entity_id();
         // Its own drag keeps it whole; gpui drops hover then.
@@ -213,19 +229,18 @@ impl RenderOnce for Scrollbar {
         });
         let presence = if held { 1.0 } else { presence };
         let hidden = activity.is_none() && presence <= 0.0;
-        let Some(place) = self.handle.place(self.axis, cx).filter(|_| !hidden) else {
+        let Some((span, shown, passed)) = drawn.1.filter(|_| !hidden) else {
             self.let_go(cx);
             return div().child(follows).into_any_element();
         };
-        let span = place.span;
-        let length = (span * place.shown).max(min_thumb).min(span);
+        let length = (span * shown).max(min_thumb).min(span);
         let travel = span - length;
-        if travel <= Pixels::ZERO {
+        if travel <= Pixels::ZERO && visibility == ScrollbarVisibility::Overflow {
             self.let_go(cx);
             return div().child(follows).into_any_element();
         }
         let theme = cx.theme();
-        let start = travel * place.passed;
+        let start = travel * passed;
         let axis = self.axis;
         let handle = self.handle.clone();
         let (idle, busy) = thumb_fills(&theme.colors, self.surface);
@@ -260,6 +275,9 @@ impl RenderOnce for Scrollbar {
             // Nothing beneath sees its presses.
             .block_mouse_except_scroll()
             .on_drag_move(move |event: &gpui::DragMoveEvent<ThumbDrag>, window, cx| {
+                if travel <= Pixels::ZERO {
+                    return;
+                }
                 let drag = event.drag(cx);
                 if drag.owner != owner {
                     return;

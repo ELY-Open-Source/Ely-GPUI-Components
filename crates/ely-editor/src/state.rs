@@ -11,11 +11,12 @@ use super::{
     column::GutterColumn,
     cursor::{Selection, merged},
     decor::{CodeLens, Diagnostic, DiffHunk, GhostText, GitMark, InlayHint},
+    measure::Extent,
     view::Frame,
 };
 use crate::{
     forms::{History, InputEvent, TextInput},
-    theme::ActiveTheme,
+    theme::{ActiveTheme, Theme},
 };
 
 /// How the gutter numbers lines.
@@ -171,6 +172,9 @@ pub struct CodeEditor {
     /// The text before an input method's composition began, while it runs.
     pub(crate) composing: Option<Snapshot>,
     pub(crate) metrics: Metrics,
+    pub(crate) extent: Option<Extent>,
+    /// A keyboard move or edit reveals the caret after the next layout.
+    pub(crate) reveal_x: bool,
     /// The caret row, view and line heights last centered.
     pub(crate) centered: Option<(usize, Pixels, Pixels)>,
     /// Typewriter room rows at each end.
@@ -211,6 +215,9 @@ impl CodeEditor {
         let chat_field =
             cx.new(|cx| TextInput::new(window, cx).placeholder("Ask to change this code"));
         let subscriptions = vec![
+            cx.observe_global::<Theme>(|_, cx| {
+                cx.notify();
+            }),
             cx.on_focus(&focus, window, |editor, _, cx| {
                 editor.focused = true;
                 editor.restart_blink(cx);
@@ -270,6 +277,8 @@ impl CodeEditor {
             marked: None,
             composing: None,
             metrics: Metrics::default(),
+            extent: None,
+            reveal_x: false,
             centered: None,
             pad: 0,
             dragging: false,
@@ -450,6 +459,8 @@ impl CodeEditor {
         self.folded.clear();
         (self.marked, self.composing) = (None, None);
         anchors::clear(&mut self.marks);
+        self.extent = None;
+        self.reveal_x = true;
         self.commit(before, false, cx);
     }
 
@@ -528,8 +539,12 @@ impl CodeEditor {
     pub fn set_inlay_hints(&mut self, mut hints: Vec<InlayHint>, cx: &mut Context<Self>) {
         let text = self.buffer.text();
         hints.retain(|hint| kept(text.is_char_boundary(hint.offset), "an inlay hint"));
+        hints.sort_by_key(|hint| hint.offset);
+        if self.marks.hints == hints {
+            return;
+        }
         self.marks.hints = hints;
-        self.marks.hints.sort_by_key(|hint| hint.offset);
+        self.extent = None;
         cx.notify();
     }
 
@@ -542,14 +557,22 @@ impl CodeEditor {
     /// Suggested text at an offset, in grey until Tab takes it.
     pub fn set_ghost_text(&mut self, ghost: Option<GhostText>, cx: &mut Context<Self>) {
         let text = self.buffer.text();
-        self.marks.ghost =
-            ghost.filter(|ghost| kept(text.is_char_boundary(ghost.offset), "ghost text"));
+        let ghost = ghost.filter(|ghost| kept(text.is_char_boundary(ghost.offset), "ghost text"));
+        if self.marks.ghost == ghost {
+            return;
+        }
+        self.marks.ghost = ghost;
+        self.extent = None;
         cx.notify();
     }
 
     /// Changes against the saved text.
     pub fn set_diff(&mut self, hunks: Vec<DiffHunk>, cx: &mut Context<Self>) {
+        if self.marks.hunks == hunks {
+            return;
+        }
         self.marks.hunks = hunks;
+        self.extent = None;
         cx.notify();
     }
 
@@ -605,6 +628,8 @@ impl CodeEditor {
         self.marked = None;
         self.composing = None;
         anchors::clear(&mut self.marks);
+        self.extent = None;
+        self.reveal_x = true;
         cx.emit(EditorEvent::Changed);
         self.restart_blink(cx);
     }
@@ -616,7 +641,9 @@ impl CodeEditor {
                 self.history.record(before, typing);
                 self.cap_history();
             }
-            self.marks.ghost = None;
+            if self.marks.ghost.take().is_some() {
+                self.extent = None;
+            }
             self.folded.retain(|line| *line < self.buffer.lines());
             cx.emit(EditorEvent::Changed);
         }

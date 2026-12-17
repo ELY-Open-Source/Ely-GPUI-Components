@@ -7,6 +7,8 @@ use gpui::{
     UniformListScrollHandle, canvas, point,
 };
 
+use super::ScrollbarVisibility;
+
 /// What a scrollbar moves: a box, list or kept scroll.
 #[derive(Clone)]
 pub enum ScrollSource {
@@ -22,6 +24,10 @@ pub enum ScrollSource {
 pub trait ScrollModel {
     /// None when everything shows.
     fn place(&self, axis: Axis, cx: &App) -> Option<ScrollPlace>;
+    /// Override for `Always` while fitting; queried in render/prepaint, keep cheap O(1).
+    fn span(&self, _axis: Axis, _cx: &App) -> Option<Pixels> {
+        None
+    }
     /// Scrolls so `ratio` of what is hidden lies before.
     fn set(&self, axis: Axis, ratio: f32, cx: &mut App);
     /// Changes whenever the scroll moves.
@@ -69,8 +75,8 @@ impl ScrollSource {
         }
     }
 
-    /// None when everything shows.
-    pub(super) fn place(&self, axis: Axis, cx: &App) -> Option<ScrollPlace> {
+    /// None when everything shows, unless `include_fit` asks for a full thumb.
+    pub(super) fn place(&self, axis: Axis, cx: &App, include_fit: bool) -> Option<ScrollPlace> {
         match self {
             Self::Handle(handle) => {
                 let (view, max, offset) =
@@ -79,14 +85,42 @@ impl ScrollSource {
                     Axis::Vertical => (view.height, max.y, -offset.y),
                     Axis::Horizontal => (view.width, max.x, -offset.x),
                 };
-                (reach > Pixels::ZERO).then(|| ScrollPlace {
+                if reach <= Pixels::ZERO {
+                    return (include_fit && span > Pixels::ZERO).then_some(ScrollPlace {
+                        span,
+                        shown: 1.0,
+                        passed: 0.0,
+                    });
+                }
+                Some(ScrollPlace {
                     span,
                     shown: span / (span + reach),
                     passed: (scrolled / reach).clamp(0.0, 1.0),
                 })
             }
-            Self::List(list) => list_place(list),
-            Self::Model(model) => model.place(axis, cx),
+            Self::List(list) => list_place(list).or_else(|| {
+                let bounds = list.viewport_bounds();
+                let span = match axis {
+                    Axis::Vertical => bounds.size.height,
+                    Axis::Horizontal => bounds.size.width,
+                };
+                (include_fit && span > Pixels::ZERO).then_some(ScrollPlace {
+                    span,
+                    shown: 1.0,
+                    passed: 0.0,
+                })
+            }),
+            Self::Model(model) => model.place(axis, cx).or_else(|| {
+                (include_fit)
+                    .then(|| model.span(axis, cx))
+                    .flatten()
+                    .filter(|span| *span > Pixels::ZERO)
+                    .map(|span| ScrollPlace {
+                        span,
+                        shown: 1.0,
+                        passed: 0.0,
+                    })
+            }),
         }
     }
 
@@ -210,18 +244,28 @@ fn list_place(list: &ListState) -> Option<ScrollPlace> {
 /// A bar's offset and thumb place.
 pub(super) type Seen = (Point<Pixels>, Option<(Pixels, f32, f32)>);
 
-pub(super) fn seen(source: &ScrollSource, axis: Axis, cx: &App) -> Seen {
+pub(super) fn seen(
+    source: &ScrollSource,
+    axis: Axis,
+    visibility: ScrollbarVisibility,
+    cx: &App,
+) -> Seen {
     let place = source
-        .place(axis, cx)
+        .place(axis, cx, visibility == ScrollbarVisibility::Always)
         .map(|place| (place.span, place.shown, place.passed));
     (source.offset(cx), place)
 }
 
 /// Asks one more frame if the source moved after render.
-pub(super) fn follow(source: ScrollSource, axis: Axis, drawn: Seen) -> impl IntoElement {
+pub(super) fn follow(
+    source: ScrollSource,
+    axis: Axis,
+    visibility: ScrollbarVisibility,
+    drawn: Seen,
+) -> impl IntoElement {
     canvas(
         move |_, window, cx| {
-            if seen(&source, axis, cx) != drawn {
+            if seen(&source, axis, visibility, cx) != drawn {
                 window.request_animation_frame();
             }
         },

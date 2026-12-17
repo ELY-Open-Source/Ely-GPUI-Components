@@ -276,7 +276,7 @@ crates/ely-documents/src/viewer.rs	expect_used	scroll .bounds_for_item(hit.page)
 crates/ely-editor/src/line.rs	expect_used	all.last_mut().expect("an editor keeps a cursor")	linux,macos,windows	an editor keeps a cursor
 crates/ely-editor/src/line.rs	expect_used	all.last_mut().expect("an editor keeps a cursor")	linux,macos,windows	an editor keeps a cursor
 crates/ely-editor/src/measure.rs	expect_used	starts .chain([(self.text.len(), self.layout.width)]) .min_by(|a, b| off(a.1).total_cmp(&off(b.1))) .map(|(at, _)| at.min(self.text.len())) .expect("the line end is always a stop")	linux,macos,windows	the line end is always a stop
-crates/ely-editor/src/row.rs	expect_used	self .marks .ghost .as_ref() .expect("a ghost row has its ghost")	linux,macos,windows	a ghost row has its ghost
+crates/ely-editor/src/measure.rs	expect_used	self .marks .ghost .as_ref() .expect("a ghost row has its ghost")	linux,macos,windows	a ghost row has its ghost
 crates/ely-editor/src/settings.rs	expect_used	serde_json::Number::from_f64(*value) .map(serde_json::Value::Number) .expect("a setting's number is finite")	linux,macos,windows	a setting's number is finite
 crates/ely-editor/src/settings.rs	expect_used	serde_json::to_string_pretty(&serde_json::Value::Object(map)).expect("settings serialize")	linux,macos,windows	a JSON object of plain values serializes
 crates/ely-editor/src/state.rs	expect_used	self.selections.last().expect("an editor keeps a cursor")	linux,macos,windows	an editor keeps a cursor
