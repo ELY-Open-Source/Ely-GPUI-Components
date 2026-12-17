@@ -88,6 +88,7 @@ pub struct DiffViewer {
     no_newline_note: bool,
     fold_controls: bool,
     hunk_headers: bool,
+    gutter_strip: bool,
     find: Rc<Vec<FindSpan>>,
     font_family: Option<SharedString>,
     font_size: Option<f32>,
@@ -122,6 +123,7 @@ impl DiffViewer {
             no_newline_note: true,
             fold_controls: true,
             hunk_headers: true,
+            gutter_strip: false,
             find: Rc::default(),
             font_family: None,
             font_size: None,
@@ -231,6 +233,12 @@ impl DiffViewer {
     /// Whether hunk headers (`@@ … @@`) and any `hunk_action` button on them draw; on by default.
     pub fn hunk_headers(mut self, show: bool) -> Self {
         self.hunk_headers = show;
+        self
+    }
+
+    /// Whether line-number gutter cells draw on the theme's sunken strip; off by default.
+    pub fn gutter_strip(mut self, show: bool) -> Self {
+        self.gutter_strip = show;
         self
     }
 
@@ -415,12 +423,14 @@ impl RenderOnce for DiffViewer {
             self.on_line.clone(),
             self.hunk_action.clone(),
         );
+        let gutter_strip = self.gutter_strip;
         let split = self.layout == DiffLayout::Split;
         let list = uniform_list(
             (self.id.clone(), "rows"),
             rows.len(),
             move |range, _, cx| {
                 let colors = cx.theme().colors.clone();
+                let hairline = cx.theme().hairline();
                 let number = |value: Option<usize>| {
                     div()
                         .flex_none()
@@ -428,6 +438,20 @@ impl RenderOnce for DiffViewer {
                         .text_right()
                         .text_color(colors.fg_subtle)
                         .children(value.map(|value| value.to_string()))
+                };
+                let gutter = |at: String| {
+                    let gutter = div().flex_none().self_stretch();
+                    let gutter = if gutter_strip {
+                        gutter.mt(-hairline).mb(-hairline)
+                    } else {
+                        gutter
+                    };
+                    gutter
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .when(gutter_strip, |gutter| gutter.pl_2().bg(colors.sunken))
+                        .debug_selector(move || format!("diff-gutter-{at}"))
                 };
                 // Changed lines toggle when the owner picks lines.
                 let pick = |element: gpui::Div,
@@ -491,13 +515,13 @@ impl RenderOnce for DiffViewer {
                     let element = div()
                         .flex_1()
                         .min_w_0()
-                        .h_full()
+                        .self_stretch()
                         .flex()
                         .items_center()
                         .gap_2()
-                        .overflow_hidden()
+                        .when(!gutter_strip, |side| side.overflow_hidden())
                         .when_some(wash, |side, wash| side.bg(wash))
-                        .child(number(shown))
+                        .child(gutter(at.to_string()).child(number(shown)))
                         .children(line.map(|(_, line)| {
                             div()
                                 .debug_selector({
@@ -505,6 +529,9 @@ impl RenderOnce for DiffViewer {
                                     move || format!("diff-text-{at}")
                                 })
                                 .whitespace_nowrap()
+                                .when(gutter_strip, |text| {
+                                    text.flex_1().min_w_0().overflow_hidden()
+                                })
                                 .child(selection::fragment(
                                     at.to_string(),
                                     selection.clone(),
@@ -568,10 +595,16 @@ impl RenderOnce for DiffViewer {
                                     LineKind::Added => "+",
                                     LineKind::Removed => "−",
                                 };
-                                let row = row.gap_2().when_some(wash, |row, wash| row.bg(wash));
+                                let row = row
+                                    .when(gutter_strip, |row| row.pl_0())
+                                    .gap_2()
+                                    .when_some(wash, |row, wash| row.bg(wash));
                                 pick(row, ElementId::from(ix), *place, line, cx)
-                                    .child(number(line.old))
-                                    .child(number(line.new))
+                                    .child(
+                                        gutter(ix.to_string())
+                                            .child(number(line.old))
+                                            .child(number(line.new)),
+                                    )
                                     .child(
                                         div().flex_none().text_color(colors.fg_subtle).child(sign),
                                     )
@@ -603,6 +636,7 @@ impl RenderOnce for DiffViewer {
                                     right.as_ref().map(|(_, line)| line),
                                 );
                                 row.id(ix)
+                                    .when(gutter_strip, |row| row.pl_0())
                                     .gap_1()
                                     .child(side(
                                         left.as_ref(),
@@ -628,6 +662,7 @@ impl RenderOnce for DiffViewer {
                             }
                             Shown::Note { old, new } if split => row
                                 .id(ix)
+                                .pl_0()
                                 .gap_1()
                                 .child(side(
                                     None,
@@ -652,9 +687,13 @@ impl RenderOnce for DiffViewer {
                                 .into_any_element(),
                             Shown::Note { .. } => row
                                 .id(ix)
+                                .when(gutter_strip, |row| row.pl_0())
                                 .gap_2()
-                                .child(number(None))
-                                .child(number(None))
+                                .child(
+                                    gutter(ix.to_string())
+                                        .child(number(None))
+                                        .child(number(None)),
+                                )
                                 .child(div().flex_none().text_color(colors.fg_subtle).child(" "))
                                 .child(note(ix.to_string()))
                                 .into_any_element(),
@@ -767,5 +806,12 @@ mod tests {
         let stretches = std::rc::Rc::new(super::diff("a\nb\nc\n", "a\nx\ny\nc\n", 1));
         let viewer = super::DiffViewer::from_stretches("counted", "a.txt", stretches);
         assert_eq!(viewer.stat, (2, 1));
+    }
+
+    #[test]
+    fn gutter_strip_is_opt_in() {
+        let viewer = super::DiffViewer::new("gutter", "a.txt", "", "");
+        assert!(!viewer.gutter_strip);
+        assert!(viewer.gutter_strip(true).gutter_strip);
     }
 }

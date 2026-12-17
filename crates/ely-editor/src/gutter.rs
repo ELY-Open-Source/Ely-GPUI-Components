@@ -109,11 +109,13 @@ impl CodeEditor {
         };
         let base = div()
             .id(("gutter", row))
+            .debug_selector(move || format!("editor-gutter-{row}"))
             .flex_none()
             .w(advance * self.gutter_columns() as f32)
             .h_full()
             .flex()
             .items_center()
+            .when(self.options.gutter_strip, |gutter| gutter.bg(colors.sunken))
             .text_color(colors.fg_subtle);
         let line = match cell {
             Cell::Line(line) => line,

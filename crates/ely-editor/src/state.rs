@@ -71,6 +71,8 @@ pub(crate) struct Options {
     pub read_only: bool,
     /// Whether a read-only editor shows the read-only banner above the code.
     pub read_only_notice: bool,
+    /// Whether gutter rows draw on the theme's sunken strip.
+    pub gutter_strip: bool,
     pub tab: usize,
     pub highlighter: Option<super::prose::LineHighlighter>,
     /// Text size against the theme's.
@@ -251,6 +253,7 @@ impl CodeEditor {
                 sticky: false,
                 read_only: false,
                 read_only_notice: true,
+                gutter_strip: false,
                 tab: 4,
                 highlighter: None,
                 scale: 1.0,
@@ -307,6 +310,12 @@ impl CodeEditor {
     /// Hides the lines that mark each indent.
     pub fn hide_indent_guides(mut self) -> Self {
         self.options.guides = false;
+        self
+    }
+
+    /// Whether gutter rows draw on the theme's sunken strip; off by default.
+    pub fn gutter_strip(mut self, show: bool) -> Self {
+        self.options.gutter_strip = show;
         self
     }
 

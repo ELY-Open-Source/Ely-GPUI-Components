@@ -194,6 +194,46 @@ fn hidden_numbers_draw(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn gutter_strip_is_opt_in(cx: &mut TestAppContext) {
+    let (plain, cx) = editor("a\nb", cx);
+    assert!(!plain.read_with(cx, |editor, _| editor.options.gutter_strip));
+    let (striped, cx) =
+        cx.add_window_view(|window, cx| CodeEditor::new("a\nb", window, cx).gutter_strip(true));
+    cx.run_until_parked();
+    assert!(striped.read_with(cx, |editor, _| editor.options.gutter_strip));
+}
+
+#[gpui::test]
+fn gutter_strip_spans_line_rows_and_wrapped_continuations(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    let (editor, cx) = cx.add_window_view(|window, cx| {
+        CodeEditor::new("word ".repeat(100), window, cx).gutter_strip(true)
+    });
+    editor.update(cx, |editor, cx| editor.set_soft_wrap(true, cx));
+    cx.run_until_parked();
+    let rows = editor.update(cx, |editor, _| editor.frame.rows.clone());
+    assert!(rows.iter().any(|row| matches!(row, Row::Wrap(..))));
+    let gutter = cx
+        .debug_bounds("editor-gutter-0")
+        .expect("first-row gutter draws");
+    let number = cx
+        .debug_bounds("editor-number-0-1")
+        .expect("first-row number draws");
+    assert!(gutter.origin.x < number.origin.x);
+    assert!(gutter.size.width > number.size.width);
+    assert!(gutter.size.height > px(0.0));
+    let continuation = cx
+        .debug_bounds("editor-gutter-1")
+        .expect("wrapped continuation gutter draws");
+    assert_eq!(continuation.size.width, gutter.size.width);
+    assert_eq!(continuation.size.height, gutter.size.height);
+    assert!(
+        cx.debug_bounds("editor-number-1-1").is_none(),
+        "a wrapped continuation keeps a blank gutter"
+    );
+}
+
+#[gpui::test]
 fn edits_with_nothing_to_change_leave_the_text(cx: &mut TestAppContext) {
     let (editor, cx) = editor("a\n\nb", cx);
     editor.update(cx, |editor, cx| {

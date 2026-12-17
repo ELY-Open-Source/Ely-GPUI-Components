@@ -390,6 +390,7 @@ pub fn ely_git::DiffViewer::font_family(self, impl core::convert::Into<gpui_shar
 pub fn ely_git::DiffViewer::font_size(self, f32) -> Self
 pub fn ely_git::DiffViewer::font_weight(self, gpui::text_system::FontWeight) -> Self
 pub fn ely_git::DiffViewer::from_stretches(impl core::convert::Into<gpui::window::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, alloc::rcs::rc::Rc<alloc::vec::Vec<ely_git::Stretch>>) -> Self
+pub fn ely_git::DiffViewer::gutter_strip(self, bool) -> Self
 pub fn ely_git::DiffViewer::headless(self) -> Self
 pub fn ely_git::DiffViewer::hunk_action(self, impl core::convert::Into<gpui_shared_string::SharedString>, impl core::ops::function::Fn(usize, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
 pub fn ely_git::DiffViewer::hunk_headers(self, bool) -> Self
