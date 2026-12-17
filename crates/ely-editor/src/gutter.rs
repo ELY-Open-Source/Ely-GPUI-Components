@@ -1,6 +1,6 @@
 use gpui::{
-    AnyElement, Context, Hsla, InteractiveElement, IntoElement, MouseButton, ParentElement,
-    SharedString, Styled, div, prelude::*,
+    AnyElement, Context, Hsla, InteractiveElement, IntoElement, MouseButton, ParentElement, Pixels,
+    SharedString, Styled, Window, div, prelude::*,
 };
 
 use super::{
@@ -94,7 +94,13 @@ impl CodeEditor {
     }
 
     /// The gutter cell for a row.
-    pub(crate) fn gutter(&self, cell: Cell, row: usize, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn gutter(
+        &self,
+        cell: Cell,
+        row: usize,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let theme = cx.theme();
         let colors = theme.colors.clone();
         let advance = self.frame.advance;
@@ -107,14 +113,49 @@ impl CodeEditor {
                 .items_center()
                 .justify_center()
         };
+        let total = self.column_total();
         let base = div()
             .id(("gutter", row))
             .flex_none()
-            .w(advance * self.gutter_columns() as f32)
+            .w(advance * self.gutter_columns() as f32 + total)
             .h_full()
             .flex()
             .items_center()
             .text_color(colors.fg_subtle);
+        let cell_line = match &cell {
+            Cell::Line(line) => Some(*line),
+            Cell::Removed | Cell::Blank => None,
+        };
+        let shell = self
+            .column
+            .as_ref()
+            .filter(|_| total > Pixels::ZERO)
+            .map(|column| {
+                div()
+                    .flex_none()
+                    .w(total)
+                    .h_full()
+                    .pl(advance)
+                    .pr(advance)
+                    .border_r_1()
+                    .border_color(colors.border)
+                    .flex()
+                    .items_center()
+                    .overflow_hidden()
+                    .child(column.render(
+                        cell_line,
+                        self.frame.column,
+                        advance,
+                        self.frame.rem_size,
+                        window,
+                        cx,
+                    ))
+                    .into_any_element()
+            });
+        let base = match shell {
+            Some(shell) => base.child(shell),
+            None => base,
+        };
         let line = match cell {
             Cell::Line(line) => line,
             Cell::Removed => {

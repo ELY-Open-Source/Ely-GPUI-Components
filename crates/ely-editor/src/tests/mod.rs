@@ -10,11 +10,12 @@ mod wrap_input;
 use std::{cell::Cell, rc::Rc, time::Duration};
 
 use gpui::{
-    ClipboardItem, Entity, EntityInputHandler, FontWeight, KeyUpEvent, Keystroke, TestAppContext,
-    VisualTestContext, px,
+    AnyElement, App, ClipboardItem, Entity, EntityInputHandler, FontWeight, InteractiveElement,
+    IntoElement, KeyUpEvent, Keystroke, ParentElement, Pixels, Styled, TestAppContext,
+    VisualTestContext, Window, div, px,
 };
 
-use super::{CodeEditor, GhostText, InlayHint, LineNumbers, layout::Row};
+use super::{CodeEditor, GhostText, GutterColumn, InlayHint, LineNumbers, layout::Row};
 use crate::theme::Theme;
 
 pub(super) fn editor<'a>(
@@ -187,10 +188,167 @@ fn a_selection_inside_a_fold_opens_it(cx: &mut TestAppContext) {
 fn hidden_numbers_draw(cx: &mut TestAppContext) {
     let (editor, cx) = editor("a\nb", cx);
     editor.update(cx, |editor, cx| {
-        editor.set_line_numbers(LineNumbers::Hidden, cx)
+        editor.set_line_numbers(LineNumbers::Hidden, cx);
+        let column: Box<dyn GutterColumn> = Box::new(FixedColumn);
+        editor.set_gutter_column(Some(column), cx);
     });
     cx.run_until_parked();
     assert_eq!(editor.read_with(cx, |editor, _| editor.gutter_columns()), 5);
+    assert!(cx.debug_bounds("column-cell-0").is_some());
+    assert!(cx.debug_bounds("editor-number-0-1").is_none());
+}
+
+struct FixedColumn;
+
+impl GutterColumn for FixedColumn {
+    fn width(&self, _advance: Pixels, _rem_size: Pixels, _window: &Window, _cx: &App) -> Pixels {
+        px(40.0)
+    }
+
+    fn render(
+        &self,
+        line: Option<usize>,
+        width: Pixels,
+        _advance: Pixels,
+        _rem_size: Pixels,
+        _window: &Window,
+        _cx: &App,
+    ) -> AnyElement {
+        div()
+            .w(width)
+            .h_full()
+            .debug_selector(move || match line {
+                Some(line) => format!("column-cell-{line}"),
+                None => "column-cell-none".into(),
+            })
+            .child("column")
+            .into_any_element()
+    }
+}
+
+#[gpui::test]
+fn a_gutter_column_draws_before_the_numbers_and_narrows_wrap(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    let (editor, cx) = cx.add_window_view(|window, cx| {
+        CodeEditor::new("one\ntwo", window, cx).gutter_column(FixedColumn)
+    });
+    editor.update(cx, |editor, cx| editor.set_soft_wrap(true, cx));
+    cx.run_until_parked();
+    let cell = cx.debug_bounds("column-cell-0").expect("column cell drawn");
+    let number = cx.debug_bounds("editor-number-0-1").expect("number drawn");
+    assert!(cell.origin.x < number.origin.x);
+    assert_eq!(cell.size.width, px(40.0));
+    assert!(cx.debug_bounds("column-cell-1").is_some());
+    let (with_wrap, total, advance) = editor.read_with(cx, |editor, _| {
+        (
+            editor.wrap_width(editor.frame.advance),
+            editor.column_total(),
+            editor.frame.advance,
+        )
+    });
+    assert_eq!(total, px(40.0) + advance * 2.0 + px(1.0));
+    editor.update(cx, |editor, cx| editor.set_gutter_column(None, cx));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("column-cell-0").is_none());
+    assert!(cx.debug_bounds("editor-number-0-1").is_some());
+    let plain = editor.read_with(cx, |editor, _| {
+        assert_eq!(editor.frame.column, px(0.0));
+        assert_eq!(editor.column_total(), px(0.0));
+        editor.wrap_width(editor.frame.advance)
+    });
+    assert_eq!(with_wrap, plain - total);
+    editor.update(cx, |editor, cx| {
+        let column: Box<dyn GutterColumn> = Box::new(FixedColumn);
+        editor.set_gutter_column(Some(column), cx);
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("column-cell-0").is_some());
+    let attached = editor.read_with(cx, |editor, _| editor.wrap_width(editor.frame.advance));
+    assert_eq!(attached, with_wrap);
+}
+
+#[gpui::test]
+fn a_gutter_column_narrows_wrapped_rows(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    let (editor, cx) = editor(&"word ".repeat(100), cx);
+    editor.update(cx, |editor, cx| editor.set_soft_wrap(true, cx));
+    cx.run_until_parked();
+    let plain = editor.read_with(cx, |editor, _| editor.frame.rows.len());
+    editor.update(cx, |editor, cx| {
+        let column: Box<dyn GutterColumn> = Box::new(FixedColumn);
+        editor.set_gutter_column(Some(column), cx);
+    });
+    cx.run_until_parked();
+    let narrowed = editor.read_with(cx, |editor, _| editor.frame.rows.len());
+    assert!(narrowed > plain, "{narrowed} <= {plain}");
+    assert!(cx.debug_bounds("column-cell-none").is_some());
+    editor.update(cx, |editor, cx| editor.set_gutter_column(None, cx));
+    cx.run_until_parked();
+    assert_eq!(
+        editor.read_with(cx, |editor, _| editor.frame.rows.len()),
+        plain
+    );
+}
+
+#[gpui::test]
+fn a_gutter_column_stays_on_typewriter_room_rows(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    let (editor, cx) = cx.add_window_view(|window, cx| {
+        CodeEditor::new("one", window, cx).gutter_column(FixedColumn)
+    });
+    editor.update(cx, |editor, cx| editor.set_typewriter(true, cx));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("column-cell-0").is_some());
+    assert!(cx.debug_bounds("column-cell-none").is_some());
+}
+
+struct MeasuringColumn {
+    width: f32,
+    refreshes: Rc<Cell<usize>>,
+}
+
+impl GutterColumn for MeasuringColumn {
+    fn width(&self, _advance: Pixels, _rem_size: Pixels, _window: &Window, _cx: &App) -> Pixels {
+        px(self.width)
+    }
+
+    fn render(
+        &self,
+        _line: Option<usize>,
+        _width: Pixels,
+        _advance: Pixels,
+        _rem_size: Pixels,
+        _window: &Window,
+        _cx: &App,
+    ) -> AnyElement {
+        div()
+            .debug_selector(|| "measuring-column".into())
+            .into_any_element()
+    }
+
+    fn refresh(&self, _window: &mut Window, _cx: &mut App) {
+        self.refreshes.set(self.refreshes.get() + 1);
+    }
+}
+
+#[gpui::test]
+fn a_hidden_or_non_finite_column_does_not_draw_or_refresh(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    for width in [0.0, f32::NAN, f32::INFINITY, -1.0] {
+        let refreshes = Rc::new(Cell::new(0));
+        let column = MeasuringColumn {
+            width,
+            refreshes: refreshes.clone(),
+        };
+        let (editor, cx) = cx.add_window_view(move |window, cx| {
+            CodeEditor::new("one\ntwo", window, cx).gutter_column(column)
+        });
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("measuring-column").is_none(), "{width}");
+        assert_eq!(refreshes.get(), 0, "{width}");
+        editor.update(cx, |editor, cx| editor.set_gutter_column(None, cx));
+        cx.run_until_parked();
+    }
 }
 
 #[gpui::test]

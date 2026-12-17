@@ -38,11 +38,13 @@ impl CodeEditor {
                 };
                 self.line_row(base, ix, line, (start, end), window, cx)
             }
-            Row::Lens(at) => self.lens_row(base, ix, at, cx),
-            Row::Removed(hunk, at) => self.removed_row(base, ix, hunk, at, cx),
-            Row::Ghost(at) => self.ghost_row(base, ix, at, cx),
-            Row::Chat(at) => self.chat_row(base, ix, at, cx),
-            Row::Room => base.into_any_element(),
+            Row::Lens(at) => self.lens_row(base, ix, at, window, cx),
+            Row::Removed(hunk, at) => self.removed_row(base, ix, hunk, at, window, cx),
+            Row::Ghost(at) => self.ghost_row(base, ix, at, window, cx),
+            Row::Chat(at) => self.chat_row(base, ix, at, window, cx),
+            Row::Room => base
+                .child(self.gutter(Cell::Blank, ix, window, cx))
+                .into_any_element(),
         }
     }
 
@@ -51,9 +53,10 @@ impl CodeEditor {
         base: Stateful<gpui::Div>,
         ix: usize,
         at: usize,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let gutter = self.gutter(Cell::Blank, ix, cx);
+        let gutter = self.gutter(Cell::Blank, ix, window, cx);
         let theme = cx.theme();
         let colors = theme.colors.clone();
         let lens = &self.marks.lenses[at];
@@ -100,12 +103,13 @@ impl CodeEditor {
         ix: usize,
         hunk: usize,
         at: usize,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let colors = cx.theme().colors.clone();
         let shown = Shown::new(&self.marks.hunks[hunk].removed[at], Vec::new(), Vec::new())
             .with_tabs(self.options.tab);
-        base.child(self.gutter(Cell::Removed, ix, cx))
+        base.child(self.gutter(Cell::Removed, ix, window, cx))
             .child(
                 div()
                     .flex_1()
@@ -125,6 +129,7 @@ impl CodeEditor {
         base: Stateful<gpui::Div>,
         ix: usize,
         at: usize,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let colors = cx.theme().colors.clone();
@@ -155,7 +160,7 @@ impl CodeEditor {
             text.push_str(rest);
         }
         let shown = Shown::new(&text, Vec::new(), styles).with_tabs(self.options.tab);
-        base.child(self.gutter(Cell::Blank, ix, cx))
+        base.child(self.gutter(Cell::Blank, ix, window, cx))
             .child(
                 div()
                     .flex_1()
@@ -173,9 +178,10 @@ impl CodeEditor {
         base: Stateful<gpui::Div>,
         ix: usize,
         at: usize,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let gutter = self.gutter(Cell::Blank, ix, cx);
+        let gutter = self.gutter(Cell::Blank, ix, window, cx);
         let theme = cx.theme();
         let row = base.child(gutter);
         if at > 0 {

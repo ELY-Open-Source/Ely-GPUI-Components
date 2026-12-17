@@ -18,6 +18,7 @@ test-support = ["ely-core/test-support", "gpui/test-support", "gpui/leak-detecti
 ely-core.workspace = true
 ely-editor.workspace = true
 gpui.workspace = true
+jiff.workspace = true
 log.workspace = true
 similar = { version = "3.2", default-features = false, features = ["std", "text", "inline", "unicode"] }
 

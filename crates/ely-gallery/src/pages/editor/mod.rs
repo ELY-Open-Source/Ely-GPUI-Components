@@ -48,6 +48,7 @@ fn render(window: &mut Window, cx: &mut App) -> AnyElement {
         .child(code::typography(window, cx))
         .child(code::wrapping(window, cx))
         .child(code::tabs(window, cx))
+        .child(code::blame(window, cx))
         .child(code::changes(window, cx))
         .child(intel::hints(window, cx))
         .child(intel::navigate(window, cx))

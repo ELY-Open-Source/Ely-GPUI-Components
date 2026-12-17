@@ -1928,6 +1928,7 @@ dependencies = [
  "ely-editor",
  "gpui",
  "gpui_platform",
+ "jiff",
  "log",
  "similar",
 ]

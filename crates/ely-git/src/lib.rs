@@ -24,7 +24,10 @@ mod tests;
 mod viewer;
 
 pub use badges::{DiffStat, GitStatusBadge};
-pub use blame::{Blame, BlameView, GitBlameAnnotation};
+pub use blame::{
+    Blame, BlameAlignment, BlameAuthor, BlameColumn, BlameLayout, BlameTime, BlameView, BlameWidth,
+    GitBlameAnnotation,
+};
 pub use changes::{ChangeAction, ChangeSection, Changed, ChangesList, CommitInput};
 pub use commits::{Commit, CommitItem, CommitList};
 pub use diff::{DiffLine, LineKind, Stretch, diff, mark_words, pairs, stat};

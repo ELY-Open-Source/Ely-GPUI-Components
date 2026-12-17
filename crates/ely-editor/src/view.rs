@@ -28,6 +28,10 @@ pub(crate) struct Frame {
     pub brackets: Vec<Bracket>,
     pub advance: Pixels,
     pub line: Pixels,
+    /// The custom gutter column's content width.
+    pub column: Pixels,
+    /// The window's rem size when the column was measured.
+    pub rem_size: Pixels,
     pub matched: Option<(usize, usize)>,
     pub occurrences: Vec<Range<usize>>,
     /// The buffer stamp these offsets were found in.
@@ -124,7 +128,8 @@ impl CodeEditor {
                 .child(
                     div()
                         .flex_none()
-                        .w(self.frame.advance * (self.gutter_columns() + 1) as f32),
+                        .w(self.frame.advance * (self.gutter_columns() + 1) as f32
+                            + self.column_total()),
                 )
                 .child(
                     div()
@@ -299,9 +304,18 @@ impl CodeEditor {
         cx.notify();
     }
 
+    /// The custom gutter column's width with its inset and divider.
+    pub(crate) fn column_total(&self) -> Pixels {
+        if self.frame.column <= Pixels::ZERO {
+            Pixels::ZERO
+        } else {
+            self.frame.column + self.frame.advance * 2.0 + Pixels::from(1.0_f32)
+        }
+    }
+
     /// Where wrapped text stops: the rows' width less the gutter, the text's inset and a caret's room.
     pub(crate) fn wrap_width(&self, advance: Pixels) -> Pixels {
-        self.width - advance * (self.gutter_columns() + 2) as f32
+        self.width - advance * (self.gutter_columns() + 2) as f32 - self.column_total()
     }
 
     /// Keeps the caret's line mid-view.
@@ -339,6 +353,25 @@ impl Render for CodeEditor {
         };
         // A row keeps a pixel, so a tiny size or leading never divides by nothing.
         let line = (pixels * leading).round().max(theme.hairline());
+        let rem_size = window.rem_size();
+        let column = match self.column.as_ref() {
+            Some(column) => {
+                let width = column.width(advance, rem_size, window, cx);
+                if width > Pixels::ZERO && f32::from(width).is_finite() {
+                    column.refresh(window, cx);
+                    width
+                } else {
+                    if !f32::from(width).is_finite() {
+                        log::error!("code editor: gutter column width is not finite; hidden");
+                    }
+                    Pixels::ZERO
+                }
+            }
+            None => Pixels::ZERO,
+        };
+        self.frame.column = column;
+        self.frame.rem_size = rem_size;
+        self.frame.advance = advance;
         let found = folds(&self.buffer);
         let hide = hidden(self.buffer.lines(), &found, &self.folded);
         let found_brackets = brackets(&self.buffer);
@@ -369,6 +402,8 @@ impl Render for CodeEditor {
             brackets: found_brackets,
             advance,
             line,
+            column,
+            rem_size,
             matched,
             occurrences,
             stamp: self.buffer.stamp(),
