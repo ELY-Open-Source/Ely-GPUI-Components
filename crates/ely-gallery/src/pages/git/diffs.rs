@@ -172,13 +172,20 @@ fn framed_in(viewer: DiffViewer, width: gpui::Pixels, cx: &App) -> Div {
 
 pub fn viewer(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
     let layout = keep("git-layout", || DiffLayout::Unified, window, cx);
+    let ratio = keep("git-split-ratio", || 0.5, window, cx);
     let open = keep("git-open", Vec::<usize>::new, window, cx);
-    let (now_layout, now_open) = (*layout.read(cx), open.read(cx).clone());
-    let (flip, reflip, unfold, collapse) =
-        (layout.clone(), layout.clone(), open.clone(), open.clone());
+    let (now_layout, now_ratio, now_open) =
+        (*layout.read(cx), *ratio.read(cx), open.read(cx).clone());
+    let (flip, reflip, resize, unfold, collapse) = (
+        layout.clone(),
+        layout.clone(),
+        ratio.clone(),
+        open.clone(),
+        open.clone(),
+    );
     let inline = section(
         "DiffViewer / InlineDiff",
-        "One file's changes, unified or side by side: each change in its context with old and new numbers, the words that changed washed, the stretches between folded until pressed. A file whose last line has no line end says so under it. InlineDiff inside an editor is CodeEditor::set_diff.",
+        "One file's changes, unified or side by side: each change in its context with old and new numbers, the words that changed washed, the stretches between folded until pressed. In Split, drag the center divider or focus it and use Left, Right, Home or End to resize the panes. A file whose last line has no line end says so under it. InlineDiff inside an editor is CodeEditor::set_diff.",
         cx,
     )
     .child(probe(
@@ -186,6 +193,8 @@ pub fn viewer(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
         framed(
             DiffViewer::new("git-diff", "src/palette.rs", OLD, NEW)
                 .layout(now_layout)
+                .split_ratio(now_ratio)
+                .on_split_ratio_change(move |next, _, cx| set(&resize, next, cx))
                 .open(now_open)
                 .on_layout(move |next, _, cx| set(&flip, next, cx))
                 .on_open(move |stretch, _, cx| {

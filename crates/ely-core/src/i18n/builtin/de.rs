@@ -186,6 +186,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("git.changes.unstage_all", "Keine mehr vormerken"),
     ("git.diff.unified", "Zusammengeführt"),
     ("git.diff.split", "Geteilt"),
+    ("git.diff.divider", "Breite der geteilten Bereiche ändern"),
     ("git.diff.unchanged.one", "{n} unveränderte Zeile"),
     ("git.diff.unchanged.other", "{n} unveränderte Zeilen"),
     ("git.diff.no_newline", "Kein Zeilenumbruch am Dateiende"),

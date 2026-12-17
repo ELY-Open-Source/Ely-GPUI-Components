@@ -1,8 +1,8 @@
 //! A diff's display controls: notes, fold rows and headers.
 
 use gpui::{
-    Context, Entity, IntoElement, ParentElement, Render, Styled, TestAppContext, VisualTestContext,
-    Window, div, prelude::FluentBuilder as _, px,
+    Context, Entity, IntoElement, Modifiers, MouseButton, ParentElement, Render, Styled,
+    TestAppContext, VisualTestContext, Window, div, point, prelude::FluentBuilder as _, px,
 };
 
 use crate::{
@@ -29,6 +29,8 @@ fn lines(changes: &[usize]) -> String {
 struct Display {
     old: String,
     new: String,
+    layout: DiffLayout,
+    ratio: f32,
     notes: Option<bool>,
     controls: Option<bool>,
     headers: Option<bool>,
@@ -40,6 +42,8 @@ impl Display {
         Self {
             old,
             new,
+            layout: DiffLayout::Unified,
+            ratio: 0.5,
             notes: None,
             controls: None,
             headers: None,
@@ -50,10 +54,18 @@ impl Display {
 
 impl Render for Display {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let (opening, closing) = (cx.entity(), cx.entity());
+        let (opening, closing, resizing) = (cx.entity(), cx.entity(), cx.entity());
         div().w(px(760.0)).h(px(1000.0)).child(
             DiffViewer::new("display", "src/palette.rs", &self.old, &self.new)
                 .headless()
+                .layout(self.layout)
+                .split_ratio(self.ratio)
+                .on_split_ratio_change(move |ratio, _, cx| {
+                    resizing.update(cx, |display, cx| {
+                        display.ratio = ratio;
+                        cx.notify();
+                    })
+                })
                 .when_some(self.notes, DiffViewer::no_newline_note)
                 .when_some(self.controls, DiffViewer::fold_controls)
                 .when_some(self.headers, DiffViewer::hunk_headers)
@@ -185,6 +197,106 @@ fn start(cx: &mut TestAppContext, display: Display) -> (Entity<Display>, &mut Vi
 
 fn settle(cx: &mut VisualTestContext) {
     super::settle(cx);
+}
+
+#[gpui::test]
+fn split_rows_draw_a_center_divider(cx: &mut TestAppContext) {
+    let (_view, cx) = start(cx, Display::new("a\nb\n".to_owned(), "a\nc\n".to_owned()));
+    settle(cx);
+    assert!(cx.debug_bounds("diff-divider-0").is_none());
+    assert!(cx.debug_bounds("diff-divider-line").is_none());
+    let mut display = Display::new("a\nb\n".to_owned(), "a\nc\n".to_owned());
+    display.layout = DiffLayout::Split;
+    let (_view, cx) = start(cx, display);
+    settle(cx);
+    let left = cx
+        .debug_bounds("diff-text-left-1")
+        .expect("left pane draws");
+    let right = cx
+        .debug_bounds("diff-text-right-1")
+        .expect("right pane draws");
+    let divider = cx.debug_bounds("diff-divider-line").expect("divider draws");
+    assert_eq!(divider.size.width, px(1.0));
+    assert!(divider.origin.x > left.origin.x && divider.origin.x < right.origin.x);
+    assert!(divider.size.height > px(0.0));
+    let handle = cx.debug_bounds("diff-divider-1").expect("hit target draws");
+    assert!(handle.size.width >= px(8.0));
+    assert!(
+        handle.size.height >= left.size.height,
+        "{handle:?} {left:?} {right:?}"
+    );
+    assert!((handle.center().x - divider.center().x).abs() <= px(1.0));
+    assert!(
+        divider.size.height > handle.size.height,
+        "one line spans rows past the hit target: {divider:?} {handle:?}"
+    );
+}
+
+fn drag(
+    from: gpui::Point<gpui::Pixels>,
+    to: gpui::Point<gpui::Pixels>,
+    cx: &mut VisualTestContext,
+) {
+    let none = Modifiers::none();
+    cx.simulate_mouse_down(from, MouseButton::Left, none);
+    for step in 1..=4 {
+        let share = step as f32 / 4.0;
+        let at = point(
+            from.x + (to.x - from.x) * share,
+            from.y + (to.y - from.y) * share,
+        );
+        cx.simulate_mouse_move(at, Some(MouseButton::Left), none);
+    }
+    cx.simulate_mouse_up(to, MouseButton::Left, none);
+    settle(cx);
+}
+
+#[gpui::test]
+fn dragging_the_split_divider_resizes_and_clamps_panes(cx: &mut TestAppContext) {
+    let mut display = Display::new("a\nb\n".to_owned(), "a\nc\n".to_owned());
+    display.layout = DiffLayout::Split;
+    let (view, cx) = start(cx, display);
+    settle(cx);
+    let content = cx
+        .debug_bounds("diff-split-1")
+        .expect("split content draws");
+    let handle = cx.debug_bounds("diff-divider-1").expect("divider draws");
+    let width = handle.size.width;
+    assert_eq!(view.read_with(cx, |display, _| display.ratio), 0.5);
+    let y = handle.center().y;
+    let target = content.left() + content.size.width * 0.7;
+    drag(handle.center(), point(target, y), cx);
+    let ratio = view.read_with(cx, |display, _| display.ratio);
+    let expected =
+        ((target - content.left() - width * 0.5) / (content.size.width - width)).clamp(0.2, 0.8);
+    assert!((ratio - expected).abs() < 0.01, "{ratio} != {expected}");
+    let line = cx
+        .debug_bounds("diff-divider-line")
+        .expect("divider line draws");
+    let expected_x = content.left() + width * 0.5 + (content.size.width - width) * ratio;
+    assert!(
+        (line.center().x - expected_x).abs() <= px(1.5),
+        "{:?} != {expected_x:?}",
+        line.center().x
+    );
+    let handle = cx
+        .debug_bounds("diff-divider-1")
+        .expect("moved divider draws");
+    drag(handle.center(), point(content.right() + px(100.0), y), cx);
+    assert_eq!(view.read_with(cx, |display, _| display.ratio), 0.8);
+    let handle = cx
+        .debug_bounds("diff-divider-1")
+        .expect("clamped divider draws");
+    drag(handle.center(), point(content.left() - px(100.0), y), cx);
+    assert_eq!(view.read_with(cx, |display, _| display.ratio), 0.2);
+    let handle = cx
+        .debug_bounds("diff-divider-1")
+        .expect("clamped divider draws");
+    cx.simulate_click(handle.center(), Modifiers::none());
+    settle(cx);
+    cx.simulate_keystrokes("right");
+    settle(cx);
+    assert_eq!(view.read_with(cx, |display, _| display.ratio), 0.25);
 }
 
 #[gpui::test]

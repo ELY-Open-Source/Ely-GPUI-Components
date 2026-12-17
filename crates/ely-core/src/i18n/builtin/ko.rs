@@ -180,6 +180,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("git.changes.unstage_all", "모두 스테이징 취소"),
     ("git.diff.unified", "통합"),
     ("git.diff.split", "나란히"),
+    ("git.diff.divider", "분할 창 너비 조정"),
     ("git.diff.unchanged.one", "바뀌지 않은 줄 {n}개"),
     ("git.diff.unchanged.other", "바뀌지 않은 줄 {n}개"),
     ("git.diff.no_newline", "파일 끝에 줄바꿈 문자가 없습니다"),

@@ -186,6 +186,10 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("git.changes.unstage_all", "Retirar todos de preparación"),
     ("git.diff.unified", "Unificada"),
     ("git.diff.split", "Dividir"),
+    (
+        "git.diff.divider",
+        "Cambiar el ancho de los paneles divididos",
+    ),
     ("git.diff.unchanged.one", "{n} línea sin cambios"),
     ("git.diff.unchanged.other", "{n} líneas sin cambios"),
     (
