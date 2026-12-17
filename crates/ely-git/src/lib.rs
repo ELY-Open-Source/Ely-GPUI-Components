@@ -19,6 +19,7 @@ mod merging;
 mod refs;
 mod review;
 mod rows;
+mod split;
 mod tags;
 #[cfg(all(test, feature = "test-support"))]
 mod tests;

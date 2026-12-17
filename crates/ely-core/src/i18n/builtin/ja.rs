@@ -193,6 +193,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("git.diff.unified", "統合"),
     ("git.diff.split", "分割"),
     ("git.diff.code_fold", "コードブロックを折りたたむ/展開"),
+    ("git.diff.divider", "分割ペインの幅を調整"),
     ("git.diff.unchanged.one", "変更のない {n} 行"),
     ("git.diff.unchanged.other", "変更のない {n} 行"),
     ("git.diff.no_newline", "ファイル末尾に改行がありません"),

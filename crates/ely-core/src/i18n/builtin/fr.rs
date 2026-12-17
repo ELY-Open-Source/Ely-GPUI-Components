@@ -190,6 +190,10 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("git.diff.unified", "Unifiée"),
     ("git.diff.split", "Côte à côte"),
     ("git.diff.code_fold", "Plier ou déplier le bloc de code"),
+    (
+        "git.diff.divider",
+        "Redimensionner les panneaux côte à côte",
+    ),
     ("git.diff.unchanged.one", "{n} ligne inchangée"),
     ("git.diff.unchanged.other", "{n} lignes inchangées"),
     (

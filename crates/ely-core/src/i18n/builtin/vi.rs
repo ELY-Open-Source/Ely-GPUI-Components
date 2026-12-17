@@ -178,6 +178,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("git.diff.unified", "Hợp nhất"),
     ("git.diff.split", "Cạnh nhau"),
     ("git.diff.code_fold", "Thu gọn hoặc mở rộng khối mã"),
+    ("git.diff.divider", "Thay đổi độ rộng hai khung chia đôi"),
     ("git.diff.unchanged.one", "{n} dòng không đổi"),
     ("git.diff.unchanged.other", "{n} dòng không đổi"),
     (

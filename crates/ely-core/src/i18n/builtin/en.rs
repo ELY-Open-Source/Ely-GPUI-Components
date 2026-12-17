@@ -178,6 +178,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("git.diff.unified", "Unified"),
     ("git.diff.split", "Split"),
     ("git.diff.code_fold", "Fold or unfold code block"),
+    ("git.diff.divider", "Resize split panes"),
     ("git.diff.unchanged.one", "{n} unchanged line"),
     ("git.diff.unchanged.other", "{n} unchanged lines"),
     ("git.diff.no_newline", "No newline at end of file"),

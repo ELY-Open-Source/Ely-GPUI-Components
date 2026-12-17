@@ -3,9 +3,9 @@ use std::rc::Rc;
 
 use ely_editor::fold_marker;
 use gpui::{
-    AnyElement, App, ElementId, FontWeight, InteractiveElement, IntoElement, MouseButton,
-    ParentElement, RenderOnce, Role, SharedString, StatefulInteractiveElement, Styled, Window, div,
-    font, prelude::*, px, relative, transparent_black, uniform_list,
+    AnyElement, App, DragMoveEvent, ElementId, FontWeight, InteractiveElement, IntoElement,
+    MouseButton, ParentElement, Pixels, RenderOnce, Role, SharedString, StatefulInteractiveElement,
+    Styled, Window, canvas, div, font, prelude::*, px, relative, transparent_black, uniform_list,
 };
 
 use super::{
@@ -18,7 +18,8 @@ use crate::{
     code_fold::{CodeFolds, Hidden, visible_rows},
     forms::{Syntax, syntax_of},
     i18n,
-    primitives::{Disclosure, FocusRing},
+    primitives::{Disclosure, FocusRing, tab_stop},
+    split::{self, SPLIT_MAX, SPLIT_MIN, SplitBounds, SplitDrag, ratio_at},
     theme::{ActiveTheme, ControlSize, IconSize, TextSize},
     typography::{Ellipsis, LEADING, selection},
 };
@@ -80,10 +81,12 @@ pub struct DiffViewer {
     stretches: Rc<Vec<Stretch>>,
     stat: (usize, usize),
     layout: DiffLayout,
+    split_ratio: f32,
     open: Vec<usize>,
     on_open: Option<OnIndex>,
     on_close: Option<OnIndex>,
     on_layout: Option<OnLayout>,
+    on_split_ratio_change: Option<split::OnSplitRatio>,
     headless: bool,
     selected: Rc<Vec<Place>>,
     on_line: Option<OnLine>,
@@ -117,10 +120,12 @@ impl DiffViewer {
             stretches: Rc::new(diff(old, new, CONTEXT)),
             stat: super::diff::stat(old, new),
             layout: DiffLayout::Unified,
+            split_ratio: 0.5,
             open: Vec::new(),
             on_open: None,
             on_close: None,
             on_layout: None,
+            on_split_ratio_change: None,
             headless: false,
             selected: Rc::default(),
             on_line: None,
@@ -296,6 +301,21 @@ impl DiffViewer {
         self.on_layout = Some(Rc::new(handler));
         self
     }
+
+    /// The old pane's share of the split width, clamped to 0.2..0.8; non-finite values log and keep 0.5.
+    pub fn split_ratio(mut self, ratio: f32) -> Self {
+        self.split_ratio = split::ratio(ratio);
+        self
+    }
+
+    /// Runs with the new old-pane share when the split divider is dragged; clamped to 0.2..0.8.
+    pub fn on_split_ratio_change(
+        mut self,
+        handler: impl Fn(f32, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_split_ratio_change = Some(Rc::new(handler));
+        self
+    }
 }
 
 /// A folded stretch's size, as the viewer says it.
@@ -371,7 +391,26 @@ impl RenderOnce for DiffViewer {
         selection::scroll(&left, scroll.clone(), cx);
         selection::scroll(&right, scroll.clone(), cx);
         let (left_rows, right_rows) = (left.clone(), right.clone());
+        let split_bounds = window.use_keyed_state((self.id.clone(), "split-bounds"), cx, |_, _| {
+            SplitBounds::default()
+        });
+        let drag_owner = split_bounds.entity_id();
+        let draggable = self.on_split_ratio_change.is_some();
+        let split = self.layout == DiffLayout::Split;
+        let first_divider = rows
+            .iter()
+            .position(|row| matches!(row, Shown::Pair(..) | Shown::Note { .. }));
+        let focus = tab_stop(
+            (self.id.clone(), "split-focus").into(),
+            draggable && split && first_divider.is_some(),
+            window,
+            cx,
+        );
+        let key_handler = self.on_split_ratio_change.clone();
+        let measure_bounds = split_bounds.clone();
         let theme = cx.theme();
+        let divider_width = theme.icon_size(IconSize::Xs).to_pixels(window.rem_size());
+        let hairline = theme.hairline();
         let colors = theme.colors.clone();
         let layout = SegmentedControl::new(
             (self.id.clone(), "layout"),
@@ -461,6 +500,8 @@ impl RenderOnce for DiffViewer {
         let fold_width = fold_size * 4.0 / 3.0;
         let fold_label = i18n::text(cx, "git.diff.code_fold", &[]);
         let split = self.layout == DiffLayout::Split;
+        let split_ratio = self.split_ratio.clamp(SPLIT_MIN, SPLIT_MAX);
+        let split_label = split::label(cx);
         let list = uniform_list(
             (self.id.clone(), "rows"),
             rows.len(),
@@ -624,6 +665,7 @@ impl RenderOnce for DiffViewer {
                             selection: &gpui::Entity<selection::TextSelection>,
                             noted: bool,
                             pane: DiffSide,
+                            grow: f32,
                             fold: Option<(DiffSide, usize, bool)>,
                             cx: &App|
                  -> AnyElement {
@@ -636,9 +678,10 @@ impl RenderOnce for DiffViewer {
                         .filter(|(_, _, folded)| *folded)
                         .map(|(side, line, _)| folded_marker(side, line, cx));
                     let element = div()
-                        .flex_1()
+                        .flex_grow(grow)
+                        .flex_shrink_1()
+                        .flex_basis(relative(0.))
                         .min_w_0()
-                        .h_full()
                         .flex()
                         .items_center()
                         .gap_2()
@@ -685,6 +728,42 @@ impl RenderOnce for DiffViewer {
                         }
                         None => element.id(own).into_any_element(),
                     }
+                };
+                let divider = |ix: usize| -> AnyElement {
+                    split::divider_handle(
+                        split::DividerSpec {
+                            id: &id,
+                            ix,
+                            split_ratio,
+                            label: &split_label,
+                            hover: colors.hover.opacity(0.5),
+                            divider_width,
+                            draggable,
+                            focusable: draggable && Some(ix) == first_divider,
+                            focus: &focus,
+                            drag_owner,
+                            key_handler: key_handler.clone(),
+                        },
+                        cx,
+                    )
+                };
+                let divide = || -> AnyElement {
+                    let split_bounds = measure_bounds.clone();
+                    canvas(
+                        move |bounds, window, cx| {
+                            if split_bounds.read(cx).row != bounds {
+                                split_bounds.update(cx, |split, cx| {
+                                    split.row = bounds;
+                                    cx.notify();
+                                });
+                                window.request_animation_frame();
+                            }
+                        },
+                        |_, _, _, _| {},
+                    )
+                    .absolute()
+                    .inset_0()
+                    .into_any_element()
                 };
                 range
                     .map(|ix| {
@@ -791,56 +870,78 @@ impl RenderOnce for DiffViewer {
                                     None
                                 };
                                 row.id(ix)
-                                    .gap_1()
-                                    .child(side(
-                                        left.as_ref(),
-                                        old,
-                                        &format!("left-{ix}"),
-                                        ix,
-                                        &left_rows,
-                                        false,
-                                        DiffSide::Old,
-                                        left_fold,
-                                        cx,
-                                    ))
-                                    .child(side(
-                                        right.as_ref(),
-                                        new,
-                                        &format!("right-{ix}"),
-                                        ix,
-                                        &right_rows,
-                                        false,
-                                        DiffSide::New,
-                                        right_fold,
-                                        cx,
-                                    ))
+                                    .child(
+                                        div()
+                                            .debug_selector(move || format!("diff-split-{ix}"))
+                                            .relative()
+                                            .flex_1()
+                                            .min_w_0()
+                                            .flex()
+                                            .child(side(
+                                                left.as_ref(),
+                                                old,
+                                                &format!("left-{ix}"),
+                                                ix,
+                                                &left_rows,
+                                                false,
+                                                DiffSide::Old,
+                                                split_ratio,
+                                                left_fold,
+                                                cx,
+                                            ))
+                                            .child(divider(ix))
+                                            .child(side(
+                                                right.as_ref(),
+                                                new,
+                                                &format!("right-{ix}"),
+                                                ix,
+                                                &right_rows,
+                                                false,
+                                                DiffSide::New,
+                                                1.0 - split_ratio,
+                                                right_fold,
+                                                cx,
+                                            ))
+                                            .child(divide()),
+                                    )
                                     .into_any_element()
                             }
                             Shown::Note { old, new } if split => row
                                 .id(ix)
-                                .gap_1()
-                                .child(side(
-                                    None,
-                                    None,
-                                    &format!("left-{ix}"),
-                                    ix,
-                                    &left_rows,
-                                    *old,
-                                    DiffSide::Old,
-                                    None,
-                                    cx,
-                                ))
-                                .child(side(
-                                    None,
-                                    None,
-                                    &format!("right-{ix}"),
-                                    ix,
-                                    &right_rows,
-                                    *new,
-                                    DiffSide::New,
-                                    None,
-                                    cx,
-                                ))
+                                .child(
+                                    div()
+                                        .debug_selector(move || format!("diff-split-{ix}"))
+                                        .relative()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .flex()
+                                        .child(side(
+                                            None,
+                                            None,
+                                            &format!("left-{ix}"),
+                                            ix,
+                                            &left_rows,
+                                            *old,
+                                            DiffSide::Old,
+                                            split_ratio,
+                                            None,
+                                            cx,
+                                        ))
+                                        .child(divider(ix))
+                                        .child(side(
+                                            None,
+                                            None,
+                                            &format!("right-{ix}"),
+                                            ix,
+                                            &right_rows,
+                                            *new,
+                                            DiffSide::New,
+                                            1.0 - split_ratio,
+                                            None,
+                                            cx,
+                                        ))
+                                        .child(divide()),
+                                )
                                 .into_any_element(),
                             Shown::Note { .. } => row
                                 .id(ix)
@@ -897,7 +998,50 @@ impl RenderOnce for DiffViewer {
         )
         .track_scroll(&scroll)
         .size_full();
+        let line_left = split
+            .then(|| {
+                let state = split_bounds.read(cx);
+                let row = state.row;
+                let area = state.area;
+                (area.size.width > Pixels::ZERO && row.size.width > divider_width).then(|| {
+                    row.left() - area.left() + (row.size.width - divider_width) * split_ratio
+                })
+            })
+            .flatten();
+        let area_bounds = split_bounds.clone();
+        let area_canvas = canvas(
+            move |bounds, window, cx| {
+                if area_bounds.read(cx).area != bounds {
+                    area_bounds.update(cx, |split, cx| {
+                        split.area = bounds;
+                        cx.notify();
+                    });
+                    window.request_animation_frame();
+                }
+            },
+            |_, _, _, _| {},
+        )
+        .absolute()
+        .inset_0()
+        .into_any_element();
+        let drag_bounds = split_bounds;
+        let drag_handler = self.on_split_ratio_change.clone();
         div()
+            .id((self.id.clone(), "split-surface"))
+            .on_drag_move(move |event: &DragMoveEvent<SplitDrag>, window, cx| {
+                if !split || event.drag(cx).owner != drag_owner {
+                    return;
+                }
+                let Some(on_change) = &drag_handler else {
+                    return;
+                };
+                let bounds = drag_bounds.read(cx).row;
+                if let Some(next) = ratio_at(event.event.position.x, bounds, divider_width)
+                    && (next - split_ratio).abs() > f32::EPSILON
+                {
+                    on_change(next, window, cx);
+                }
+            })
             .size_full()
             .flex()
             .flex_col()
@@ -926,6 +1070,8 @@ impl RenderOnce for DiffViewer {
             })
             .child(
                 div()
+                    .relative()
+                    .debug_selector(|| "diff-split-area".to_owned())
                     .flex_1()
                     .min_h_0()
                     .font_family(family)
@@ -940,7 +1086,27 @@ impl RenderOnce for DiffViewer {
                             cx,
                         )
                         .size_full(),
-                    ),
+                    )
+                    .child(area_canvas)
+                    .when_some(line_left, |view, left| {
+                        view.child(
+                            div()
+                                .absolute()
+                                .top_0()
+                                .bottom_0()
+                                .left(left)
+                                .w(divider_width)
+                                .flex()
+                                .justify_center()
+                                .child(
+                                    div()
+                                        .w(hairline)
+                                        .h_full()
+                                        .bg(colors.border)
+                                        .debug_selector(|| "diff-divider-line".to_owned()),
+                                ),
+                        )
+                    }),
             )
     }
 }
@@ -957,6 +1123,17 @@ fn positive(value: f32, what: &'static str) -> Option<f32> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn split_ratio_is_clamped_and_non_finite_keeps_the_middle() {
+        let viewer =
+            |ratio| super::DiffViewer::new("ratio", "a.txt", "a\n", "b\n").split_ratio(ratio);
+        assert_eq!(viewer(0.0).split_ratio, 0.2);
+        assert_eq!(viewer(0.7).split_ratio, 0.7);
+        assert_eq!(viewer(1.0).split_ratio, 0.8);
+        assert_eq!(viewer(f32::NAN).split_ratio, 0.5);
+        assert_eq!(viewer(f32::INFINITY).split_ratio, 0.5);
+    }
+
     #[test]
     fn stretches_made_elsewhere_count_their_lines() {
         let stretches = std::rc::Rc::new(super::diff("a\nb\nc\n", "a\nx\ny\nc\n", 1));
