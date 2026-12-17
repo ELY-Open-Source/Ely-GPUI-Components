@@ -473,6 +473,7 @@ impl CodeEditor {
             false => self.glyph_row(self.buffer.previous(range.end), cx),
         };
         self.scroll.scroll_to_item(row, ScrollStrategy::Center);
+        self.reveal_x = true;
     }
 
     /// Replaces ranges of the text at once, as one undo step; read-only text refuses.

@@ -8,6 +8,7 @@ use std::{
 pub struct Buffer {
     text: String,
     starts: Vec<usize>,
+    line_ids: Vec<u64>,
     stamp: u64,
 }
 
@@ -19,10 +20,15 @@ impl PartialEq for Buffer {
 
 impl Eq for Buffer {}
 
-/// A fresh stamp: no two texts share one.
-fn stamp() -> u64 {
+/// A fresh id: no two texts or lines share one.
+fn fresh_id() -> u64 {
     static NEXT: AtomicU64 = AtomicU64::new(1);
     NEXT.fetch_add(1, Ordering::Relaxed)
+}
+
+/// A fresh stamp: no two texts share one.
+fn stamp() -> u64 {
+    fresh_id()
 }
 
 fn starts(text: &str) -> Vec<usize> {
@@ -36,9 +42,11 @@ impl Buffer {
     pub fn new(text: impl Into<String>) -> Self {
         let text = text.into();
         let starts = starts(&text);
+        let line_ids = starts.iter().map(|_| fresh_id()).collect();
         Self {
             text,
             starts,
+            line_ids,
             stamp: stamp(),
         }
     }
@@ -46,6 +54,11 @@ impl Buffer {
     /// Names this text; every edit gives a new one.
     pub(crate) fn stamp(&self) -> u64 {
         self.stamp
+    }
+
+    /// A line's id, kept while an edit leaves its text unchanged.
+    pub(crate) fn line_id(&self, line: usize) -> u64 {
+        self.line_ids[line]
     }
 
     /// The whole text.
@@ -137,8 +150,68 @@ impl Buffer {
             "an edit covers whole characters inside the text: {range:?} of {}",
             self.text.len()
         );
-        self.text.replace_range(range, text);
-        self.starts = starts(&self.text);
+        if self.text.get(range.clone()) == Some(text) {
+            self.stamp = stamp();
+            return;
+        }
+        let old_starts = std::mem::take(&mut self.starts);
+        let old_ids = std::mem::take(&mut self.line_ids);
+        let old_len = self.text.len();
+        self.text.replace_range(range.clone(), text);
+        let new_starts = starts(&self.text);
+        let new_len = self.text.len();
+        let delta = new_len as isize - old_len as isize;
+        let (prefix, suffix) = {
+            let old_range = |line: usize| {
+                let start = old_starts[line];
+                let end = old_starts.get(line + 1).map_or(old_len, |next| next - 1);
+                start..end
+            };
+            let new_range = |line: usize| {
+                let start = new_starts[line];
+                let end = new_starts.get(line + 1).map_or(new_len, |next| next - 1);
+                start..end
+            };
+            let unchanged = |old_line: usize, new_line: usize| {
+                let old = old_range(old_line);
+                let mapped = if old.end <= range.start {
+                    old
+                } else if old.start >= range.end {
+                    let start = old.start as isize + delta;
+                    let end = old.end as isize + delta;
+                    if start < 0 || end < 0 {
+                        return false;
+                    }
+                    start as usize..end as usize
+                } else {
+                    return false;
+                };
+                let new = new_range(new_line);
+                mapped == new || self.text.get(mapped) == self.text.get(new)
+            };
+            let old_lines = old_ids.len();
+            let new_lines = new_starts.len();
+            let limit = old_lines.min(new_lines);
+            let mut prefix = 0;
+            while prefix < limit && unchanged(prefix, prefix) {
+                prefix += 1;
+            }
+            let mut suffix = 0;
+            while prefix + suffix < limit
+                && unchanged(old_lines - 1 - suffix, new_lines - 1 - suffix)
+            {
+                suffix += 1;
+            }
+            (prefix, suffix)
+        };
+        let new_lines = new_starts.len();
+        let old_lines = old_ids.len();
+        let mut line_ids = Vec::with_capacity(new_lines);
+        line_ids.extend_from_slice(&old_ids[..prefix]);
+        line_ids.extend((prefix..new_lines - suffix).map(|_| fresh_id()));
+        line_ids.extend_from_slice(&old_ids[old_lines - suffix..]);
+        self.starts = new_starts;
+        self.line_ids = line_ids;
         self.stamp = stamp();
     }
 }

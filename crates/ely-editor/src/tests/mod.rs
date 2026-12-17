@@ -1,6 +1,7 @@
 mod bars;
 mod chinese;
 mod find;
+mod scroll;
 mod stale;
 mod tabs;
 mod wide;

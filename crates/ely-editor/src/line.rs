@@ -197,9 +197,13 @@ impl CodeEditor {
         let count = shown.text.chars().count();
         let piece = piece.0..piece.1.unwrap_or(count);
         let (first, last) = (piece.start == 0, piece.end == count);
+        let scrolled = match self.frame.wrap {
+            true => Pixels::ZERO,
+            false => self.scroll_handle().offset().x,
+        };
         let shift = measured.x(piece.start);
         // Text where the line's one layout puts it, from the piece's start; rulers and guides on grid.
-        let x = |column: usize| advance + measured.x(column) - shift;
+        let x = |column: usize| advance + scrolled + measured.x(column) - shift;
         // A piece shows its stretch of the whole line; a first or last piece keeps the open edge.
         let from = if first { Pixels::ZERO } else { advance };
         let clip = || {
@@ -218,12 +222,12 @@ impl CodeEditor {
             div()
                 .absolute()
                 .top_0()
-                .left(advance - shift - from)
+                .left(advance + scrolled - shift - from)
                 .h(height)
                 .line_height(height)
                 .whitespace_nowrap()
         };
-        let grid = |column: usize| advance * (column + 1) as f32;
+        let grid = |column: usize| advance * (column + 1) as f32 + scrolled;
         let focused = self.focus.is_focused(window);
         let primary = self.primary();
         let current = primary.is_empty() && self.buffer.line_of(primary.head) == line;
@@ -374,6 +378,7 @@ impl CodeEditor {
             .id(("code", row))
             .relative()
             .flex_1()
+            .min_w_0()
             .h_full()
             .overflow_hidden()
             .when(current && focused, |code| code.bg(colors.hover))

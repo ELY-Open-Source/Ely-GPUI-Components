@@ -1,10 +1,21 @@
 //! Where drawn columns fall, as gpui lays them out.
 
-use std::sync::Arc;
+use std::{
+    collections::{BTreeSet, HashMap, hash_map::DefaultHasher},
+    hash::{Hash, Hasher},
+    sync::Arc,
+};
 
-use gpui::{FontWeight, Hsla, LineLayout, Pixels, SharedString, TextRun, Window, font};
+use gpui::{
+    Bounds, Context, Font, FontStyle, FontWeight, HighlightStyle, Hsla, LineLayout, Pixels,
+    SharedString, TextRun, Window, font,
+};
 
-use super::layout::Shown;
+use super::{
+    layout::{Row, Shown},
+    state::CodeEditor,
+};
+use crate::theme::ActiveTheme;
 
 /// A laid-out line: wide characters keep their own width.
 pub(crate) struct Measured {
@@ -70,6 +81,11 @@ impl Measured {
         }
     }
 
+    /// The same unwrapped width the text renderer uses.
+    pub(crate) fn width(&self) -> Pixels {
+        self.layout.width
+    }
+
     /// The column starting nearest `x`, line end included.
     pub(crate) fn column(&self, x: Pixels) -> usize {
         let starts = self.layout.runs.iter().flat_map(|run| {
@@ -84,6 +100,240 @@ impl Measured {
             .map(|(at, _)| at.min(self.text.len()))
             .expect("the line end is always a stop");
         self.text[..at].chars().count()
+    }
+}
+
+/// The unwrapped extent survives scrolling and caret blinks, but not text or font changes.
+pub(crate) struct Extent {
+    stamp: u64,
+    font: Font,
+    size: Pixels,
+    advance: Pixels,
+    tab: usize,
+    matched: Option<(usize, usize)>,
+    folded: BTreeSet<usize>,
+    widths: HashMap<u64, LineWidth>,
+    width: Pixels,
+}
+
+/// One line's shaped width and the width-affecting state it came from.
+struct LineWidth {
+    matched: Option<(usize, usize)>,
+    style: Option<u64>,
+    width: Pixels,
+}
+
+impl CodeEditor {
+    /// Reuses shaping until a source, decoration, or font metric changes.
+    pub(crate) fn measure_extent(&mut self, window: &Window, cx: &Context<Self>) {
+        if self.frame.wrap {
+            return;
+        }
+        let font = self.code_font(cx);
+        let (size, advance, tab) = (self.metrics.size, self.metrics.advance, self.options.tab);
+        let custom = self.options.highlighter.is_some();
+        if !custom
+            && self.extent.as_ref().is_some_and(|extent| {
+                extent.stamp == self.buffer.stamp()
+                    && extent.font == font
+                    && extent.size == size
+                    && extent.advance == advance
+                    && extent.tab == tab
+                    && extent.matched == self.frame.matched
+                    && extent.folded == self.folded
+            })
+        {
+            return;
+        }
+        let mut cached = match self.extent.take() {
+            Some(extent)
+                if extent.font == font
+                    && extent.size == size
+                    && extent.advance == advance
+                    && extent.tab == tab =>
+            {
+                extent.widths
+            }
+            _ => HashMap::new(),
+        };
+        let mut widths = HashMap::with_capacity(self.frame.rows.len());
+        let mut width = Pixels::ZERO;
+        for row in &self.frame.rows {
+            let shown = match *row {
+                Row::Line(line) => {
+                    let id = self.buffer.line_id(line);
+                    let range = self.row_range(line);
+                    let matched = self
+                        .frame
+                        .matched
+                        .filter(|(open, close)| range.contains(open) || range.contains(close));
+                    let style = custom.then(|| self.style_fingerprint(line, cx));
+                    let line_width = match cached.remove(&id) {
+                        Some(line_width)
+                            if line_width.matched == matched && line_width.style == style =>
+                        {
+                            line_width
+                        }
+                        _ => {
+                            let (_, measured) = self.measured(line, window, cx);
+                            LineWidth {
+                                matched,
+                                style,
+                                width: measured.width(),
+                            }
+                        }
+                    };
+                    width = width.max(line_width.width);
+                    widths.insert(id, line_width);
+                    continue;
+                }
+                Row::Removed(hunk, at) => {
+                    Shown::new(&self.marks.hunks[hunk].removed[at], Vec::new(), Vec::new())
+                        .with_tabs(self.options.tab)
+                }
+                Row::Ghost(at) => self.ghost_shown(at, cx),
+                _ => continue,
+            };
+            let measured = Measured::new(
+                &shown,
+                font.family.clone(),
+                size,
+                font.weight,
+                advance,
+                window,
+            );
+            width = width.max(measured.width());
+        }
+        self.extent = Some(Extent {
+            stamp: self.buffer.stamp(),
+            font,
+            size,
+            advance,
+            tab,
+            matched: self.frame.matched,
+            folded: self.folded.clone(),
+            widths,
+            width,
+        });
+    }
+
+    /// Hashes a line's custom highlighter weight, slant, and ranges; colors do not affect width.
+    fn style_fingerprint(&self, line: usize, cx: &Context<Self>) -> u64 {
+        let mut hasher = DefaultHasher::new();
+        for (range, style) in self.line_colors(self.row_text(line), cx) {
+            range.start.hash(&mut hasher);
+            range.end.hash(&mut hasher);
+            style.font_weight.hash(&mut hasher);
+            style.font_style.hash(&mut hasher);
+        }
+        hasher.finish()
+    }
+
+    /// Gutter, leading space, the widest row, and room for an end-of-line caret.
+    pub(crate) fn content_width(&self) -> Pixels {
+        let width = self
+            .extent
+            .as_ref()
+            .map_or(Pixels::ZERO, |extent| extent.width);
+        self.metrics.advance * (self.gutter_columns() + 1) as f32
+            + width
+            + self.metrics.advance * 4.0
+    }
+
+    /// A ghost continuation, including source text after its last line.
+    pub(crate) fn ghost_shown(&self, at: usize, cx: &Context<Self>) -> Shown {
+        let ghost = self
+            .marks
+            .ghost
+            .as_ref()
+            .expect("a ghost row has its ghost");
+        let mut lines = ghost.text.split('\n').skip(at);
+        let mut text = lines.next().unwrap_or_default().to_string();
+        let colors = &cx.theme().colors;
+        let mut styles = vec![(
+            0..text.len(),
+            HighlightStyle {
+                color: Some(colors.fg_subtle),
+                font_style: Some(FontStyle::Italic),
+                ..HighlightStyle::default()
+            },
+        )];
+        if lines.next().is_none() {
+            let line = self.buffer.line_of(ghost.offset);
+            let rest = &self.buffer.text()[ghost.offset..self.buffer.line_range(line).end];
+            let start = text.len();
+            styles.extend(
+                self.line_colors(rest, cx)
+                    .into_iter()
+                    .map(|(range, style)| (range.start + start..range.end + start, style)),
+            );
+            text.push_str(rest);
+        }
+        Shown::new(&text, Vec::new(), styles).with_tabs(self.options.tab)
+    }
+
+    /// Runs before the list prepaints, so fixed row clips use its final X offset; reports whether X moved.
+    pub(crate) fn prepare_scroll(
+        &mut self,
+        bounds: Bounds<Pixels>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let handle = self.scroll_handle();
+        let mut offset = handle.offset();
+        let advance = self.metrics.advance;
+        let wrap = self.frame.wrap;
+        let max: Pixels = match wrap {
+            true => Pixels::ZERO,
+            false => {
+                // Taffy snaps the measured row width before GPUI rounds its scroll range.
+                let width = window.pixel_snap(self.content_width());
+                (((width - bounds.size.width).max(Pixels::ZERO) * 100.0).round() / 100.0)
+                    .max(Pixels::ZERO)
+            }
+        };
+        offset.x = offset.x.clamp(-max, Pixels::ZERO);
+        if !wrap && self.reveal_x && bounds.size.width > Pixels::ZERO && advance > Pixels::ZERO {
+            let (line, column) = self.buffer.point(self.primary().head);
+            let (shown, measured) = self.measured(line, window, cx);
+            let column = shown.column(self.row_text(line), column.min(self.row_text(line).len()));
+            let left = advance + measured.x(column);
+            let right = advance + measured.x(column + 1);
+            let viewport = bounds.size.width - advance * self.gutter_columns() as f32;
+            let margin = advance * 3.0;
+            if right + offset.x > viewport - margin {
+                offset.x = viewport - margin - right;
+            }
+            if left + offset.x < advance {
+                offset.x = advance - left;
+            }
+            offset.x = offset.x.clamp(-max, Pixels::ZERO);
+            self.reveal_x = false;
+        } else if wrap {
+            self.reveal_x = false;
+        }
+        let changed = handle.offset() != offset;
+        if changed {
+            handle.set_offset(offset);
+            // Sticky headers were built during render, before these layout bounds existed.
+            cx.notify();
+        }
+        self.metrics.left =
+            bounds.origin.x + advance * (self.gutter_columns() + 1) as f32 + offset.x;
+        changed
+    }
+
+    /// The current code origin, even between an offset change and the next paint.
+    pub(crate) fn text_left(&self) -> Pixels {
+        match self.frame.wrap {
+            true => self.metrics.left,
+            false => {
+                let handle = self.scroll_handle();
+                handle.bounds().origin.x
+                    + self.metrics.advance * (self.gutter_columns() + 1) as f32
+                    + handle.offset().x
+            }
+        }
     }
 }
 

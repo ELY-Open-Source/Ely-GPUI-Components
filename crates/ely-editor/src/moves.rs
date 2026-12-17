@@ -107,7 +107,9 @@ impl CodeEditor {
     /// Escape: one cursor again, where the primary one was, and no ghost text.
     pub(crate) fn single_cursor(&mut self, cx: &mut Context<Self>) {
         let primary = self.primary();
-        self.marks.ghost = None;
+        if self.marks.ghost.take().is_some() {
+            self.extent = None;
+        }
         self.set_selections(vec![Selection::caret(primary.head)], cx);
     }
 
@@ -293,6 +295,7 @@ impl CodeEditor {
             ScrollStrategy::Top
         };
         self.scroll.scroll_to_item(self.primary_row(cx), strategy);
+        self.reveal_x = true;
         cx.notify();
     }
 

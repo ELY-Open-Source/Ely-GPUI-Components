@@ -33,8 +33,8 @@ pub(crate) use narrow::{measure_width, text_width};
 pub use page::{AppShell, MasterDetail, Page};
 pub use panes::{PaneGroup, PaneId, PaneLayout};
 pub use scroll::{
-    ScrollArea, ScrollModel, ScrollPlace, ScrollSource, Scrollbar, bring_into_view, on_axis,
-    reveal_when_focused,
+    ScrollArea, ScrollModel, ScrollPlace, ScrollSource, Scrollbar, ScrollbarVisibility,
+    bring_into_view, on_axis, reveal_when_focused,
 };
 pub use scroll_aids::{ScrollShadow, ScrollToTop, StickyHeader};
 pub use sheet::{Drawer, Sheet};

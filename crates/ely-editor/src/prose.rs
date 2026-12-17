@@ -42,6 +42,8 @@ impl CodeEditor {
         self.folded.clear();
         (self.marked, self.composing) = (None, None);
         anchors::clear(&mut self.marks);
+        self.extent = None;
+        self.reveal_x = true;
         cx.emit(EditorEvent::Changed);
         self.restart_blink(cx);
     }

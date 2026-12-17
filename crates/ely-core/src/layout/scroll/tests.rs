@@ -2,11 +2,11 @@ use std::{cell::Cell, rc::Rc};
 
 use gpui::{
     App, Axis, Context, InteractiveElement, IntoElement, Modifiers, MouseButton, ParentElement,
-    Pixels, Point, Render, Styled, TestAppContext, UniformListScrollHandle, Window, div, point, px,
-    uniform_list,
+    Pixels, Point, Render, StatefulInteractiveElement, Styled, TestAppContext,
+    UniformListScrollHandle, Window, div, point, px, uniform_list,
 };
 
-use super::{ScrollModel, ScrollPlace, ScrollSource, Scrollbar};
+use super::{ScrollModel, ScrollPlace, ScrollSource, Scrollbar, ScrollbarVisibility};
 use crate::theme::Theme;
 
 /// A quarter shows; drags set `ratio`.
@@ -24,6 +24,13 @@ impl ScrollModel for Owned {
         })
     }
 
+    fn span(&self, axis: Axis, _: &App) -> Option<Pixels> {
+        Some(match axis {
+            Axis::Horizontal => px(400.),
+            Axis::Vertical => px(200.),
+        })
+    }
+
     fn set(&self, _: Axis, ratio: f32, _: &mut App) {
         self.ratio.set(ratio);
     }
@@ -33,7 +40,7 @@ impl ScrollModel for Owned {
     }
 }
 
-struct Bar(Rc<Owned>);
+struct Bar(Rc<Owned>, ScrollbarVisibility);
 
 impl Render for Bar {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
@@ -42,20 +49,28 @@ impl Render for Bar {
             .relative()
             .w(px(400.))
             .h(px(40.))
-            .child(Scrollbar::new("bar", source, Axis::Horizontal))
+            .child(Scrollbar::new("bar", source, Axis::Horizontal).visibility(self.1))
     }
 }
 
-fn opened(fits: bool, cx: &mut TestAppContext) -> (Rc<Owned>, &mut gpui::VisualTestContext) {
+fn opened_visibility(
+    fits: bool,
+    visibility: ScrollbarVisibility,
+    cx: &mut TestAppContext,
+) -> (Rc<Owned>, &mut gpui::VisualTestContext) {
     cx.update(Theme::init);
     let owned = Rc::new(Owned {
         ratio: Cell::new(0.),
         fits,
     });
     let held = owned.clone();
-    let (_, cx) = cx.add_window_view(move |_, _| Bar(held));
+    let (_, cx) = cx.add_window_view(move |_, _| Bar(held, visibility));
     cx.run_until_parked();
     (owned, cx)
+}
+
+fn opened(fits: bool, cx: &mut TestAppContext) -> (Rc<Owned>, &mut gpui::VisualTestContext) {
+    opened_visibility(fits, ScrollbarVisibility::Overflow, cx)
 }
 
 #[gpui::test]
@@ -87,6 +102,117 @@ fn a_kept_scroll_sizes_its_thumb_and_takes_drags(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_kept_scroll_that_fits_shows_no_thumb(cx: &mut TestAppContext) {
     let (_, cx) = opened(true, cx);
+    assert!(cx.debug_bounds("scrollbar-thumb").is_none());
+}
+
+#[gpui::test]
+fn an_always_scrollbar_shows_a_full_thumb_while_fitting(cx: &mut TestAppContext) {
+    let (_, cx) = opened_visibility(true, ScrollbarVisibility::Always, cx);
+    let thumb = cx
+        .debug_bounds("scrollbar-thumb")
+        .expect("always draws while fitting");
+    assert_eq!(thumb.size.width, px(400.));
+}
+
+struct Pair {
+    source: Rc<Owned>,
+    horizontal: ScrollbarVisibility,
+    vertical: ScrollbarVisibility,
+}
+
+impl Render for Pair {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let source = ScrollSource::Model(self.source.clone());
+        div()
+            .relative()
+            .w(px(400.))
+            .h(px(200.))
+            .child(
+                Scrollbar::new("pair-x", source.clone(), Axis::Horizontal)
+                    .visibility(self.horizontal),
+            )
+            .child(Scrollbar::new("pair-y", source, Axis::Vertical).visibility(self.vertical))
+    }
+}
+
+struct HandleBar {
+    handle: gpui::ScrollHandle,
+    visibility: ScrollbarVisibility,
+}
+
+impl Render for HandleBar {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .relative()
+            .w(px(300.))
+            .h(px(200.))
+            .child(
+                div()
+                    .id("handle-scroll")
+                    .size_full()
+                    .overflow_x_scroll()
+                    .track_scroll(&self.handle)
+                    .child(div().w(px(100.)).h(px(100.))),
+            )
+            .child(
+                Scrollbar::new("handle-bar", &self.handle, Axis::Horizontal)
+                    .visibility(self.visibility),
+            )
+    }
+}
+
+#[gpui::test]
+fn an_always_bar_on_a_fitting_scroll_handle_shows_a_full_thumb(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    let (_, cx) = cx.add_window_view(|_, _| HandleBar {
+        handle: gpui::ScrollHandle::new(),
+        visibility: ScrollbarVisibility::Always,
+    });
+    cx.run_until_parked();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let thumb = cx
+        .debug_bounds("scrollbar-thumb")
+        .expect("always draws while fitting");
+    assert_eq!(thumb.size.width, px(300.));
+}
+
+#[gpui::test]
+fn horizontal_and_vertical_visibility_are_configured_independently(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    let source = Rc::new(Owned {
+        ratio: Cell::new(0.),
+        fits: true,
+    });
+    let held = source.clone();
+    let (view, cx) = cx.add_window_view(move |_, _| Pair {
+        source: held,
+        horizontal: ScrollbarVisibility::Always,
+        vertical: ScrollbarVisibility::Overflow,
+    });
+    cx.run_until_parked();
+    let thumb = cx
+        .debug_bounds("scrollbar-thumb")
+        .expect("horizontal always draws");
+    assert_eq!(thumb.size.width, px(400.));
+    assert!(thumb.size.height < px(400.));
+    view.update(cx, |pair, cx| {
+        pair.horizontal = ScrollbarVisibility::Overflow;
+        pair.vertical = ScrollbarVisibility::Always;
+        cx.notify();
+    });
+    cx.run_until_parked();
+    let thumb = cx
+        .debug_bounds("scrollbar-thumb")
+        .expect("vertical always draws");
+    assert_eq!(thumb.size.height, px(200.));
+    assert!(thumb.size.width < px(200.));
+    view.update(cx, |pair, cx| {
+        pair.horizontal = ScrollbarVisibility::Overflow;
+        pair.vertical = ScrollbarVisibility::Overflow;
+        cx.notify();
+    });
+    cx.run_until_parked();
     assert!(cx.debug_bounds("scrollbar-thumb").is_none());
 }
 
