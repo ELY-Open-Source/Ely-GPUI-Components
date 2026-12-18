@@ -7,6 +7,7 @@ use gpui::{
     TextLayout, Window, canvas, div, prelude::*,
 };
 
+use super::{line_end, line_start, word_at};
 use crate::theme::ActiveTheme;
 
 struct Selection {
@@ -135,10 +136,20 @@ impl RenderOnce for SelectableText {
                 let ix = index_at(&down_layout, event.position);
                 down.update(cx, |selection, cx| {
                     window.focus(&selection.focus, cx);
-                    if !event.modifiers.shift {
-                        selection.anchor = ix;
+                    let range = match event.click_count {
+                        2 => Some(word_at(&selection.text, ix)),
+                        3.. => Some(line_start(&selection.text, ix)..line_end(&selection.text, ix)),
+                        _ => None,
+                    };
+                    if let Some(range) = range {
+                        selection.anchor = range.start;
+                        selection.head = range.end;
+                    } else {
+                        if !event.modifiers.shift {
+                            selection.anchor = ix;
+                        }
+                        selection.head = ix;
                     }
-                    selection.head = ix;
                     selection.dragging = true;
                     selection.moved = false;
                     window.prevent_default();
@@ -220,5 +231,74 @@ impl RenderOnce for SelectableText {
                 .top_0()
                 .left_0(),
             )
+    }
+}
+
+#[cfg(all(test, feature = "test-support"))]
+mod tests {
+    use gpui::{
+        Context, IntoElement, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, ParentElement,
+        Pixels, Point, Render, Styled, TestAppContext, VisualTestContext, Window, div, point, px,
+    };
+
+    use super::SelectableText;
+    use crate::theme::Theme;
+
+    struct Words;
+
+    impl Render for Words {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .w(px(320.0))
+                .h(px(120.0))
+                .child(SelectableText::new("words", "alpha beta"))
+        }
+    }
+
+    fn settle(cx: &mut VisualTestContext) {
+        cx.run_until_parked();
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+    }
+
+    fn press(cx: &mut VisualTestContext, at: Point<Pixels>, count: usize) {
+        cx.simulate_event(MouseDownEvent {
+            button: MouseButton::Left,
+            position: at,
+            modifiers: Modifiers::none(),
+            click_count: count,
+            first_mouse: false,
+        });
+        cx.simulate_event(MouseUpEvent {
+            button: MouseButton::Left,
+            position: at,
+            modifiers: Modifiers::none(),
+            click_count: count,
+        });
+    }
+
+    fn copied(cx: &mut VisualTestContext) -> Option<String> {
+        cx.update(|_, cx| cx.read_from_clipboard())
+            .and_then(|item| item.text())
+    }
+
+    #[gpui::test]
+    fn double_and_triple_click_select_words_and_lines(cx: &mut TestAppContext) {
+        cx.update(Theme::init);
+        let (_, cx) = cx.add_window_view(|_, _| Words);
+        cx.update(|window, _| window.activate_window());
+        settle(cx);
+        let bounds = cx
+            .debug_bounds("selection-text-0")
+            .expect("selectable text draws");
+        let at = point(bounds.left() + px(1.0), bounds.center().y);
+        press(cx, at, 2);
+        settle(cx);
+        cx.simulate_keystrokes("secondary-c");
+        assert_eq!(copied(cx).as_deref(), Some("alpha"));
+        press(cx, at, 3);
+        settle(cx);
+        cx.simulate_keystrokes("secondary-c");
+        assert_eq!(copied(cx).as_deref(), Some("alpha beta"));
     }
 }
