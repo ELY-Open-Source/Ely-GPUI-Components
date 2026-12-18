@@ -203,15 +203,20 @@ fn column_width(
     cx: &App,
 ) -> Pixels {
     match column {
-        BlameColumn::Author => match layout.author {
-            BlameAuthor::Name => text_width(&blame.author, FontWeight::MEDIUM, cell, window, cx),
-            BlameAuthor::Avatar => cell.avatar,
-            BlameAuthor::AvatarAndName => {
-                cell.avatar
-                    + cell.advance
-                    + text_width(&blame.author, FontWeight::MEDIUM, cell, window, cx)
+        BlameColumn::Author => {
+            let name = || {
+                capped(
+                    text_width(&blame.author, FontWeight::MEDIUM, cell, window, cx),
+                    layout.author_width,
+                    cell,
+                )
+            };
+            match layout.author {
+                BlameAuthor::Name => name(),
+                BlameAuthor::Avatar => cell.avatar,
+                BlameAuthor::AvatarAndName => cell.avatar + cell.advance + name(),
             }
-        },
+        }
         BlameColumn::Date => text_width(
             &date_text(blame, layout.time, cell.now, cx),
             FontWeight::NORMAL,
@@ -219,14 +224,20 @@ fn column_width(
             window,
             cx,
         ),
-        BlameColumn::Subject => {
-            let width = text_width(&blame.subject, FontWeight::NORMAL, cell, window, cx);
-            match layout.subject_width {
-                BlameWidth::Full => width,
-                BlameWidth::Max(0) => Pixels::ZERO,
-                BlameWidth::Max(cells) => width.min(cell.advance * (cells as f32 + 0.05)),
-            }
-        }
+        BlameColumn::Subject => capped(
+            text_width(&blame.subject, FontWeight::NORMAL, cell, window, cx),
+            layout.subject_width,
+            cell,
+        ),
+    }
+}
+
+/// A text's width held to a column's cap in character cells.
+fn capped(width: Pixels, cap: BlameWidth, cell: BlameCellMetrics) -> Pixels {
+    match cap {
+        BlameWidth::Full => width,
+        BlameWidth::Max(0) => Pixels::ZERO,
+        BlameWidth::Max(cells) => width.min(cell.advance * (cells as f32 + 0.05)),
     }
 }
 
@@ -302,6 +313,11 @@ impl<'a> BlameCells<'a> {
             .flex()
             .items_center()
             .overflow_hidden();
+        // Names and subjects give way in a gutter held narrower than its columns; dates stay whole.
+        let cell = match column {
+            BlameColumn::Author | BlameColumn::Subject => cell.flex_shrink_1().min_w_0(),
+            BlameColumn::Date => cell,
+        };
         match column {
             BlameColumn::Author => match self.layout.author {
                 BlameAuthor::Name => cell

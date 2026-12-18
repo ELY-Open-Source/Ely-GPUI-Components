@@ -25,7 +25,7 @@ impl fmt::Debug for LineHighlighter {
 }
 
 impl CodeEditor {
-    /// Colors each line with the owner's highlighter, not code's.
+    /// Colors each line with the owner's highlighter, not code's; it runs for the lines drawn or changed, and a line off screen whose weight or slant it changes is measured once it shows.
     pub fn highlighter(
         mut self,
         highlight: impl Fn(&str, &App) -> Vec<(Range<usize>, Highlight)> + 'static,

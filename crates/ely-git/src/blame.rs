@@ -93,7 +93,7 @@ pub enum BlameAlignment {
 pub enum BlameWidth {
     /// Shows every character, letting the column grow.
     Full,
-    /// Caps the subject column at this many character cells, cutting with an ellipsis.
+    /// Caps the column at this many character cells, cutting with an ellipsis.
     Max(usize),
 }
 
@@ -120,6 +120,8 @@ pub struct BlameLayout {
     pub alignment: BlameAlignment,
     /// How the subject column handles long subjects.
     pub subject_width: BlameWidth,
+    /// How the author column handles long names; an avatar keeps its size.
+    pub author_width: BlameWidth,
 }
 
 impl Default for BlameLayout {
@@ -130,12 +132,13 @@ impl Default for BlameLayout {
             author: BlameAuthor::AvatarAndName,
             alignment: BlameAlignment::Natural,
             subject_width: BlameWidth::Max(24),
+            author_width: BlameWidth::Max(24),
         }
     }
 }
 
 impl BlameLayout {
-    /// The default layout: author, date and subject in an avatar with name, relative time, natural rows and subjects capped at 24 cells.
+    /// The default layout: author, date and subject in an avatar with name, relative time, natural rows, and names and subjects capped at 24 cells.
     pub fn new() -> Self {
         Self::default()
     }
@@ -167,6 +170,12 @@ impl BlameLayout {
     /// How the subject column handles long subjects.
     pub fn subject_width(mut self, width: BlameWidth) -> Self {
         self.subject_width = width;
+        self
+    }
+
+    /// How the author column handles long names; an avatar keeps its size.
+    pub fn author_width(mut self, width: BlameWidth) -> Self {
+        self.author_width = width;
         self
     }
 }
@@ -236,6 +245,8 @@ struct CachedMetrics {
 }
 
 /// Code beside each run's last author; a press picks it.
+///
+/// Drawn on its own, the blame columns take at most half the view, whatever the layout's widths, and names and subjects cut with an ellipsis.
 ///
 /// ```
 /// use ely_git::{Blame, BlameView};
@@ -587,6 +598,8 @@ impl RenderOnce for BlameView {
                             .debug_selector(move || format!("blame-view-{line}"))
                             .flex_none()
                             .w(gutter_width)
+                            .max_w(relative(0.5))
+                            .overflow_hidden()
                             .h_full()
                             .flex()
                             .items_center()

@@ -462,3 +462,39 @@ fn a_row_wider_only_before_snapping_scrolls_down_on_a_sideways_wheel(cx: &mut Te
     draw(cx);
     assert!(handle.offset().y < Pixels::ZERO, "the wheel scrolled down");
 }
+
+#[gpui::test]
+fn a_custom_highlighter_runs_only_for_rows_drawn_or_changed(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    let calls = std::rc::Rc::new(std::cell::Cell::new(0usize));
+    let text: String = (0..400).map(|line| format!("line {line}\n")).collect();
+    let counted = calls.clone();
+    let (view, cx) = cx.add_window_view(move |window, cx| Boxed {
+        editor: cx.new(|cx| {
+            CodeEditor::new(text, window, cx).highlighter(move |_, _| {
+                counted.set(counted.get() + 1);
+                Vec::new()
+            })
+        }),
+        width: px(480.0),
+        height: px(240.0),
+    });
+    let editor = view.read_with(cx, |view, _| view.editor.clone());
+    draw(cx);
+    calls.set(0);
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    assert!(
+        calls.get() < 100,
+        "an unchanged frame ran it {} times",
+        calls.get()
+    );
+    calls.set(0);
+    editor.update(cx, |editor, cx| editor.edit([(0..0, "x".to_string())], cx));
+    draw(cx);
+    assert!(
+        calls.get() < 100,
+        "a one-letter edit ran it {} times",
+        calls.get()
+    );
+}

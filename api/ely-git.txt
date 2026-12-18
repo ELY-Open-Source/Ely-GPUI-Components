@@ -234,6 +234,7 @@ pub ely_git::BlameColumn::Date
 pub ely_git::BlameColumn::Subject
 pub ely_git::BlameLayout::alignment: ely_git::BlameAlignment
 pub ely_git::BlameLayout::author: ely_git::BlameAuthor
+pub ely_git::BlameLayout::author_width: ely_git::BlameWidth
 pub ely_git::BlameLayout::columns: alloc::vec::Vec<ely_git::BlameColumn>
 pub ely_git::BlameLayout::subject_width: ely_git::BlameWidth
 pub ely_git::BlameLayout::time: ely_git::BlameTime
@@ -372,6 +373,7 @@ pub fn ely_git::BlameColumn::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::
 pub fn ely_git::BlameColumn::hash<__H: core::hash::Hasher>(&self, &mut __H)
 pub fn ely_git::BlameLayout::alignment(self, ely_git::BlameAlignment) -> Self
 pub fn ely_git::BlameLayout::author(self, ely_git::BlameAuthor) -> Self
+pub fn ely_git::BlameLayout::author_width(self, ely_git::BlameWidth) -> Self
 pub fn ely_git::BlameLayout::clone(&self) -> Self
 pub fn ely_git::BlameLayout::columns(self, impl core::iter::traits::collect::IntoIterator<Item = ely_git::BlameColumn>) -> Self
 pub fn ely_git::BlameLayout::default() -> Self

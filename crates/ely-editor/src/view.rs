@@ -96,17 +96,16 @@ impl CodeEditor {
             })
     }
 
-    fn sticky(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn sticky(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let colors = cx.theme().colors.clone();
         let top = self.top_line()?;
         let headers = around(&self.frame.folds, top, STICKY);
         if headers.is_empty() {
             return None;
         }
+        self.check_headers(&headers, window, cx);
         let rows = headers.into_iter().map(|line| {
-            let text = self.buffer.line(line);
-            let shown = Shown::new(text, Vec::new(), self.line_colors(text, cx))
-                .with_tabs(self.options.tab);
+            let shown = self.pinned_shown(line, cx);
             let jump = cx.entity();
             div()
                 .id(("sticky", line))
@@ -482,7 +481,7 @@ impl Render for CodeEditor {
             self.centered = Some(centered);
         }
         let sticky = if self.options.sticky {
-            self.sticky(cx)
+            self.sticky(window, cx)
         } else {
             None
         };

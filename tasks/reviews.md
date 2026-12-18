@@ -707,3 +707,12 @@ PRs #57–#61 (icefery), merged; the lead resolved their conflicts (a gutter col
 - Round 2, the working tree over 164ae107: T114, T115, T117 PASS. FAIL: T113, an avatar-only head kept an empty name; T116, the splitter overlay outlived the last split rows, still focusable.
 - Round 3: a name falls back to the commit, and a head with none is no button; the divider stands only while a shown row splits. PASS. Committed as 23ae93f0.
 - After the push, CI run 50124344572 failed `api` (ScrollbarVisibility's four derived methods missing from api/ely-core.txt) and `bench` (`editor_typing_10k_lines` +54.5% over 11be6d25: #58's width cache walked every line through a fresh map on each key). Round 4: the snapshot gains the four lines; the cache updates in place under an id hasher, prunes past twice the rows, and keys a line's inlays by binary search; locally 4.00 ms to 2.46 ms. PASS.
+
+## T118, T119, 2026-12-17
+
+Issues #62 and #63 (Raiden-MeixElysia), both on what #57 and #58 brought in. Reviewed as the working tree over 1709da4b.
+
+- Round 1: T119 PASS. T118 FAIL: with the style fingerprint gone, a host's highlighter that turned a line bold over the same text kept the old width, so the sideways range stopped short of the line's end; a line of rustdoc did not mend that.
+- Round 2: a drawn line whose laid-out width is not the cached one drops the widths after the draw and measures again. FAIL: a ghost's last row, which holds source text, and a pinned header draw the highlighter too and had no such check. Accepted: a line off screen is measured again once it draws.
+- Round 3, the last: ghost rows and pinned headers take the check. FAIL: a header a multi-line ghost splits is pinned whole, while the check read the text before the ghost alone.
+- After round 3, not reviewed: where headers pin, a split header's whole line counts in the range and is checked as it draws; its test fails without it at both split points, one of them with no style change. `tests/restyle.rs` holds five cases with a text system that draws bold wider.

@@ -183,6 +183,7 @@ impl CodeEditor {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let shown = self.ghost_shown(at, cx);
+        self.check_ghost(at, &shown, window, cx);
         let content = match self.frame.wrap {
             true => div()
                 .flex_1()

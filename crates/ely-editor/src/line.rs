@@ -191,6 +191,8 @@ impl CodeEditor {
             .unwrap_or_else(|| theme.mono_family.clone());
         let weight = self.options.font_weight.unwrap_or(gpui::FontWeight::NORMAL);
         let measured = Measured::new(&shown, family, self.metrics.size, weight, advance, window);
+        self.check_line(line, measured.width(), cx);
+        let theme = cx.theme();
         let count = shown.text.chars().count();
         let piece = piece.0..piece.1.unwrap_or(count);
         let (first, last) = (piece.start == 0, piece.end == count);

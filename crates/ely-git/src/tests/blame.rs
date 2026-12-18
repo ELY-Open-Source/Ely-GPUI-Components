@@ -518,3 +518,60 @@ fn a_head_with_nothing_to_name_it_is_not_a_button(cx: &mut TestAppContext) {
     cx.simulate_click(at.center(), Modifiers::none());
     assert!(!*picked.borrow(), "a nameless head picks nothing");
 }
+
+#[gpui::test]
+fn a_long_author_is_capped_by_default_while_full_keeps_it(cx: &mut TestAppContext) {
+    let long = "An author whose name runs on far past any column".repeat(2);
+    let (editor, cx) = shown(cx, "one", BlameView::sparse("blame", "one", [Some(0)], []));
+    let advance = editor.read_with(cx, |editor, _| editor.metrics().advance);
+    let layout = BlameLayout::new()
+        .columns([BlameColumn::Author])
+        .author(BlameAuthor::Name);
+    let cut = author_width(&editor, cx, layout.clone(), blame(&long, "", 1_700_000_000));
+    assert!(cut <= advance * 24.0 + px(0.5), "the cap holds: {cut:?}");
+    let full = author_width(
+        &editor,
+        cx,
+        layout.author_width(BlameWidth::Full),
+        blame(&long, "", 1_700_000_000),
+    );
+    assert!(full > cut, "{full:?} {cut:?}");
+}
+
+/// A standalone blame in a narrow pane.
+struct Narrow(BlameAlignment);
+
+impl Render for Narrow {
+    fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+        let long = "words that run on ".repeat(6);
+        div().w(px(300.0)).h(px(200.0)).child(
+            BlameView::new("blame", "one", [0], [blame(&long, &long, 1_700_000_000)])
+                .layout(BlameLayout::new().alignment(self.0)),
+        )
+    }
+}
+
+#[gpui::test]
+fn a_standalone_gutter_leaves_half_a_narrow_pane_to_the_code(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    for alignment in [BlameAlignment::Natural, BlameAlignment::Columns] {
+        let (_view, cx) = cx.add_window_view(|_, _| Narrow(alignment));
+        settle(cx);
+        let gutter = cx.debug_bounds("blame-view-0").expect("the gutter draws");
+        assert!(
+            gutter.size.width <= px(150.5),
+            "{alignment:?}: the gutter takes at most half: {gutter:?}"
+        );
+        for name in [
+            "blame-view-author-0",
+            "blame-view-date-0",
+            "blame-view-subject-0",
+        ] {
+            let cell = cx.debug_bounds(name).expect("the column draws");
+            assert!(
+                cell.size.width > px(1.0) && cell.right() <= gutter.right(),
+                "{alignment:?}: {name} shows inside the gutter: {cell:?} {gutter:?}"
+            );
+        }
+    }
+}

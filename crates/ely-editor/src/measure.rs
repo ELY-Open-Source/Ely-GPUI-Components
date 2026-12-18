@@ -1,7 +1,7 @@
 //! Where drawn columns fall, as gpui lays them out.
 
 use std::{
-    collections::{BTreeSet, HashMap, HashSet, hash_map::DefaultHasher},
+    collections::{BTreeMap, BTreeSet, HashMap, HashSet, hash_map::DefaultHasher},
     hash::{BuildHasherDefault, Hash, Hasher},
     sync::Arc,
 };
@@ -113,6 +113,10 @@ pub(crate) struct Extent {
     matched: Option<(usize, usize)>,
     folded: BTreeSet<usize>,
     widths: Widths,
+    /// Each drawn ghost row's width.
+    ghosts: BTreeMap<usize, Pixels>,
+    /// A header a ghost splits, pinned whole.
+    split: Option<Pixels>,
     width: Pixels,
 }
 
@@ -141,7 +145,6 @@ type Widths = HashMap<u64, LineWidth, BuildHasherDefault<IdHasher>>;
 /// One line's shaped width and the width-affecting state it came from.
 struct LineWidth {
     matched: Option<(usize, usize)>,
-    style: Option<u64>,
     notes: u64,
     width: Pixels,
 }
@@ -154,18 +157,16 @@ impl CodeEditor {
         }
         let font = self.code_font(cx);
         let (size, advance, tab) = (self.metrics.size, self.metrics.advance, self.options.tab);
-        let custom = self.options.highlighter.is_some();
-        if !custom
-            && self.extent.as_ref().is_some_and(|extent| {
-                extent.stamp == self.buffer.stamp()
-                    && extent.font == font
-                    && extent.size == size
-                    && extent.advance == advance
-                    && extent.tab == tab
-                    && extent.matched == self.frame.matched
-                    && extent.folded == self.folded
-            })
-        {
+        // A kept line id keeps its width; a host's highlighter that changed shows in `check_line`.
+        if self.extent.as_ref().is_some_and(|extent| {
+            extent.stamp == self.buffer.stamp()
+                && extent.font == font
+                && extent.size == size
+                && extent.advance == advance
+                && extent.tab == tab
+                && extent.matched == self.frame.matched
+                && extent.folded == self.folded
+        }) {
             return;
         }
         let mut widths = match self.extent.take() {
@@ -180,7 +181,7 @@ impl CodeEditor {
             _ => Widths::default(),
         };
         let ghost_line = (self.marks.ghost.as_ref()).map(|ghost| self.buffer.line_of(ghost.offset));
-        let mut width = Pixels::ZERO;
+        let (mut width, mut ghosts) = (Pixels::ZERO, BTreeMap::new());
         for row in &self.frame.rows {
             let shown = match *row {
                 Row::Line(line) => {
@@ -190,13 +191,10 @@ impl CodeEditor {
                         .frame
                         .matched
                         .filter(|(open, close)| range.contains(open) || range.contains(close));
-                    let style = custom.then(|| self.style_fingerprint(line, cx));
                     let notes = self.notes_fingerprint(&range, ghost_line == Some(line));
                     let line_width = match widths.get(&id) {
                         Some(line_width)
-                            if line_width.matched == matched
-                                && line_width.style == style
-                                && line_width.notes == notes =>
+                            if line_width.matched == matched && line_width.notes == notes =>
                         {
                             line_width.width
                         }
@@ -207,7 +205,6 @@ impl CodeEditor {
                                 id,
                                 LineWidth {
                                     matched,
-                                    style,
                                     notes,
                                     width: line_width,
                                 },
@@ -225,16 +222,15 @@ impl CodeEditor {
                 Row::Ghost(at) => self.ghost_shown(at, cx),
                 _ => continue,
             };
-            let measured = Measured::new(
-                &shown,
-                font.family.clone(),
-                size,
-                font.weight,
-                advance,
-                window,
-            );
-            width = width.max(measured.width());
+            let drawn = self.shown_width(&shown, window, cx);
+            if let Row::Ghost(at) = *row {
+                ghosts.insert(at, drawn);
+            }
+            width = width.max(drawn);
         }
+        let split = (self.split_header())
+            .map(|line| self.shown_width(&self.pinned_shown(line, cx), window, cx));
+        width = width.max(split.unwrap_or_default());
         // Lines gone or folded keep their widths until the cache outgrows the rows twice over.
         if widths.len() > self.frame.rows.len() * 2 + 64 {
             let shown: HashSet<u64, BuildHasherDefault<IdHasher>> = (self.frame.rows.iter())
@@ -254,20 +250,92 @@ impl CodeEditor {
             matched: self.frame.matched,
             folded: self.folded.clone(),
             widths,
+            ghosts,
+            split,
             width,
         });
     }
 
-    /// Hashes a line's custom highlighter weight, slant, and ranges; colors do not affect width.
-    fn style_fingerprint(&self, line: usize, cx: &Context<Self>) -> u64 {
-        let mut hasher = DefaultHasher::new();
-        for (range, style) in self.line_colors(self.row_text(line), cx) {
-            range.start.hash(&mut hasher);
-            range.end.hash(&mut hasher);
-            style.font_weight.hash(&mut hasher);
-            style.font_style.hash(&mut hasher);
+    /// A row's own width in the code font.
+    fn shown_width(&self, shown: &Shown, window: &Window, cx: &Context<Self>) -> Pixels {
+        let font = self.code_font(cx);
+        let (size, advance) = (self.metrics.size, self.metrics.advance);
+        Measured::new(shown, font.family, size, font.weight, advance, window).width()
+    }
+
+    /// The extent a host's highlighter can leave stale: unwrapped, and colored by one.
+    fn host_extent(&self) -> Option<&Extent> {
+        (self.extent.as_ref()).filter(|_| !self.frame.wrap && self.options.highlighter.is_some())
+    }
+
+    /// Measures again when a line draws at another width: the host's highlighter changed its weights or slants.
+    pub(crate) fn check_line(&self, line: usize, drawn: Pixels, cx: &mut Context<Self>) {
+        let measured = self
+            .host_extent()
+            .and_then(|extent| extent.widths.get(&self.buffer.line_id(line)));
+        if measured.is_some_and(|measured| measured.width != drawn) {
+            self.remeasure(cx);
         }
-        hasher.finish()
+    }
+
+    /// `check_line` for a ghost row, whose last holds source text.
+    pub(crate) fn check_ghost(
+        &self,
+        at: usize,
+        shown: &Shown,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(measured) = self.host_extent().and_then(|extent| extent.ghosts.get(&at)) else {
+            return;
+        };
+        if *measured != self.shown_width(shown, window, cx) {
+            self.remeasure(cx);
+        }
+    }
+
+    /// `check_line` for headers pinned above the list, which draws no row of theirs.
+    pub(crate) fn check_headers(&self, lines: &[usize], window: &Window, cx: &mut Context<Self>) {
+        let Some(whole) = self.host_extent().map(|extent| extent.split) else {
+            return;
+        };
+        let split = self.split_header();
+        for &line in lines {
+            if split == Some(line) {
+                if whole != Some(self.shown_width(&self.pinned_shown(line, cx), window, cx)) {
+                    self.remeasure(cx);
+                }
+                continue;
+            }
+            let drawn = self.measured(line, window, cx).1.width();
+            self.check_line(line, drawn, cx);
+        }
+    }
+
+    /// A header as it draws pinned: its whole source line, without notes.
+    pub(crate) fn pinned_shown(&self, line: usize, cx: &Context<Self>) -> Shown {
+        let text = self.buffer.line(line);
+        Shown::new(text, Vec::new(), self.line_colors(text, cx)).with_tabs(self.options.tab)
+    }
+
+    /// The header a multi-line ghost splits over rows, where headers pin: no one row holds its whole line.
+    fn split_header(&self) -> Option<usize> {
+        let ghost = self.marks.ghost.as_ref().filter(|_| self.options.sticky)?;
+        let line = self.buffer.line_of(ghost.offset);
+        let split = self.row_range(line) != self.buffer.line_range(line);
+        let heads = self.frame.folds.iter().any(|(header, _)| *header == line);
+        (split && heads).then_some(line)
+    }
+
+    /// Drops every width once this draw ends, and draws again.
+    fn remeasure(&self, cx: &mut Context<Self>) {
+        let editor = cx.entity();
+        cx.defer(move |cx| {
+            editor.update(cx, |editor, cx| {
+                editor.extent = None;
+                cx.notify();
+            });
+        });
     }
 
     /// The inlays and ghost a row shows, as `notes` picks them; an edit can move them onto a line it kept.
