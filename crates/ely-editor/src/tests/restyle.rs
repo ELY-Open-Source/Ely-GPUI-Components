@@ -156,8 +156,8 @@ fn wide(editor: &Entity<CodeEditor>, cx: &mut VisualTestContext) -> Pixels {
 
 #[test]
 fn a_line_turned_bold_by_the_host_widens_the_sideways_range() {
-    let mut cx = bold();
-    let (editor, host, cx) = pane(&mut cx, 3, "short");
+    let mut app = bold();
+    let (editor, host, cx) = pane(&mut app, 3, "short");
     let (plain, wide) = (spans(&editor, cx), wide(&editor, cx));
     host.bold.set(true);
     editor.update(cx, |_, cx| cx.notify());
@@ -171,13 +171,13 @@ fn a_line_turned_bold_by_the_host_widens_the_sideways_range() {
     editor.update(cx, |_, cx| cx.notify());
     cx.run_until_parked();
     assert_grown(spans(&editor, cx), plain, Pixels::ZERO);
-    cx.quit();
+    app.quit();
 }
 
 #[test]
 fn an_offscreen_line_turned_bold_is_measured_once_it_shows() {
-    let mut cx = bold();
-    let (editor, host, cx) = pane(&mut cx, 300, "short");
+    let mut app = bold();
+    let (editor, host, cx) = pane(&mut app, 300, "short");
     let (plain, wide) = (spans(&editor, cx), wide(&editor, cx));
     host.bold.set(true);
     editor.update(cx, |editor, cx| {
@@ -189,13 +189,13 @@ fn an_offscreen_line_turned_bold_is_measured_once_it_shows() {
     cx.run_until_parked();
     assert!(cx.debug_bounds("editor-line-300").is_some());
     assert_grown(spans(&editor, cx), plain, wide);
-    cx.quit();
+    app.quit();
 }
 
 #[test]
 fn source_text_after_a_ghost_turned_bold_widens_the_sideways_range() {
-    let mut cx = bold();
-    let (editor, host, cx) = pane(&mut cx, 3, "short");
+    let mut app = bold();
+    let (editor, host, cx) = pane(&mut app, 3, "short");
     editor.update(cx, |editor, cx| {
         let offset = editor.buffer.line_range(3).start;
         editor.set_ghost_text(
@@ -216,14 +216,14 @@ fn source_text_after_a_ghost_turned_bold_widens_the_sideways_range() {
     cx.update(|window, _| window.refresh());
     cx.run_until_parked();
     assert!(host.calls.get() < 100, "settled, yet {:?}", host.calls);
-    cx.quit();
+    app.quit();
 }
 
 #[test]
 fn a_pinned_header_turned_bold_widens_the_sideways_range() {
-    let mut cx = bold();
+    let mut app = bold();
     // Not line 0: the list always lays out its first row.
-    let (editor, host, cx) = pane(&mut cx, 5, "    short");
+    let (editor, host, cx) = pane(&mut app, 5, "    short");
     editor.update(cx, |editor, cx| {
         editor
             .scroll
@@ -246,13 +246,13 @@ fn a_pinned_header_turned_bold_widens_the_sideways_range() {
     cx.update(|window, _| window.refresh());
     cx.run_until_parked();
     assert!(host.calls.get() < 100, "settled, yet {:?}", host.calls);
-    cx.quit();
+    app.quit();
 }
 
 #[test]
 fn a_pinned_header_a_ghost_splits_keeps_its_whole_line_in_range() {
-    let mut cx = bold();
-    let (editor, host, cx) = pane(&mut cx, 5, "    short");
+    let mut app = bold();
+    let (editor, host, cx) = pane(&mut app, 5, "    short");
     let (whole, wide) = (spans(&editor, cx), wide(&editor, cx));
     for part in [100, 0] {
         editor.update(cx, |editor, cx| {
@@ -289,5 +289,5 @@ fn a_pinned_header_a_ghost_splits_keeps_its_whole_line_in_range() {
         cx.run_until_parked();
         assert_grown(spans(&editor, cx), whole, Pixels::ZERO);
     }
-    cx.quit();
+    app.quit();
 }

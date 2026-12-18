@@ -716,3 +716,9 @@ Issues #62 and #63 (Raiden-MeixElysia), both on what #57 and #58 brought in. Rev
 - Round 2: a drawn line whose laid-out width is not the cached one drops the widths after the draw and measures again. FAIL: a ghost's last row, which holds source text, and a pinned header draw the highlighter too and had no such check. Accepted: a line off screen is measured again once it draws.
 - Round 3, the last: ghost rows and pinned headers take the check. FAIL: a header a multi-line ghost splits is pinned whole, while the check read the text before the ghost alone.
 - After round 3, not reviewed: where headers pin, a split header's whole line counts in the range and is checked as it draws; its test fails without it at both split points, one of them with no style change. `tests/restyle.rs` holds five cases with a text system that draws bold wider.
+
+## T120, 2026-12-17
+
+CI run 50192975811 on c53b7384: the macOS gate died with SIGSEGV in ely-editor's tests, on the first run and the rerun. Reviewed as the working tree over c53b7384.
+
+- Round 1: the five tests of `tests/restyle.rs` quit through the window's own context, which `quit` frees before it reads it; they quit through the app's context, no assertion changed, and no other test calls `quit` on a window's context. PASS.
