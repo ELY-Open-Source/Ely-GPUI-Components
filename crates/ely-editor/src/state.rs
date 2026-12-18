@@ -75,6 +75,8 @@ pub(crate) struct Options {
     pub read_only_notice: bool,
     /// Whether gutter rows draw on the theme's sunken strip.
     pub gutter_strip: bool,
+    /// Whether the gutter drops empty optional slots instead of keeping their columns.
+    pub adaptive_gutter: bool,
     pub tab: usize,
     pub highlighter: Option<super::prose::LineHighlighter>,
     /// Text size against the theme's.
@@ -264,6 +266,7 @@ impl CodeEditor {
                 read_only: false,
                 read_only_notice: true,
                 gutter_strip: false,
+                adaptive_gutter: false,
                 tab: 4,
                 highlighter: None,
                 scale: 1.0,
@@ -335,6 +338,12 @@ impl CodeEditor {
     /// Whether gutter rows draw on the theme's sunken strip; off by default.
     pub fn gutter_strip(mut self, show: bool) -> Self {
         self.options.gutter_strip = show;
+        self
+    }
+
+    /// Whether the gutter drops empty optional slots instead of keeping their columns; off by default.
+    pub fn adaptive_gutter(mut self, adaptive: bool) -> Self {
+        self.options.adaptive_gutter = adaptive;
         self
     }
 

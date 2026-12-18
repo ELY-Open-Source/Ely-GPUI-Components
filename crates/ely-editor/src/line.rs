@@ -200,11 +200,12 @@ impl CodeEditor {
             true => Pixels::ZERO,
             false => self.scroll_handle().offset().x,
         };
+        let inset = self.gutter_inset();
         let shift = measured.x(piece.start);
         // Text where the line's one layout puts it, from the piece's start; rulers and guides on grid.
-        let x = |column: usize| advance + scrolled + measured.x(column) - shift;
+        let x = |column: usize| inset + scrolled + measured.x(column) - shift;
         // A piece shows its stretch of the whole line; a first or last piece keeps the open edge.
-        let from = if first { Pixels::ZERO } else { advance };
+        let from = if first { Pixels::ZERO } else { inset };
         let clip = || {
             let clip = div()
                 .absolute()
@@ -221,12 +222,12 @@ impl CodeEditor {
             div()
                 .absolute()
                 .top_0()
-                .left(advance + scrolled - shift - from)
+                .left(inset + scrolled - shift - from)
                 .h(height)
                 .line_height(height)
                 .whitespace_nowrap()
         };
-        let grid = |column: usize| advance * (column + 1) as f32 + scrolled;
+        let grid = |column: usize| advance * column as f32 + inset + scrolled;
         let focused = self.focus.is_focused(window);
         let primary = self.primary();
         let current = primary.is_empty() && self.buffer.line_of(primary.head) == line;
