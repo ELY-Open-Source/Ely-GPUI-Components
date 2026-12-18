@@ -24,6 +24,8 @@ pub struct TextSelection {
     head: Position,
     dragging: bool,
     moved: bool,
+    /// The glyph a multiple click pressed; a drag starts once the pointer leaves it.
+    held: Option<Position>,
     extend_shift: bool,
     scroll: Option<UniformListScrollHandle>,
     viewport: Option<Bounds<Pixels>>,
@@ -125,6 +127,7 @@ pub fn state(
             head: Position::default(),
             dragging: false,
             moved: false,
+            held: None,
             extend_shift,
             scroll: None,
             viewport: None,
@@ -268,6 +271,7 @@ pub fn fragment(
                         .map(|text| line_start(text, byte)..line_end(text, byte)),
                     _ => None,
                 };
+                s.held = range.is_some().then_some(at);
                 if let Some(range) = range {
                     s.anchor = Position {
                         row,
@@ -391,7 +395,12 @@ pub fn surface(
                         }
                         moved.update(cx, |s, cx| {
                             s.pointer = Some(event.position);
-                            if let Some(at) = s.at(event.position)
+                            let at = s.at(event.position);
+                            if s.held.is_some_and(|held| Some(held) == at) {
+                                return;
+                            }
+                            s.held = None;
+                            if let Some(at) = at
                                 && s.head != at
                             {
                                 s.head = at;

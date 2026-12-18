@@ -43,6 +43,8 @@ pub(crate) const LINE: f32 = 1.6;
 pub(crate) type OnLink = Rc<dyn Fn(&str, &mut Window, &mut App)>;
 /// Reveals the heading whose source starts at a byte.
 pub(crate) type OnHeading = Rc<dyn Fn(usize, &mut Window, &mut App)>;
+/// Flips the drawing's task box of this ordinal.
+pub(crate) type OnTask = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 type DrawCode = Rc<dyn Fn(ElementId, Option<SharedString>, SharedString) -> AnyElement>;
 /// The same, where the drawn block joins the body's selection.
 type DrawCodeSeated =
@@ -174,6 +176,8 @@ pub(crate) struct Hooks<'a> {
     pub on_link: &'a Option<OnLink>,
     pub on_heading: &'a Option<OnHeading>,
     pub on_point: &'a Option<OnPoint>,
+    /// Task boxes a press flips; none leaves them inert.
+    pub on_task: &'a Option<OnTask>,
     /// The cell typed in, drawn in its place.
     pub cell: Option<&'a OpenCell>,
     /// A find's matches to wash.
@@ -253,6 +257,8 @@ struct Draw<'a> {
     scale: f32,
     /// Lists open around the node drawn.
     lists: std::cell::Cell<usize>,
+    /// Task boxes drawn so far.
+    tasks: std::cell::Cell<usize>,
     /// The selection drawing reads and feeds.
     select: Option<&'a Gather>,
     /// Drawing a table's cells.
@@ -531,6 +537,7 @@ pub(crate) fn draw_nodes(
         body: std::cell::Cell::new(TextSize::Base),
         scale,
         lists: std::cell::Cell::new(0),
+        tasks: std::cell::Cell::new(0),
         select: None,
         table: std::cell::Cell::new(false),
         tables: std::cell::Cell::new(0),
@@ -561,6 +568,7 @@ impl RenderOnce for MarkdownRenderer {
                 on_link: &self.on_link,
                 on_heading: &None,
                 on_point: &None,
+                on_task: &None,
                 cell: None,
                 found: None,
             },
@@ -572,6 +580,7 @@ impl RenderOnce for MarkdownRenderer {
             body: std::cell::Cell::new(self.size),
             scale: 1.0,
             lists: std::cell::Cell::new(0),
+            tasks: std::cell::Cell::new(0),
             select: gather.as_ref(),
             table: std::cell::Cell::new(false),
             tables: std::cell::Cell::new(0),

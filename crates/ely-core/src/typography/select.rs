@@ -17,6 +17,8 @@ struct Selection {
     head: usize,
     dragging: bool,
     moved: bool,
+    /// The glyph a multiple click pressed; a drag starts once the pointer leaves it.
+    held: Option<usize>,
     _blur: gpui::Subscription,
 }
 
@@ -84,6 +86,7 @@ impl RenderOnce for SelectableText {
                 head: 0,
                 dragging: false,
                 moved: false,
+                held: None,
                 _blur: blur,
             }
         });
@@ -141,6 +144,7 @@ impl RenderOnce for SelectableText {
                         3.. => Some(line_start(&selection.text, ix)..line_end(&selection.text, ix)),
                         _ => None,
                     };
+                    selection.held = range.is_some().then_some(ix);
                     if let Some(range) = range {
                         selection.anchor = range.start;
                         selection.head = range.end;
@@ -205,6 +209,10 @@ impl RenderOnce for SelectableText {
                             }
                             let head = index_at(&drag_layout, event.position);
                             drag.update(cx, |s, cx| {
+                                if s.held == Some(head) {
+                                    return;
+                                }
+                                s.held = None;
                                 if s.head != head {
                                     s.head = head;
                                     s.moved = true;
@@ -234,11 +242,13 @@ impl RenderOnce for SelectableText {
     }
 }
 
-#[cfg(all(test, feature = "test-support"))]
+#[cfg(test)]
+#[cfg(feature = "test-support")]
 mod tests {
     use gpui::{
-        Context, IntoElement, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, ParentElement,
-        Pixels, Point, Render, Styled, TestAppContext, VisualTestContext, Window, div, point, px,
+        Context, IntoElement, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
+        ParentElement, Pixels, Point, Render, Styled, TestAppContext, VisualTestContext, Window,
+        div, point, px,
     };
 
     use super::SelectableText;
@@ -268,6 +278,12 @@ mod tests {
             modifiers: Modifiers::none(),
             click_count: count,
             first_mouse: false,
+        });
+        // A hand's tremor inside the pressed glyph is no drag.
+        cx.simulate_event(MouseMoveEvent {
+            position: at + point(px(0.5), px(0.5)),
+            pressed_button: Some(MouseButton::Left),
+            modifiers: Modifiers::none(),
         });
         cx.simulate_event(MouseUpEvent {
             button: MouseButton::Left,

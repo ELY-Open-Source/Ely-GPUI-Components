@@ -1,7 +1,7 @@
 use gpui::{
-    Bounds, Context, IntoElement, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent,
-    ParentElement, Pixels, Point, Render, Styled, TestAppContext, VisualTestContext, Window, div,
-    point, px,
+    Bounds, Context, IntoElement, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent,
+    MouseUpEvent, ParentElement, Pixels, Point, Render, Styled, TestAppContext, VisualTestContext,
+    Window, div, point, px,
 };
 
 use super::settle;
@@ -54,6 +54,12 @@ fn press(cx: &mut VisualTestContext, at: Point<Pixels>, count: usize) {
         modifiers: Modifiers::none(),
         click_count: count,
         first_mouse: false,
+    });
+    // A hand's tremor inside the pressed glyph is no drag.
+    cx.simulate_event(MouseMoveEvent {
+        position: at + point(px(0.5), px(0.5)),
+        pressed_button: Some(MouseButton::Left),
+        modifiers: Modifiers::none(),
     });
     cx.simulate_event(MouseUpEvent {
         button: MouseButton::Left,

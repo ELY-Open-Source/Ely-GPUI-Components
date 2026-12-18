@@ -8,7 +8,7 @@ use gpui::{
 use crate::{
     DiffLayout, DiffViewer, diff,
     rows::{Shown, ShownOptions, shown},
-    theme::Theme,
+    theme::{ActiveTheme as _, Theme},
 };
 
 const ENDED: &str = "fn main() {\n    greet();\n}\n";
@@ -33,6 +33,7 @@ struct Display {
     ratio: f32,
     gutter_strip: bool,
     pickable: bool,
+    selected: Vec<crate::rows::Place>,
     notes: Option<bool>,
     controls: Option<bool>,
     headers: Option<bool>,
@@ -48,6 +49,7 @@ impl Display {
             ratio: 0.5,
             gutter_strip: false,
             pickable: false,
+            selected: Vec::new(),
             notes: None,
             controls: None,
             headers: None,
@@ -72,6 +74,7 @@ impl Render for Display {
                 })
                 .gutter_strip(self.gutter_strip)
                 .when(self.pickable, |viewer| viewer.on_line(|_, _, _, _| {}))
+                .selected(self.selected.iter().copied())
                 .when_some(self.notes, DiffViewer::no_newline_note)
                 .when_some(self.controls, DiffViewer::fold_controls)
                 .when_some(self.headers, DiffViewer::hunk_headers)
@@ -582,6 +585,42 @@ fn split_line_backgrounds_touch_down_the_rows(cx: &mut TestAppContext) {
             }
         }
     }
+}
+
+#[gpui::test]
+fn selected_split_lines_wash_in_the_selection_alone_down_the_rows(cx: &mut TestAppContext) {
+    let mut display = Display::new("a\nb\nc\n".to_owned(), "x\ny\nz\n".to_owned());
+    display.layout = DiffLayout::Split;
+    display.pickable = true;
+    display.selected = (0..4)
+        .flat_map(|at| (0..8).map(move |line| (at, line)))
+        .collect();
+    let (_view, cx) = start(cx, display);
+    settle(cx);
+    let (selection, removed) = cx.update(|_, cx| {
+        let colors = &cx.theme().colors;
+        (colors.selection, colors.danger.opacity(0.08))
+    });
+    let (scale, quads) = cx.update(|window, _| (window.scale_factor(), window.painted_quads()));
+    let middle = px(380.0).scale(scale);
+    let left = |color| -> Vec<_> {
+        let mut found: Vec<_> = (quads.iter())
+            .filter(|quad| quad.background.as_solid() == Some(color))
+            .filter(|quad| quad.bounds.center().x < middle)
+            .map(|quad| quad.bounds)
+            .collect();
+        found.sort_by(|a, b| a.origin.y.0.total_cmp(&b.origin.y.0));
+        found
+    };
+    let picked = left(selection);
+    assert!(picked.len() >= 3, "{picked:?}");
+    for pair in picked.windows(2) {
+        assert!(
+            pair[1].origin.y <= pair[0].origin.y + pair[0].size.height,
+            "selected rows leave a gap: {pair:?}"
+        );
+    }
+    assert!(left(removed).is_empty(), "a picked line drops its own wash");
 }
 
 #[gpui::test]

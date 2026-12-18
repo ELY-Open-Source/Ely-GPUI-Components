@@ -13,6 +13,7 @@ mod place;
 mod point;
 mod span;
 mod tables;
+mod task;
 #[cfg(all(test, feature = "test-support"))]
 mod tests;
 mod visual;
@@ -155,6 +156,8 @@ pub struct MarkdownDocument {
     pressed: u64,
     on_link: Option<OnLink>,
     on_heading: Option<OnHeading>,
+    /// Preview's task flips to undo, then to redo.
+    flips: task::Flips,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -232,6 +235,7 @@ impl MarkdownDocument {
             pointing: false,
             pressed: 0,
             on_link: None,
+            flips: task::Flips::default(),
             on_heading: Some(on_heading),
             _subscriptions: subscriptions,
         };

@@ -397,6 +397,7 @@ mod reading;
 mod scroll;
 mod secondary;
 mod span;
+mod tasks;
 mod toc;
 mod tools;
 

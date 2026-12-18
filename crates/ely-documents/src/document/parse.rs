@@ -3,7 +3,7 @@ use std::ops::Range;
 use crate::markdown::mdast;
 
 use crate::{
-    markdown::{file_tree, span},
+    markdown::{file_tree, span, walk},
     tree::{DocumentHeading, Node, Reader},
 };
 
@@ -16,6 +16,8 @@ pub(crate) struct Block {
     pub kind: TargetBlock,
     /// None shows a link definition as written.
     pub nodes: Option<Vec<Node>>,
+    /// The byte inside each task box, in drawing order.
+    pub tasks: Vec<usize>,
 }
 
 /// A file read as blocks and headings.
@@ -49,6 +51,7 @@ pub(crate) fn parsed(text: &str) -> Parsed {
                 range: range.start..range.start + kept,
                 kind: TargetBlock::of(node, text),
                 nodes,
+                tasks: tasks(text, node),
             }
         })
         .collect();
@@ -57,6 +60,39 @@ pub(crate) fn parsed(text: &str) -> Parsed {
         blocks,
         headings: reader.headings,
     }
+}
+
+/// Where each task box in `block` holds its mark; none if one is missing.
+fn tasks(text: &str, block: &mdast::Node) -> Vec<usize> {
+    let mut nodes = Vec::new();
+    walk(block, &mut nodes);
+    let mut out = Vec::new();
+    for node in nodes {
+        let mdast::Node::ListItem(item) = node else {
+            continue;
+        };
+        if item.checked.is_none() {
+            continue;
+        }
+        // The box is the last `[` before the item's text.
+        let kid = item
+            .children
+            .first()
+            .map_or(span(node).end, |kid| span(kid).start);
+        let open = text[span(node).start..kid].rfind('[');
+        let at = open.map(|open| span(node).start + open + 1);
+        match at.filter(|at| text.get(*at + 1..*at + 2) == Some("]")) {
+            Some(at) => out.push(at),
+            None => {
+                log::error!(
+                    "markdown document: a task box at {} has no source",
+                    span(node).start
+                );
+                return Vec::new();
+            }
+        }
+    }
+    out
 }
 
 /// Blocks alike at both ends: `(head, tail)` counts to keep.
@@ -178,6 +214,24 @@ x
 ",
         );
         assert_eq!(alike(&old, &new), (0, 2));
+    }
+
+    #[test]
+    fn each_task_box_holds_its_mark_in_drawing_order() {
+        fn marks(text: &str) -> Vec<Vec<&str>> {
+            let at = |block: &Block| block.tasks.iter().map(|at| &text[at - 1..at + 2]).collect();
+            parsed(text).blocks.iter().map(at).collect()
+        }
+        assert_eq!(
+            marks("- [ ] a\n  - [x] b\n- c\n- [X] d\n"),
+            [["[ ]", "[x]", "[X]"]]
+        );
+        assert_eq!(marks("1. [x] a\n\n2. [ ] b\n"), [["[x]", "[ ]"]]);
+        assert_eq!(marks("> - [ ] a\n>   1) [x] b\r\n"), [["[ ]", "[x]"]]);
+        assert_eq!(marks("- [ ]\tlink [x](u)\n"), [["[ ]"]]);
+        assert_eq!(marks("1.\n   [x] a\n"), [["[x]"]], "below its marker");
+        let none: [[&str; 0]; 1] = [[]];
+        assert_eq!(marks("- [y] a\n"), none);
     }
 
     #[test]

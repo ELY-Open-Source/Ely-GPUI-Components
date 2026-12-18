@@ -1,7 +1,8 @@
 use gpui::{Context, IntoElement, Render, TestAppContext, Window, div, prelude::*, px, rems};
 
-use super::{HEAVY, MarkdownRenderer, Style, highlight};
+use super::{HEAVY, MarkdownRenderer, Style, blocks::task_name, highlight};
 use crate::theme::{ActiveTheme, TextSize, Theme};
+use crate::tree::Node;
 
 /// `source` drawn in a 400-point column.
 struct Page(&'static str);
@@ -22,6 +23,18 @@ fn a_rule_draws_a_line_two_pixels_high(cx: &mut TestAppContext) {
     let rule = cx.debug_bounds("markdown-rule").expect("the rule is drawn");
     assert_eq!(rule.size.height, px(2.0), "{rule:?}");
     assert!(rule.size.width > px(300.0), "{rule:?}");
+}
+
+#[gpui::test]
+fn a_renderer_draws_task_boxes_no_press_flips(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    let (_, cx) = cx.add_window_view(|_, _| Page("- [ ] a\n- [x] b\n"));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("markdown-task-0").is_some());
+    assert!(
+        cx.debug_bounds("markdown-task-box-0").is_none(),
+        "no owner, no press"
+    );
 }
 
 #[gpui::test]
@@ -204,4 +217,23 @@ fn a_footnotes_task_box_matches_its_smaller_text(cx: &mut TestAppContext) {
         bullet.bottom() + gap + line / 2.0,
         "{task:?}"
     );
+}
+
+#[test]
+fn a_task_box_is_named_by_its_text_or_its_picture() {
+    let picture = Node::Image {
+        alt: "部署图".into(),
+        url: "diagram.png".into(),
+        link: None,
+        at: 6,
+    };
+    assert_eq!(task_name(&[picture], false), "部署图");
+    let empty = Node::Image {
+        alt: " ".into(),
+        url: "a.png".into(),
+        link: None,
+        at: 6,
+    };
+    assert_eq!(task_name(&[empty], true), "[x]");
+    assert_eq!(task_name(&[], false), "[ ]");
 }

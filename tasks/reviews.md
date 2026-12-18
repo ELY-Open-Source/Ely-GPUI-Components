@@ -723,3 +723,12 @@ Issues #62 and #63 (Raiden-MeixElysia), both on what #57 and #58 brought in. Rev
 CI run 50192975811 on c53b7384: the macOS gate died with SIGSEGV in ely-editor's tests, on the first run and the rerun. Reviewed as the working tree over c53b7384.
 
 - Round 1: the five tests of `tests/restyle.rs` quit through the window's own context, which `quit` frees before it reads it; they quit through the app's context, no assertion changed, and no other test calls `quit` on a window's context. PASS.
+
+## T121–T125, 2026-12-18
+
+PRs #64, #65 and #67 (icefery), merged locally; issues #66 and #68 (Raiden-MeixElysia), from their patches. Reviewed as the working tree over 02a6776c.
+
+- Round 1: T121 PASS. FAIL: T122, a selected split row kept a seam and a second color; T123, a move within the pressed glyph after a double click cut the selection back; T124, a break split a relation from its scripts; T125, a box written with a tab did not flip, Preview had no undo for a flip, and a box was not named by its item's picture.
+- Round 2: a picked split line washes in the selection color alone, its rows touching; a multi-click holds until the pointer leaves the pressed glyph; a pending cut waits for a relation's scripts; tabs flip, Preview undoes its own flips, a picture's alt names the box. T121–T123 PASS. FAIL: T124, Unicode scripts and a command's braced arguments were still cut; T125, Preview's undo, which matched the text, took back a host edit that left the same text, and a press on an empty stack cleared the other way.
+- Round 3, the last: Unicode scripts and braced arguments stay with the relation; Preview's flips are kept against the document's change count; an empty stack returns. FAIL: T124, `ᵢ` (in RaTeX's table, not in the range) and `\mathrm n` were still cut; T125, after two flips the first undo moved the count and the second found it stale.
+- After round 3, not reviewed: a Unicode script is any RaTeX maps, read from `ratex_parser::unicode_sup_sub`; a relation whose script is a command keeps no cut, its arguments unknown here; Preview counts its flips to undo and redo against one change count, which each step moves on. Each change has a test that failed before it.

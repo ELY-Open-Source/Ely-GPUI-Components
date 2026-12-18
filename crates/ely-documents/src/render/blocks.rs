@@ -1,6 +1,6 @@
 use gpui::{
-    AnyElement, App, FontWeight, IntoElement, MouseButton, ParentElement, Role, Styled, StyledText,
-    div, prelude::*, svg,
+    AnyElement, App, Div, FontWeight, IntoElement, MouseButton, ParentElement, Role, SharedString,
+    Styled, StyledText, Toggled, div, prelude::*, svg,
 };
 
 use super::{Draw, LINE, point::point_lines};
@@ -34,11 +34,8 @@ impl Draw<'_> {
             .children(items.iter().enumerate().map(|(ix, (task, body))| {
                 let marker: AnyElement = match (task, start) {
                     // As tall as the text, centred on its first line.
-                    (Some(done), _) => div()
-                        .h(text * LINE)
-                        .flex()
-                        .items_center()
-                        .child(
+                    (Some(done), _) => self.task_box(
+                        div().h(text * LINE).flex().items_center().child(
                             svg()
                                 .debug_selector(move || format!("markdown-task-{ix}"))
                                 .data(
@@ -56,8 +53,11 @@ impl Draw<'_> {
                                 } else {
                                     colors.fg_subtle
                                 }),
-                        )
-                        .into_any_element(),
+                        ),
+                        *done,
+                        body,
+                        cx,
+                    ),
                     (None, Some(first)) => div()
                         .text_color(colors.fg_muted)
                         .child(format!("{}.", first + ix as u64))
@@ -108,6 +108,37 @@ impl Draw<'_> {
             .into_any_element();
         self.lists.set(depth);
         list
+    }
+
+    /// A task's box; with the owner's hook, a press or Enter flips it.
+    fn task_box(&self, mark: Div, done: bool, body: &[Node], cx: &App) -> AnyElement {
+        let n = self.tasks.get();
+        self.tasks.set(n + 1);
+        let Some(flip) = self.hooks.on_task.clone() else {
+            return mark.into_any_element();
+        };
+        let name = task_name(body, done);
+        let theme = cx.theme();
+        let hover = theme.colors.hover;
+        mark.id(self.key("task"))
+            .debug_selector(move || format!("markdown-task-box-{n}"))
+            .role(Role::CheckBox)
+            .aria_toggled(if done { Toggled::True } else { Toggled::False })
+            .aria_label(name)
+            .tab_index(0)
+            .border_1()
+            .border_color(gpui::transparent_black())
+            .focus_ring(cx)
+            .rounded(theme.radius(Radius::Sm))
+            .cursor_pointer()
+            .hover(move |mark| mark.bg(hover))
+            // Kept from the block, which would open as source.
+            .on_mouse_down(MouseButton::Left, |_, window, cx| {
+                window.prevent_default();
+                cx.stop_propagation();
+            })
+            .on_click(move |_, window, cx| flip(n, window, cx))
+            .into_any_element()
     }
 
     /// A GitHub alert: a colored rule, icon, title and body.
@@ -225,4 +256,18 @@ impl Draw<'_> {
             (false, false),
         )
     }
+}
+
+/// A task box's name: its item's first text or picture, else its mark.
+pub(super) fn task_name(body: &[Node], done: bool) -> SharedString {
+    let text = body.iter().find_map(|node| {
+        let text = match node {
+            Node::Paragraph(inline) | Node::Heading(_, inline) => inline.text.trim(),
+            Node::Image { alt, .. } => alt.trim(),
+            _ => return None,
+        };
+        (!text.is_empty()).then(|| text.to_owned())
+    });
+    text.unwrap_or_else(|| if done { "[x]" } else { "[ ]" }.to_owned())
+        .into()
 }

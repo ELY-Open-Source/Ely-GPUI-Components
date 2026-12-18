@@ -117,19 +117,24 @@ impl MarkdownDocument {
         if self.mode == MarkdownMode::Preview {
             return false;
         }
+        self.replaced(edits, cx);
+        true
+    }
+
+    /// `edits` as one undo step, in any mode.
+    pub(super) fn replaced(&mut self, edits: Vec<(Range<usize>, String)>, cx: &mut Context<Self>) {
         let edits = self.beside_open(edits, cx);
         let text = self.editor.read(cx).text();
         if edits
             .iter()
             .all(|(range, with)| text[range.clone()] == *with)
         {
-            return true;
+            return;
         }
         log::info!("markdown document: {} replaced", edits.len());
         // Its own change: an open block outlives it.
         self.writes += 1;
         self.editor.update(cx, |editor, cx| editor.edit(edits, cx));
-        true
     }
 
     /// `edits` of the text as read, in the editor's bytes.

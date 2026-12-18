@@ -325,15 +325,17 @@ impl RenderOnce for DiffViewer {
                         .when(gutter_strip, |gutter| gutter.pl_2().bg(colors.sunken))
                         .debug_selector(move || format!("diff-gutter-{at}"))
                 };
-                // Changed lines toggle when the owner picks lines.
+                // Changed lines toggle when the owner picks lines; a split row washes them behind.
                 let pick = |element: gpui::Div,
                             own: ElementId,
                             place: Place,
                             line: &DiffLine,
+                            washed: bool,
                             cx: &App|
                  -> gpui::Stateful<gpui::Div> {
                     let picked = selected.contains(&place);
-                    let element = element.when(picked, |element| element.bg(colors.selection));
+                    let element =
+                        element.when(picked && washed, |element| element.bg(colors.selection));
                     match (&on_line, line.kind) {
                         (Some(on_line), LineKind::Added | LineKind::Removed) => {
                             let on_line = on_line.clone();
@@ -535,7 +537,7 @@ impl RenderOnce for DiffViewer {
                         .children(noted.then(|| note(at.to_string())));
                     match line {
                         Some((place, line)) => {
-                            pick(element, own, *place, line, cx).into_any_element()
+                            pick(element, own, *place, line, false, cx).into_any_element()
                         }
                         None => element.id(own).into_any_element(),
                     }
@@ -638,7 +640,7 @@ impl RenderOnce for DiffViewer {
                                     .when(gutter_strip, |row| row.pl_0())
                                     .gap_2()
                                     .when_some(wash, |row, wash| row.bg(wash));
-                                pick(row, ElementId::from(ix), *place, line, cx)
+                                pick(row, ElementId::from(ix), *place, line, true, cx)
                                     .child(
                                         gutter(ix.to_string(), false)
                                             .child(number(line.old))
@@ -698,6 +700,9 @@ impl RenderOnce for DiffViewer {
                                     .as_ref()
                                     .and_then(|(_, line)| fold_target(line.old, None));
                                 let pair_wash = |line: Option<&(Place, DiffLine)>| match line {
+                                    Some((place, _)) if selected.contains(place) => {
+                                        Some(colors.selection)
+                                    }
                                     Some((_, line)) => washes(line.kind, &colors).0,
                                     None => Some(colors.hover.opacity(0.5)),
                                 };
