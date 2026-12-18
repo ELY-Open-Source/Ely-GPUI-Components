@@ -5,7 +5,7 @@ mod options;
 
 use ely_editor::fold_marker;
 use gpui::{
-    AnyElement, App, DragMoveEvent, ElementId, FontWeight, InteractiveElement, IntoElement,
+    AnyElement, App, DragMoveEvent, ElementId, FontWeight, Hsla, InteractiveElement, IntoElement,
     MouseButton, ParentElement, Pixels, RenderOnce, Role, SharedString, StatefulInteractiveElement,
     Styled, Window, canvas, div, font, prelude::*, px, relative, transparent_black, uniform_list,
 };
@@ -479,10 +479,6 @@ impl RenderOnce for DiffViewer {
                             fold: Option<(DiffSide, usize, bool)>,
                             cx: &App|
                  -> AnyElement {
-                    let (wash, _) = line.map_or(
-                        ((!noted).then_some(colors.hover.opacity(0.5)), colors.hover),
-                        |(_, line)| washes(line.kind, &colors),
-                    );
                     let own = ElementId::from(SharedString::from(at.to_string()));
                     let nested = on_line.is_some()
                         && line.is_some_and(|(_, line)| line.kind != LineKind::Same);
@@ -499,7 +495,6 @@ impl RenderOnce for DiffViewer {
                         .items_center()
                         .gap_2()
                         .when(!gutter_strip, |side| side.overflow_hidden())
-                        .when_some(wash, |side, wash| side.bg(wash))
                         .child(
                             gutter(at.to_string(), nested)
                                 .child(number(shown))
@@ -546,6 +541,36 @@ impl RenderOnce for DiffViewer {
                     }
                 };
                 let divider = |ix: usize| split::divider_gap(&id, ix, divider_width);
+                // Split washes sit behind both sides and bleed into the row's 1px border so colored rows touch.
+                let pair_background =
+                    |ix: usize, left_wash: Option<Hsla>, right_wash: Option<Hsla>| -> AnyElement {
+                        let left_selector = format!("diff-wash-left-{ix}");
+                        let right_selector = format!("diff-wash-right-{ix}");
+                        div()
+                            .absolute()
+                            .inset_0()
+                            .top(-hairline)
+                            .bottom(-hairline)
+                            .flex()
+                            .child(
+                                div()
+                                    .debug_selector(move || left_selector)
+                                    .flex_grow(split_ratio)
+                                    .flex_shrink_1()
+                                    .flex_basis(relative(0.))
+                                    .when_some(left_wash, |side, wash| side.bg(wash)),
+                            )
+                            .child(div().flex_none().w(divider_width))
+                            .child(
+                                div()
+                                    .debug_selector(move || right_selector)
+                                    .flex_grow(1.0 - split_ratio)
+                                    .flex_shrink_1()
+                                    .flex_basis(relative(0.))
+                                    .when_some(right_wash, |side, wash| side.bg(wash)),
+                            )
+                            .into_any_element()
+                    };
                 let divide = || -> AnyElement {
                     let split_bounds = measure_bounds.clone();
                     canvas(
@@ -672,6 +697,10 @@ impl RenderOnce for DiffViewer {
                                 let left_fold = left
                                     .as_ref()
                                     .and_then(|(_, line)| fold_target(line.old, None));
+                                let pair_wash = |line: Option<&(Place, DiffLine)>| match line {
+                                    Some((_, line)) => washes(line.kind, &colors).0,
+                                    None => Some(colors.hover.opacity(0.5)),
+                                };
                                 row.id(ix)
                                     .when(gutter_strip, |row| row.pl_0())
                                     .child(
@@ -681,6 +710,11 @@ impl RenderOnce for DiffViewer {
                                             .flex_1()
                                             .min_w_0()
                                             .flex()
+                                            .child(pair_background(
+                                                ix,
+                                                pair_wash(left.as_ref()),
+                                                pair_wash(right.as_ref()),
+                                            ))
                                             .child(side(
                                                 left.as_ref(),
                                                 old,
@@ -720,6 +754,11 @@ impl RenderOnce for DiffViewer {
                                         .flex_1()
                                         .min_w_0()
                                         .flex()
+                                        .child(pair_background(
+                                            ix,
+                                            (!*old).then_some(colors.hover.opacity(0.5)),
+                                            (!*new).then_some(colors.hover.opacity(0.5)),
+                                        ))
                                         .child(side(
                                             None,
                                             None,

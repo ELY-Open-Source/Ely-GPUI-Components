@@ -556,6 +556,35 @@ fn the_splitter_takes_keys_after_its_first_row_scrolls_away(cx: &mut TestAppCont
 }
 
 #[gpui::test]
+fn split_line_backgrounds_touch_down_the_rows(cx: &mut TestAppContext) {
+    for (gutter_strip, pickable) in [(false, false), (false, true), (true, false), (true, true)] {
+        let mut display = Display::new("a\nb\nc\n".to_owned(), "x\ny\nz\n".to_owned());
+        display.layout = DiffLayout::Split;
+        display.gutter_strip = gutter_strip;
+        display.pickable = pickable;
+        let (_view, cx) = start(cx, display);
+        settle(cx);
+        for side in ["left", "right"] {
+            let mut sides: Vec<_> = (0..20)
+                .filter_map(|ix| {
+                    let selector: &'static str =
+                        Box::leak(format!("diff-wash-{side}-{ix}").into_boxed_str());
+                    cx.debug_bounds(selector)
+                })
+                .collect();
+            sides.sort_by_key(|bounds| bounds.origin.y);
+            assert!(sides.len() >= 2, "{side}: {sides:?}");
+            for pair in sides.windows(2) {
+                assert!(
+                    pair[1].origin.y <= pair[0].origin.y + pair[0].size.height,
+                    "{side} sides leave a gap: {pair:?}"
+                );
+            }
+        }
+    }
+}
+
+#[gpui::test]
 fn pickable_split_lines_keep_their_gutter_strip_unbroken(cx: &mut TestAppContext) {
     let mut display = Display::new("a\nb\nc\nd\n".to_owned(), "a\nx\ny\nd\n".to_owned());
     display.layout = DiffLayout::Split;
