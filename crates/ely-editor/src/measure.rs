@@ -364,8 +364,9 @@ impl CodeEditor {
             .extent
             .as_ref()
             .map_or(Pixels::ZERO, |extent| extent.width);
-        self.metrics.advance * (self.gutter_columns() + 1) as f32
+        self.metrics.advance * self.gutter_columns() as f32
             + self.column_total()
+            + self.gutter_inset()
             + width
             + self.metrics.advance * 4.0
     }
@@ -428,17 +429,18 @@ impl CodeEditor {
         if !wrap && self.reveal_x && bounds.size.width > Pixels::ZERO && advance > Pixels::ZERO {
             let (line, column) = self.buffer.point(self.primary().head);
             let (shown, measured) = self.measured(line, window, cx);
+            let inset = self.gutter_inset();
             let column = shown.column(self.row_text(line), column.min(self.row_text(line).len()));
-            let left = advance + measured.x(column);
-            let right = advance + measured.x(column + 1);
+            let left = inset + measured.x(column);
+            let right = inset + measured.x(column + 1);
             let viewport =
                 bounds.size.width - advance * self.gutter_columns() as f32 - self.column_total();
             let margin = advance * 3.0;
             if right + offset.x > viewport - margin {
                 offset.x = viewport - margin - right;
             }
-            if left + offset.x < advance {
-                offset.x = advance - left;
+            if left + offset.x < inset {
+                offset.x = inset - left;
             }
             offset.x = offset.x.clamp(-max, Pixels::ZERO);
             self.reveal_x = false;
@@ -452,8 +454,9 @@ impl CodeEditor {
             cx.notify();
         }
         self.metrics.left = bounds.origin.x
-            + advance * (self.gutter_columns() + 1) as f32
+            + advance * self.gutter_columns() as f32
             + self.column_total()
+            + self.gutter_inset()
             + offset.x;
         changed
     }
@@ -465,8 +468,9 @@ impl CodeEditor {
             false => {
                 let handle = self.scroll_handle();
                 handle.bounds().origin.x
-                    + self.metrics.advance * (self.gutter_columns() + 1) as f32
+                    + self.metrics.advance * self.gutter_columns() as f32
                     + self.column_total()
+                    + self.gutter_inset()
                     + handle.offset().x
             }
         }

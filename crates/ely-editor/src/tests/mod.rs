@@ -361,6 +361,100 @@ fn gutter_strip_is_opt_in(cx: &mut TestAppContext) {
         cx.add_window_view(|window, cx| CodeEditor::new("a\nb", window, cx).gutter_strip(true));
     cx.run_until_parked();
     assert!(striped.read_with(cx, |editor, _| editor.options.gutter_strip));
+    assert_eq!(
+        striped.read_with(cx, |editor, _| editor.gutter_columns()),
+        9
+    );
+}
+
+#[gpui::test]
+fn a_gutter_strip_pads_both_edges(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    let (editor, cx) =
+        cx.add_window_view(|window, cx| CodeEditor::new("a\nb", window, cx).gutter_strip(true));
+    editor.update(cx, |editor, cx| editor.set_read_only(true, cx));
+    cx.run_until_parked();
+    let advance = editor.read_with(cx, |editor, _| editor.frame.advance);
+    let columns = editor.read_with(cx, |editor, _| editor.gutter_columns());
+    let gutter = cx.debug_bounds("editor-gutter-0").expect("gutter draws");
+    let number = cx.debug_bounds("editor-number-0-1").expect("number draws");
+    let left_gap = f32::from(number.origin.x - gutter.origin.x);
+    let expected_width = f32::from(advance * columns as f32);
+    assert!(
+        (left_gap - f32::from(advance * 3.0)).abs() <= 1.0,
+        "{left_gap}"
+    );
+    assert!((f32::from(gutter.size.width) - expected_width).abs() <= 1.0);
+}
+
+#[gpui::test]
+fn adaptive_gutter_is_opt_in(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    let (fixed, cx) = cx.add_window_view(|window, cx| {
+        CodeEditor::new("a\nb", window, cx)
+            .gutter_strip(true)
+            .read_only()
+    });
+    let (adaptive, cx) = cx.add_window_view(|window, cx| {
+        CodeEditor::new("a\nb", window, cx)
+            .gutter_strip(true)
+            .adaptive_gutter(true)
+            .read_only()
+    });
+    let (plain, cx) = cx.add_window_view(|window, cx| {
+        CodeEditor::new("a\nb", window, cx)
+            .adaptive_gutter(true)
+            .read_only()
+    });
+    cx.run_until_parked();
+    assert_eq!(fixed.read_with(cx, |editor, _| editor.gutter_columns()), 9);
+    assert_eq!(
+        adaptive.read_with(cx, |editor, _| editor.gutter_columns()),
+        6
+    );
+    assert_eq!(plain.read_with(cx, |editor, _| editor.gutter_columns()), 4);
+}
+
+#[gpui::test]
+fn adaptive_gutter_drops_empty_slots_and_keeps_padding(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    let (editor, cx) = cx.add_window_view(|window, cx| {
+        CodeEditor::new("a\nb", window, cx)
+            .gutter_strip(true)
+            .adaptive_gutter(true)
+    });
+    cx.run_until_parked();
+    assert_eq!(editor.read_with(cx, |editor, _| editor.gutter_columns()), 8);
+    editor.update(cx, |editor, cx| editor.set_read_only(true, cx));
+    cx.run_until_parked();
+    assert_eq!(editor.read_with(cx, |editor, _| editor.gutter_columns()), 6);
+    let advance = editor.read_with(cx, |editor, _| editor.frame.advance);
+    let gutter = cx.debug_bounds("editor-gutter-0").expect("gutter draws");
+    let number = cx.debug_bounds("editor-number-0-1").expect("number draws");
+    let left_gap = f32::from(number.origin.x - gutter.origin.x);
+    assert!((left_gap - f32::from(advance)).abs() <= 1.0, "{left_gap}");
+    assert!((f32::from(gutter.size.width) - f32::from(advance * 6.0)).abs() <= 1.0);
+    editor.update(cx, |editor, cx| editor.toggle_breakpoint(0, cx));
+    cx.run_until_parked();
+    assert_eq!(editor.read_with(cx, |editor, _| editor.gutter_columns()), 8);
+}
+
+#[gpui::test]
+fn a_gutter_strip_meets_the_code(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    let (plain, cx) = editor("a", cx);
+    let advance = plain.read_with(cx, |editor, _| editor.frame.advance);
+    assert_eq!(
+        plain.read_with(cx, |editor, _| editor.gutter_inset()),
+        advance
+    );
+    let (striped, cx) =
+        cx.add_window_view(|window, cx| CodeEditor::new("a", window, cx).gutter_strip(true));
+    cx.run_until_parked();
+    assert_eq!(
+        striped.read_with(cx, |editor, _| editor.gutter_inset()),
+        px(0.0)
+    );
 }
 
 #[gpui::test]

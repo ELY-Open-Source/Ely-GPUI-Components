@@ -133,7 +133,7 @@ impl CodeEditor {
                 )
                 .child(match self.frame.wrap {
                     true => div()
-                        .pl(self.frame.advance)
+                        .pl(self.gutter_inset())
                         .line_height(self.frame.line)
                         .whitespace_nowrap()
                         .text_color(colors.syntax.variable)
@@ -141,7 +141,7 @@ impl CodeEditor {
                     false => div().flex_1().min_w_0().overflow_hidden().child(
                         div()
                             .relative()
-                            .left(self.frame.advance + self.scroll_handle().offset().x)
+                            .left(self.gutter_inset() + self.scroll_handle().offset().x)
                             .w(self.content_width())
                             .line_height(self.frame.line)
                             .whitespace_nowrap()
@@ -331,7 +331,12 @@ impl CodeEditor {
 
     /// Where wrapped text stops: the rows' width less the gutter, the text's inset and a caret's room.
     pub(crate) fn wrap_width(&self, advance: Pixels) -> Pixels {
-        self.width - advance * (self.gutter_columns() + 2) as f32 - self.column_total()
+        let inset = if self.options.gutter_strip {
+            Pixels::ZERO
+        } else {
+            advance
+        };
+        self.width - advance * self.gutter_columns() as f32 - self.column_total() - inset - advance
     }
 
     /// Keeps the caret's line mid-view.

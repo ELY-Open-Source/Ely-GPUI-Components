@@ -355,6 +355,8 @@ pub fn changes(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
             .language("Rust")
             .read_only()
             .read_only_notice(false)
+            .gutter_strip(true)
+            .adaptive_gutter(true)
     });
     let open = editor.read(cx).chat_line().is_some();
     let chat_editor = editor.clone();
@@ -374,7 +376,7 @@ pub fn changes(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
     });
     section(
         "InlineDiff / GhostText / InlineChat / ReadOnlyBanner / VimModeIndicator",
-        "A changed line under the one it replaced; a suggestion in grey that Tab takes; a prompt between lines; a banner over code that cannot change here, and a preview that leaves the banner out; and the mode of a modal editor.",
+        "A changed line under the one it replaced; a suggestion in grey that Tab takes; a prompt between lines; a banner over code that cannot change here, and a preview that leaves the banner out and fits its gutter to the marks it has; and the mode of a modal editor.",
         cx,
     )
     .child(row().child(toggle))

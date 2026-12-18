@@ -23,9 +23,41 @@ pub(crate) enum Cell {
 impl CodeEditor {
     /// Columns the gutter spans: a slot for a breakpoint or a problem, the number, a fold chevron and the git bar.
     pub(crate) fn gutter_columns(&self) -> usize {
+        let breakpoint = if self.shows_breakpoint_slot() { 2 } else { 0 };
+        let bar = usize::from(self.shows_gutter_bar());
+        let content = breakpoint + self.digits() + 2 + bar;
+        if self.options.gutter_strip {
+            return content + 2;
+        }
+        if self.options.adaptive_gutter {
+            return content;
+        }
         match self.options.numbers {
             LineNumbers::Hidden => 5,
             _ => self.digits() + 6,
+        }
+    }
+
+    fn shows_breakpoint_slot(&self) -> bool {
+        !self.options.adaptive_gutter
+            || !self.options.read_only
+            || !self.marks.breakpoints.is_empty()
+            || !self.marks.diagnostics.is_empty()
+    }
+
+    fn shows_gutter_bar(&self) -> bool {
+        !self.options.adaptive_gutter
+            || !self.marks.git.is_empty()
+            || self.marks.hunks.iter().any(|hunk| hunk.added > 0)
+            || !self.marks.bars.is_empty()
+    }
+
+    /// The code's left inset; a gutter strip meets the code directly.
+    pub(crate) fn gutter_inset(&self) -> Pixels {
+        if self.options.gutter_strip {
+            Pixels::ZERO
+        } else {
+            self.frame.advance
         }
     }
 
@@ -105,6 +137,10 @@ impl CodeEditor {
         let colors = theme.colors.clone();
         let advance = self.frame.advance;
         let digits = self.digits();
+        let strip = self.options.gutter_strip;
+        let breakpoint_columns = if self.shows_breakpoint_slot() { 2 } else { 0 };
+        let show_bar = self.shows_gutter_bar();
+        let padding = if strip { advance } else { Pixels::ZERO };
         let frame = || {
             div()
                 .flex_none()
@@ -158,18 +194,36 @@ impl CodeEditor {
             Some(shell) => base.child(shell),
             None => base,
         };
+        let content = || {
+            div()
+                .flex_none()
+                .h_full()
+                .flex()
+                .items_center()
+                .when(strip, |content| {
+                    content
+                        .w(advance * self.gutter_columns() as f32)
+                        .pl(padding)
+                        .pr(padding)
+                })
+        };
         let line = match cell {
             Cell::Line(line) => line,
             Cell::Removed => {
+                let mut removed = content();
+                if breakpoint_columns > 0 {
+                    removed = removed.child(frame().w(advance * 2.0));
+                }
                 return base
                     .bg(colors.danger.opacity(0.08))
-                    .child(frame().w(advance * 2.0))
                     .child(
-                        div()
-                            .w(advance * digits.max(1) as f32)
-                            .text_right()
-                            .text_color(colors.danger)
-                            .child("−"),
+                        removed.child(
+                            div()
+                                .w(advance * digits.max(1) as f32)
+                                .text_right()
+                                .text_color(colors.danger)
+                                .child("−"),
+                        ),
                     )
                     .into_any_element();
             }
@@ -197,49 +251,69 @@ impl CodeEditor {
         let git = self.git_color(line, cx).or_else(|| self.bar(line));
         let number = self.number(line);
         let shown = number.clone();
-        base.child(
-            frame()
-                .id(("breakpoint", line))
-                .w(advance * 2.0)
-                .cursor_pointer()
-                .on_mouse_down(MouseButton::Left, move |_, window, cx| {
-                    window.prevent_default();
-                    entity.update(cx, |editor, cx| editor.toggle_breakpoint(line, cx));
-                })
-                .child(slot),
-        )
-        .when(digits > 0, |gutter| {
+        let mut gutter = content();
+        if breakpoint_columns > 0 {
+            gutter = gutter.child(
+                frame()
+                    .id(("breakpoint", line))
+                    .w(advance * 2.0)
+                    .cursor_pointer()
+                    .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                        window.prevent_default();
+                        entity.update(cx, |editor, cx| editor.toggle_breakpoint(line, cx));
+                    })
+                    .child(slot),
+            );
+        }
+        let gutter = gutter
+            .when(digits > 0, |gutter| {
+                gutter.child(
+                    div()
+                        .debug_selector(move || format!("editor-number-{row}-{shown}"))
+                        .w(advance * digits as f32)
+                        .text_right()
+                        // Snapped to device pixels, the box can run short.
+                        .whitespace_nowrap()
+                        .when(current, |number| number.text_color(colors.fg))
+                        .child(number),
+                )
+            })
+            .child(
+                frame()
+                    .id(("chevron", line))
+                    .w(advance * 2.0)
+                    .when(opens, |slot| {
+                        slot.cursor_pointer().on_mouse_down(
+                            MouseButton::Left,
+                            move |_, window, cx| {
+                                window.prevent_default();
+                                toggle.update(cx, |editor, cx| editor.toggle_fold(line, cx));
+                            },
+                        )
+                    })
+                    .children(chevron),
+            );
+        let gutter = if strip || self.options.adaptive_gutter {
+            gutter.when(show_bar, |gutter| {
+                gutter.child(
+                    div()
+                        .flex_none()
+                        .w(advance)
+                        .h_full()
+                        .when_some(git, |bar, color| {
+                            bar.child(div().w_0p5().h_full().bg(color))
+                        }),
+                )
+            })
+        } else {
             gutter.child(
                 div()
-                    .debug_selector(move || format!("editor-number-{row}-{shown}"))
-                    .w(advance * digits as f32)
-                    .text_right()
-                    // Snapped to device pixels, the box can run short.
-                    .whitespace_nowrap()
-                    .when(current, |number| number.text_color(colors.fg))
-                    .child(number),
+                    .flex_none()
+                    .w_0p5()
+                    .h_full()
+                    .when_some(git, |bar, color| bar.bg(color)),
             )
-        })
-        .child(
-            frame()
-                .id(("chevron", line))
-                .w(advance * 2.0)
-                .when(opens, |slot| {
-                    slot.cursor_pointer()
-                        .on_mouse_down(MouseButton::Left, move |_, window, cx| {
-                            window.prevent_default();
-                            toggle.update(cx, |editor, cx| editor.toggle_fold(line, cx));
-                        })
-                })
-                .children(chevron),
-        )
-        .child(
-            div()
-                .flex_none()
-                .w_0p5()
-                .h_full()
-                .when_some(git, |bar, color| bar.bg(color)),
-        )
-        .into_any_element()
+        };
+        base.child(gutter).into_any_element()
     }
 }
