@@ -7,6 +7,8 @@ use gpui::{
     TextLayout, UniformListScrollHandle, Window, canvas, div,
 };
 
+use super::{line_end, line_start, word_at};
+
 #[derive(Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
 struct Position {
     row: usize,
@@ -253,10 +255,34 @@ pub fn fragment(
                     Ok(at) | Err(at) => at,
                 };
                 let at = Position { row, byte };
-                if !s.extend_shift || !event.modifiers.shift {
-                    s.anchor = at;
+                let range = match event.click_count {
+                    2 => s
+                        .lines
+                        .get(row)
+                        .and_then(Option::as_ref)
+                        .map(|text| word_at(text, byte)),
+                    3.. => s
+                        .lines
+                        .get(row)
+                        .and_then(Option::as_ref)
+                        .map(|text| line_start(text, byte)..line_end(text, byte)),
+                    _ => None,
+                };
+                if let Some(range) = range {
+                    s.anchor = Position {
+                        row,
+                        byte: range.start,
+                    };
+                    s.head = Position {
+                        row,
+                        byte: range.end,
+                    };
+                } else {
+                    if !s.extend_shift || !event.modifiers.shift {
+                        s.anchor = at;
+                    }
+                    s.head = at;
                 }
-                s.head = at;
                 s.pointer = Some(event.position);
                 s.dragging = true;
                 s.moved = false;

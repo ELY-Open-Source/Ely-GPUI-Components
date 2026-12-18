@@ -3,6 +3,8 @@ use std::{ops::Range, time::Duration};
 use unicode_segmentation::UnicodeSegmentation;
 use web_time::Instant;
 
+pub(crate) use crate::typography::{line_end, line_start, word_at};
+
 pub(crate) fn prev_grapheme(text: &str, offset: usize) -> usize {
     text.grapheme_indices(true)
         .rev()
@@ -34,24 +36,6 @@ pub(crate) fn next_word(text: &str, offset: usize) -> usize {
     words(text)
         .find_map(|(ix, word)| (ix + word.len() > offset).then_some(ix + word.len()))
         .unwrap_or(text.len())
-}
-
-/// The word around `offset`, for double-click selection.
-pub(crate) fn word_at(text: &str, offset: usize) -> Range<usize> {
-    text.split_word_bound_indices()
-        .find(|(ix, word)| *ix <= offset && offset < ix + word.len())
-        .map(|(ix, word)| ix..ix + word.len())
-        .unwrap_or(offset..offset)
-}
-
-pub(crate) fn line_start(text: &str, offset: usize) -> usize {
-    text[..offset].rfind('\n').map_or(0, |ix| ix + 1)
-}
-
-pub(crate) fn line_end(text: &str, offset: usize) -> usize {
-    text[offset..]
-        .find('\n')
-        .map_or(text.len(), |ix| offset + ix)
 }
 
 #[doc(hidden)]

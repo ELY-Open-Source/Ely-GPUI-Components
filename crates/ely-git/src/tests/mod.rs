@@ -14,6 +14,7 @@ mod find;
 mod folds;
 mod no_newline;
 mod picking;
+mod selection;
 use crate::{forms, lists::GitStatus, primitives::FocusNext, theme::Theme};
 
 /// A diff whose first stretch folds, and folds asked open.

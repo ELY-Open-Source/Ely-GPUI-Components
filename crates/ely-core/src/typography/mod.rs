@@ -1,3 +1,4 @@
+mod bounds;
 mod copy;
 mod effects;
 mod emoji;
@@ -14,6 +15,8 @@ mod select;
 #[doc(hidden)]
 pub mod selection;
 mod text;
+
+pub(crate) use bounds::{line_end, line_start, word_at};
 
 pub use copy::CopyableText;
 pub use effects::{GradientText, ShimmerText, Typewriter};
