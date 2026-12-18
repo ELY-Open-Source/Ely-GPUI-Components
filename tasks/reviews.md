@@ -716,6 +716,7 @@ Issues #62 and #63 (Raiden-MeixElysia), both on what #57 and #58 brought in. Rev
 - Round 2: a drawn line whose laid-out width is not the cached one drops the widths after the draw and measures again. FAIL: a ghost's last row, which holds source text, and a pinned header draw the highlighter too and had no such check. Accepted: a line off screen is measured again once it draws.
 - Round 3, the last: ghost rows and pinned headers take the check. FAIL: a header a multi-line ghost splits is pinned whole, while the check read the text before the ghost alone.
 - After round 3, not reviewed: where headers pin, a split header's whole line counts in the range and is checked as it draws; its test fails without it at both split points, one of them with no style change. `tests/restyle.rs` holds five cases with a text system that draws bold wider.
+- Round 4, at the owner's word, at 8b1b4d43: a split header counts whole in the range, and its check and its draw share one source; a settled frame runs the highlighter at most once more per pinned header, three at most. PASS.
 
 ## T120, 2026-12-17
 
