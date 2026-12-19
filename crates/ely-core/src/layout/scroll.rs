@@ -134,6 +134,8 @@ pub struct Scrollbar {
     axis: Axis,
     visibility: ScrollbarVisibility,
     shown: Shown,
+    rounded: bool,
+    inset: bool,
     /// The area whose hover its track holds.
     area: Option<Entity<Activity>>,
     surface: Option<Hsla>,
@@ -148,9 +150,23 @@ impl Scrollbar {
             axis,
             visibility: ScrollbarVisibility::Overflow,
             shown: Shown::Given(1.0),
+            rounded: true,
+            inset: true,
             area: None,
             surface: None,
         }
+    }
+
+    /// Rounds the thumb ends when true; square ends touch each other cleanly when false.
+    pub fn rounded(mut self, rounded: bool) -> Self {
+        self.rounded = rounded;
+        self
+    }
+
+    /// Keeps half a thumb's width of space beside the thumb when true; flush when false.
+    pub fn inset(mut self, inset: bool) -> Self {
+        self.inset = inset;
+        self
     }
 
     /// Keeps `area` shown while the pointer is on the track.
@@ -213,7 +229,16 @@ impl RenderOnce for Scrollbar {
         let theme = cx.theme();
         let rem = window.rem_size();
         let thickness = theme.scrollbar_thickness().to_pixels(rem);
-        let track_width = theme.scrollbar_track().to_pixels(rem);
+        let track_width = if self.inset {
+            theme.scrollbar_track().to_pixels(rem).max(thickness)
+        } else {
+            thickness
+        };
+        let gap = if self.inset {
+            (track_width - thickness) * 0.5
+        } else {
+            Pixels::ZERO
+        };
         let min_thumb = theme.scrollbar_min_thumb().to_pixels(rem);
         let stays = theme.scrollbars_shown;
         let activity = matches!(self.shown, Shown::Auto).then(|| {
@@ -248,7 +273,6 @@ impl RenderOnce for Scrollbar {
             .id("thumb")
             .debug_selector(|| "scrollbar-thumb".into())
             .absolute()
-            .rounded_full()
             .bg(if held { busy } else { idle })
             .hover(|style| style.bg(busy))
             .on_drag(
@@ -263,9 +287,16 @@ impl RenderOnce for Scrollbar {
                     cx.new(|_| EmptyView)
                 },
             )
-            .map(|thumb| match axis {
-                Axis::Vertical => thumb.top(start).left_0().w(thickness).h(length),
-                Axis::Horizontal => thumb.left(start).top_0().h(thickness).w(length),
+            .map(|thumb| {
+                let thumb = if self.rounded {
+                    thumb.rounded_full()
+                } else {
+                    thumb
+                };
+                match axis {
+                    Axis::Vertical => thumb.top(start).right(gap).w(thickness).h(length),
+                    Axis::Horizontal => thumb.left(start).bottom(gap).h(thickness).w(length),
+                }
             });
         let track = div()
             .id(self.id)
@@ -315,18 +346,8 @@ impl RenderOnce for Scrollbar {
                 })
             });
         match axis {
-            Axis::Vertical => track
-                .top_0()
-                .bottom_0()
-                .right_0()
-                .w(track_width)
-                .pl((track_width - thickness) * 0.5),
-            Axis::Horizontal => track
-                .left_0()
-                .right_0()
-                .bottom_0()
-                .h(track_width)
-                .pt((track_width - thickness) * 0.5),
+            Axis::Vertical => track.top_0().bottom_0().right_0().w(track_width),
+            Axis::Horizontal => track.left_0().right_0().bottom_0().h(track_width),
         }
         .child(thumb)
         .child(follows)

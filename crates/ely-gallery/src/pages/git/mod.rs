@@ -32,6 +32,9 @@ const SCRIPT: &[Step] = &[
     Step::Type("Blend every accent toward white by lift, clamped in gamma"),
     Step::Wait(300),
     Step::Shot("subject"),
+    Step::Click("git-change-next"),
+    Step::Wait(300),
+    Step::Shot("diff-change-navigation"),
 ];
 
 fn render(window: &mut Window, cx: &mut App) -> AnyElement {
