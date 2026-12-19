@@ -64,6 +64,8 @@ pub(crate) struct Options {
     pub language: SharedString,
     pub numbers: LineNumbers,
     pub cursor: CursorShape,
+    /// Whether the caret draws; shown by default.
+    pub show_caret: bool,
     pub whitespace: bool,
     pub guides: bool,
     pub rulers: Vec<usize>,
@@ -257,6 +259,7 @@ impl CodeEditor {
                 language: "Plain text".into(),
                 numbers: LineNumbers::Absolute,
                 cursor: CursorShape::Line,
+                show_caret: true,
                 whitespace: false,
                 guides: true,
                 rulers: Vec::new(),
@@ -320,6 +323,12 @@ impl CodeEditor {
     /// How the cursor draws, a line unless set.
     pub fn cursor_shape(mut self, shape: CursorShape) -> Self {
         self.options.cursor = shape;
+        self
+    }
+
+    /// Whether the caret draws; shown by default.
+    pub fn show_caret(mut self, show: bool) -> Self {
+        self.options.show_caret = show;
         self
     }
 
@@ -670,11 +679,11 @@ impl CodeEditor {
 
     /// Shows the cursors now and restarts their blink; still under reduced motion.
     pub(crate) fn restart_blink(&mut self, cx: &mut Context<Self>) {
-        self.caret_on = true;
+        self.caret_on = self.options.show_caret;
         self.blink_epoch += 1;
         let epoch = self.blink_epoch;
         let still = cx.theme().reduced_motion;
-        self._blink = (!still && self.focused).then(|| {
+        self._blink = (self.options.show_caret && !still && self.focused).then(|| {
             cx.spawn(async move |editor, cx| {
                 loop {
                     cx.background_executor().timer(BLINK).await;

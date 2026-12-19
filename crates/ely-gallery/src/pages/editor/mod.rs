@@ -39,12 +39,23 @@ const SCRIPT: &[Step] = &[
     Step::Wait(900),
     Step::Shot("status"),
     Step::Rest,
+    Step::DownAt("editor-caret-visible", 118.0, 80.0),
+    Step::UpAt("editor-caret-visible", 118.0, 80.0),
+    Step::Wait(300),
+    Step::Shot("caret-visible"),
+    Step::Rest,
+    Step::DownAt("editor-caret-hidden", 118.0, 80.0),
+    Step::UpAt("editor-caret-hidden", 118.0, 80.0),
+    Step::Wait(300),
+    Step::Shot("caret-hidden"),
+    Step::Rest,
 ];
 
 fn render(window: &mut Window, cx: &mut App) -> AnyElement {
     div()
         .child(code::editor(window, cx))
         .child(code::looks(window, cx))
+        .child(code::caret(window, cx))
         .child(code::typography(window, cx))
         .child(code::wrapping(window, cx))
         .child(code::tabs(window, cx))

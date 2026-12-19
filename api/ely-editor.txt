@@ -583,6 +583,7 @@ pub fn ely_editor::CodeEditor::set_soft_wrap(&mut self, bool, &mut gpui::app::co
 pub fn ely_editor::CodeEditor::set_text(&mut self, impl core::convert::Into<alloc::string::String>, &mut gpui::app::context::Context<'_, Self>)
 pub fn ely_editor::CodeEditor::set_typewriter(&mut self, bool, &mut gpui::app::context::Context<'_, Self>)
 pub fn ely_editor::CodeEditor::set_typography(&mut self, gpui_shared_string::SharedString, f32, gpui::text_system::FontWeight, f32, &mut gpui::app::context::Context<'_, Self>)
+pub fn ely_editor::CodeEditor::show_caret(self, bool) -> Self
 pub fn ely_editor::CodeEditor::show_whitespace(self) -> Self
 pub fn ely_editor::CodeEditor::sticky_scroll(self) -> Self
 pub fn ely_editor::CodeEditor::tab_size(self, usize) -> Self

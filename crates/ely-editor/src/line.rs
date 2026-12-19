@@ -310,7 +310,7 @@ impl CodeEditor {
             .selections
             .iter()
             .filter(|selection| self.buffer.line_of(selection.head) == line)
-            .filter(|_| focused && self.caret_on)
+            .filter(|_| self.options.show_caret && focused && self.caret_on)
             .map(|selection| {
                 let at = self.buffer.point(selection.head).1.min(text.len());
                 (shown.column(text, at), shown.column(text, at + 1))
