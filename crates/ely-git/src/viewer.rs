@@ -219,7 +219,7 @@ impl RenderOnce for DiffViewer {
             cx.theme()
                 .icon_size(IconSize::Xs)
                 .to_pixels(window.rem_size())
-                .max(px(8.))
+                .max(cx.theme().scrollbar_track().to_pixels(window.rem_size()))
         } else {
             divider_width
         };
@@ -378,7 +378,7 @@ impl RenderOnce for DiffViewer {
             horizontal.configure(&scroll_layout, split);
         }
         let horizontal_rows = horizontal.clone();
-        let list = on_axis(uniform_list(
+        let list = uniform_list(
             (self.id.clone(), "rows"),
             rows.len(),
             move |range, window, cx| {
@@ -492,17 +492,14 @@ impl RenderOnce for DiffViewer {
                     } else {
                         Pixels::ZERO
                     };
-                    let (blame, blame_width) = match pane {
-                        DiffSide::Old => (old_blame.as_ref(), old_blame_width),
-                        DiffSide::New => (new_blame.as_ref(), new_blame_width),
+                    let (blame, width, own_line) = match pane {
+                        DiffSide::Old => (&old_blame, old_blame_width, line.and_then(|l| l.1.old)),
+                        DiffSide::New => (&new_blame, new_blame_width, line.and_then(|l| l.1.new)),
                     };
-                    let blame_line = line
-                        .and_then(|(_, line)| match pane {
-                            DiffSide::Old => line.old,
-                            DiffSide::New => line.new,
-                        })
-                        .map(|line| line - 1);
-                    let blame = blame_cell(blame.map(|view| (view, blame_line)), blame_width, cx);
+                    let blame = blame
+                        .as_ref()
+                        .map(|view| (view, own_line.map(|line| line - 1)));
+                    let blame = blame_cell(blame, width, cx);
                     let gutter = gutter(at.to_string(), nested).children(blame);
                     let element = div()
                         .flex_grow(grow)
@@ -871,8 +868,9 @@ impl RenderOnce for DiffViewer {
                     })
                     .collect()
             },
-        ))
+        )
         .track_scroll(&scroll)
+        .when(scrollbar.is_some(), on_axis)
         .size_full();
         let line_left = divided
             .then(|| {

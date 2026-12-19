@@ -373,6 +373,33 @@ fn horizontal_wheel_scrolls_diff_code(cx: &mut TestAppContext) {
     assert_eq!(vertical, px(0.0));
 }
 
+struct Plain(UniformListScrollHandle);
+
+impl Render for Plain {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().w(px(600.0)).h(px(160.0)).child(
+            DiffViewer::new("plain", "a.txt", "", &lines(&[]))
+                .headless()
+                .track_scroll(&self.0),
+        )
+    }
+}
+
+#[gpui::test]
+fn without_scrollbars_a_sideways_wheel_still_scrolls_the_rows(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    let (view, cx) = cx.add_window_view(|_, _| Plain(UniformListScrollHandle::new()));
+    settle(cx);
+    cx.simulate_event(gpui::ScrollEvent {
+        position: point(px(300.0), px(100.0)),
+        delta: gpui::ScrollDelta::Pixels(point(-px(60.0), px(0.0))),
+        ..Default::default()
+    });
+    settle(cx);
+    let vertical = view.read_with(cx, |plain, _| plain.0.0.borrow().base_handle.offset().y);
+    assert!(vertical < px(0.0), "{vertical:?}");
+}
+
 #[test]
 fn change_rows_follow_visible_hunks_and_options() {
     let old = lines(&[]);

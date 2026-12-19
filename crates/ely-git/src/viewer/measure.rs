@@ -209,7 +209,7 @@ pub(super) fn scroll_layout(
         window,
         cx,
     );
-    let border = px(1.0);
+    let border = cx.theme().hairline();
     let unified_gutter = if metrics.folds {
         metrics.number_width * 2.0 + metrics.gap * 2.0 + metrics.fold_width
     } else {
