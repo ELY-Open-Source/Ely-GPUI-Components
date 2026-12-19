@@ -36,6 +36,7 @@ impl DiffViewer {
             on_code_fold: None,
             hunk_headers: true,
             gutter_strip: false,
+            show_caret: false,
             find: Rc::default(),
             font_family: None,
             font_size: None,
@@ -221,6 +222,12 @@ impl DiffViewer {
     /// Whether line-number gutter cells draw on the theme's sunken strip; off by default.
     pub fn gutter_strip(mut self, show: bool) -> Self {
         self.gutter_strip = show;
+        self
+    }
+
+    /// Whether clicking selectable text shows a blinking caret; off by default.
+    pub fn show_caret(mut self, show: bool) -> Self {
+        self.show_caret = show;
         self
     }
 

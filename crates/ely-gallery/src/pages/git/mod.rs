@@ -35,6 +35,10 @@ const SCRIPT: &[Step] = &[
     Step::Click("git-change-next"),
     Step::Wait(300),
     Step::Shot("diff-change-navigation"),
+    Step::DownAt("git-diff-caret", 150.0, 81.0),
+    Step::UpAt("git-diff-caret", 150.0, 81.0),
+    Step::Wait(300),
+    Step::Shot("diff-caret"),
 ];
 
 fn render(window: &mut Window, cx: &mut App) -> AnyElement {

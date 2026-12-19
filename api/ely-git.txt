@@ -510,6 +510,7 @@ pub fn ely_git::DiffViewer::open(self, impl core::iter::traits::collect::IntoIte
 pub fn ely_git::DiffViewer::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
 pub fn ely_git::DiffViewer::scrollbar_style(self, bool, bool, ely_core::layout::ScrollbarVisibility) -> Self
 pub fn ely_git::DiffViewer::selected(self, impl core::iter::traits::collect::IntoIterator<Item = ely_git::Place>) -> Self
+pub fn ely_git::DiffViewer::show_caret(self, bool) -> Self
 pub fn ely_git::DiffViewer::split_ratio(self, f32) -> Self
 pub fn ely_git::DiffViewer::track_scroll(self, &gpui::elements::uniform_list::UniformListScrollHandle) -> Self
 pub fn ely_git::FileHistory::into_any_element(self) -> gpui::element::AnyElement
