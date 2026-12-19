@@ -8,7 +8,7 @@ mod options;
 mod paint;
 
 use ely_core::layout::{ScrollbarVisibility, on_axis};
-use ely_editor::fold_marker;
+use ely_editor::{GutterColumn, fold_marker};
 use gpui::{
     AnyElement, App, DragMoveEvent, ElementId, FontWeight, InteractiveElement, IntoElement,
     MouseButton, ParentElement, Pixels, RenderOnce, Role, SharedString, StatefulInteractiveElement,
@@ -22,6 +22,7 @@ use super::{
     rows::{Place, Shown, ShownOptions, code, shown, spoken, washes},
 };
 use crate::{
+    blame::BlameView,
     buttons::{Button, ButtonVariant, SegmentedControl},
     code_fold::{CodeFolds, Hidden, visible_rows},
     forms::{Syntax, syntax_of},
@@ -107,6 +108,8 @@ pub struct DiffViewer {
     hunk_headers: bool,
     gutter_strip: bool,
     show_caret: bool,
+    old_blame: Option<BlameView>,
+    new_blame: Option<BlameView>,
     find: Rc<Vec<FindSpan>>,
     font_family: Option<SharedString>,
     font_size: Option<f32>,
@@ -262,6 +265,7 @@ impl RenderOnce for DiffViewer {
             .text_size(TextSize::Xs)
             .to_pixels(window.rem_size());
         let small_text_size = cx.theme().text_size(TextSize::Sm);
+        let rem_size = window.rem_size();
         let font_size = self.font_size.map(px).unwrap_or(theme_size);
         let font_weight = self.font_weight;
         let leading = self.line_height.unwrap_or(LEADING);
@@ -269,22 +273,33 @@ impl RenderOnce for DiffViewer {
             || self.font_size.is_some()
             || self.font_weight.is_some()
             || self.line_height.is_some();
-        let number_width = if custom_typography {
+        let advance = {
             let mut code_font = font(family.clone());
             code_font.weight = font_weight.unwrap_or_default();
             let resolved = window.text_system().resolve_font(&code_font);
-            let advance = window
+            window
                 .text_system()
                 .advance(resolved, font_size, '0')
                 .map(|size| size.width)
                 .unwrap_or_else(|error| {
                     log::error!("diff viewer: no code font advance: {error:#}; gutter guessed");
                     font_size * 0.62
-                });
+                })
+        };
+        let number_width = if custom_typography {
             advance * digits as f32 + font_size * 0.8
         } else {
             theme_size * (digits as f32 * 0.62 + 0.8)
         };
+        let old_blame_width = self.old_blame.as_ref().map_or(Pixels::ZERO, |view| {
+            GutterColumn::width(view, advance, rem_size, window, cx)
+        });
+        let new_blame_width = self.new_blame.as_ref().map_or(Pixels::ZERO, |view| {
+            GutterColumn::width(view, advance, rem_size, window, cx)
+        });
+        let unified_blame_width = old_blame_width.max(new_blame_width);
+        let old_blame = self.old_blame.clone();
+        let new_blame = self.new_blame.clone();
         // The whole row list uses the code size, headers included, so one height fits all.
         let row_height = custom_typography.then(|| (font_size * leading).ceil());
         let (id, on_open, on_close) =
@@ -366,7 +381,13 @@ impl RenderOnce for DiffViewer {
         let list = on_axis(uniform_list(
             (self.id.clone(), "rows"),
             rows.len(),
-            move |range, _, cx| {
+            move |range, window, cx| {
+                let window: &Window = window;
+                let blame_cell = |blame: Option<(&BlameView, Option<usize>)>, width, cx: &App| {
+                    blame.map(|(view, line)| {
+                        GutterColumn::render(view, line, width, advance, rem_size, window, cx)
+                    })
+                };
                 let colors = cx.theme().colors.clone();
                 let hairline = cx.theme().hairline();
                 let offsets = [
@@ -471,6 +492,18 @@ impl RenderOnce for DiffViewer {
                     } else {
                         Pixels::ZERO
                     };
+                    let (blame, blame_width) = match pane {
+                        DiffSide::Old => (old_blame.as_ref(), old_blame_width),
+                        DiffSide::New => (new_blame.as_ref(), new_blame_width),
+                    };
+                    let blame_line = line
+                        .and_then(|(_, line)| match pane {
+                            DiffSide::Old => line.old,
+                            DiffSide::New => line.new,
+                        })
+                        .map(|line| line - 1);
+                    let blame = blame_cell(blame.map(|view| (view, blame_line)), blame_width, cx);
+                    let gutter = gutter(at.to_string(), nested).children(blame);
                     let element = div()
                         .flex_grow(grow)
                         .flex_shrink_1()
@@ -482,7 +515,7 @@ impl RenderOnce for DiffViewer {
                         .when(!gutter_strip, |side| side.gap_2())
                         .when(!gutter_strip, |side| side.overflow_hidden())
                         .child(
-                            gutter(at.to_string(), nested)
+                            gutter
                                 .child(number(shown))
                                 .when_some(fold, |gutter, (fold_side, line, folded)| {
                                     gutter.child(fold_view.control(fold_side, line, folded, cx))
@@ -587,6 +620,13 @@ impl RenderOnce for DiffViewer {
                                 let marker = fold
                                     .filter(|(_, _, folded)| *folded)
                                     .map(|(side, line, _)| fold_view.marker(side, line, cx));
+                                let blame = match (new_blame.as_ref(), line.new) {
+                                    (Some(view), Some(line)) => Some((view, Some(line - 1))),
+                                    _ => old_blame
+                                        .as_ref()
+                                        .zip(line.old)
+                                        .map(|(view, line)| (view, Some(line - 1))),
+                                };
                                 let row = row
                                     .when(gutter_strip, |row| row.pl_0())
                                     .when(!gutter_strip, |row| row.gap_2())
@@ -594,6 +634,7 @@ impl RenderOnce for DiffViewer {
                                 pick(row, ElementId::from(ix), *place, line, true, cx)
                                     .child(
                                         gutter(ix.to_string(), false)
+                                            .children(blame_cell(blame, unified_blame_width, cx))
                                             .child(number(line.old))
                                             .child(number(line.new))
                                             .when(folds.is_some(), |gutter| {
@@ -766,6 +807,14 @@ impl RenderOnce for DiffViewer {
                                 .when(!gutter_strip, |row| row.gap_2())
                                 .child(
                                     gutter(ix.to_string(), false)
+                                        .children(blame_cell(
+                                            new_blame
+                                                .as_ref()
+                                                .or(old_blame.as_ref())
+                                                .zip(Some(None)),
+                                            unified_blame_width,
+                                            cx,
+                                        ))
                                         .child(number(None))
                                         .child(number(None))
                                         .when(folds.is_some(), |gutter| {

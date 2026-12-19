@@ -4,6 +4,7 @@ impl core::clone::Clone for ely_git::BlameAuthor
 impl core::clone::Clone for ely_git::BlameColumn
 impl core::clone::Clone for ely_git::BlameLayout
 impl core::clone::Clone for ely_git::BlameTime
+impl core::clone::Clone for ely_git::BlameView
 impl core::clone::Clone for ely_git::BlameWidth
 impl core::clone::Clone for ely_git::Branch
 impl core::clone::Clone for ely_git::ChangeAction
@@ -481,6 +482,7 @@ pub fn ely_git::DiffStat::into_any_element(self) -> gpui::element::AnyElement
 pub fn ely_git::DiffStat::into_element(self) -> Self::Element
 pub fn ely_git::DiffStat::new(usize, usize) -> Self
 pub fn ely_git::DiffStat::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
+pub fn ely_git::DiffViewer::blame(self, ely_git::DiffSide, ely_git::BlameView) -> Self
 pub fn ely_git::DiffViewer::change_rows(&self) -> alloc::vec::Vec<usize>
 pub fn ely_git::DiffViewer::code_folds(self, bool) -> Self
 pub fn ely_git::DiffViewer::find_spans(self, alloc::vec::Vec<ely_git::FindSpan>) -> Self

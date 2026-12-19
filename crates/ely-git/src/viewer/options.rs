@@ -37,6 +37,8 @@ impl DiffViewer {
             hunk_headers: true,
             gutter_strip: false,
             show_caret: false,
+            old_blame: None,
+            new_blame: None,
             find: Rc::default(),
             font_family: None,
             font_size: None,
@@ -228,6 +230,15 @@ impl DiffViewer {
     /// Whether clicking selectable text shows a blinking caret; off by default.
     pub fn show_caret(mut self, show: bool) -> Self {
         self.show_caret = show;
+        self
+    }
+
+    /// Optional blame column for one side beside the diff; absent sides draw nothing.
+    pub fn blame(mut self, side: DiffSide, view: BlameView) -> Self {
+        match side {
+            DiffSide::Old => self.old_blame = Some(view),
+            DiffSide::New => self.new_blame = Some(view),
+        }
         self
     }
 

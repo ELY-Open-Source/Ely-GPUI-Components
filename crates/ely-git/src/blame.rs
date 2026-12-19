@@ -265,16 +265,16 @@ struct CachedMetrics {
 ///     .current(1)
 ///     .on_commit(|_commit, _, _| {});
 /// ```
-#[derive(IntoElement)]
+#[derive(Clone, IntoElement)]
 pub struct BlameView {
     id: ElementId,
     code: SharedString,
-    owners: Vec<Option<usize>>,
-    blames: Vec<Blame>,
+    owners: Rc<Vec<Option<usize>>>,
+    blames: Rc<Vec<Blame>>,
     layout: BlameLayout,
     current: Option<usize>,
     on_commit: Option<OnCommit>,
-    cached: RefCell<Option<CachedMetrics>>,
+    cached: Rc<RefCell<Option<CachedMetrics>>>,
 }
 
 impl BlameView {
@@ -350,19 +350,19 @@ impl BlameView {
         Self {
             id: id.into(),
             code,
-            owners,
-            blames,
+            owners: Rc::new(owners),
+            blames: Rc::new(blames),
             layout: BlameLayout::default(),
             current: None,
             on_commit: None,
-            cached: RefCell::new(None),
+            cached: Rc::new(RefCell::new(None)),
         }
     }
 
     /// How the blame columns lay out.
     pub fn layout(mut self, layout: BlameLayout) -> Self {
         self.layout = layout;
-        self.cached.get_mut().take();
+        self.cached.borrow_mut().take();
         self
     }
 
@@ -405,8 +405,14 @@ impl BlameView {
         cx: &App,
     ) -> BlameMetrics {
         let cell = BlameCellMetrics::new(advance, rem_size, cx);
-        let metrics =
-            BlameMetrics::measure(&self.layout, &self.owners, &self.blames, cell, window, cx);
+        let metrics = BlameMetrics::measure(
+            &self.layout,
+            self.owners.as_slice(),
+            self.blames.as_slice(),
+            cell,
+            window,
+            cx,
+        );
         *self.cached.borrow_mut() = Some(CachedMetrics {
             advance,
             rem_size,
@@ -548,7 +554,14 @@ impl RenderOnce for BlameView {
             cached: _,
         } = self;
         let cell = BlameCellMetrics::new(advance, rem_size, cx);
-        let metrics = BlameMetrics::measure(&layout, &owners, &blames, cell, window, cx);
+        let metrics = BlameMetrics::measure(
+            &layout,
+            owners.as_slice(),
+            blames.as_slice(),
+            cell,
+            window,
+            cx,
+        );
         let gutter_width = metrics.total + gpui::rems(1.0).to_pixels(rem_size) + hairline * 2.0;
         let show_gutter = metrics.total > Pixels::ZERO;
         let lines: Rc<Vec<SharedString>> =
@@ -576,7 +589,6 @@ impl RenderOnce for BlameView {
                 .flat_map(|(owner, span)| span.clone().map(move |line| (owner, line == span.start)))
                 .collect(),
         );
-        let blames = Rc::new(blames);
         let selection_id = (id.clone(), "selection");
         let list = uniform_list(
             (id.clone(), "lines"),
