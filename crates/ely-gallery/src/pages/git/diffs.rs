@@ -102,6 +102,9 @@ const GUTTER_NEW: &str = r#"fn total(items: &[i32]) -> i32 {
 const FIND_OLD: &str = "fn lift() {\n    color.mix(WHITE, 0.5)\n}\n";
 const FIND_NEW: &str = "fn lift() {\n    color.mix(WHITE, 0.6)\n}\n";
 
+const CARET_OLD: &str = "fn lift(color: Color) -> Color {\n    color.mix(WHITE, 0.5)\n}\n";
+const CARET_NEW: &str = "fn lift(color: Color) -> Color {\n    color.mix(WHITE, 0.6)\n}\n";
+
 const DISPLAY_OLD: &str = r#"use std::collections::HashMap;
 
 pub struct Palette {
@@ -242,6 +245,7 @@ pub fn viewer(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
         .child(display(window, cx))
         .child(typography(window, cx))
         .child(find(window, cx))
+        .child(caret(window, cx))
 }
 
 fn gutter(_window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
@@ -304,6 +308,22 @@ fn find(_window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
         "git-diff-find",
         framed(
             DiffViewer::new("git-diff-find", "src/lift.rs", FIND_OLD, FIND_NEW).find_spans(spans),
+            cx,
+        )
+        .h(px(180.)),
+    ))
+}
+
+fn caret(_window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
+    section(
+        "DiffViewer / Caret",
+        "Selectable diff text shows a blinking caret at the pressed glyph only when `show_caret(true)` is set; off by default, and the caret follows focus, clicks and selection in the theme's caret width and focus color.",
+        cx,
+    )
+    .child(probe(
+        "git-diff-caret",
+        framed(
+            DiffViewer::new("git-diff-caret", "src/lift.rs", CARET_OLD, CARET_NEW).show_caret(true),
             cx,
         )
         .h(px(180.)),

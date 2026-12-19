@@ -29,6 +29,10 @@ const SCRIPT: &[Step] = &[
     Step::Type("Blend every accent toward white by lift, clamped in gamma"),
     Step::Wait(300),
     Step::Shot("subject"),
+    Step::DownAt("git-diff-caret", 150.0, 81.0),
+    Step::UpAt("git-diff-caret", 150.0, 81.0),
+    Step::Wait(300),
+    Step::Shot("diff-caret"),
 ];
 
 fn render(window: &mut Window, cx: &mut App) -> AnyElement {

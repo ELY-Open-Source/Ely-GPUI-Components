@@ -100,6 +100,7 @@ pub struct DiffViewer {
     on_code_fold: Option<OnCodeFold>,
     hunk_headers: bool,
     gutter_strip: bool,
+    show_caret: bool,
     find: Rc<Vec<FindSpan>>,
     font_family: Option<SharedString>,
     font_size: Option<f32>,
@@ -179,6 +180,8 @@ impl RenderOnce for DiffViewer {
             .clone();
         selection::scroll(&left, scroll.clone(), cx);
         selection::scroll(&right, scroll.clone(), cx);
+        selection::show_caret(&left, self.show_caret, cx);
+        selection::show_caret(&right, self.show_caret, cx);
         let (left_rows, right_rows) = (left.clone(), right.clone());
         let split_bounds = window.use_keyed_state((self.id.clone(), "split-bounds"), cx, |_, _| {
             SplitBounds::default()
