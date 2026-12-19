@@ -687,6 +687,27 @@ fn only_a_focused_editor_blinks(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_hidden_caret_keeps_a_focused_editor_still(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    let (editor, cx) =
+        cx.add_window_view(|window, cx| CodeEditor::new("a\nb", window, cx).show_caret(false));
+    let redraws = Rc::new(Cell::new(0));
+    let counted = redraws.clone();
+    let _count = cx.update(|_, cx| cx.observe(&editor, move |_, _| counted.set(counted.get() + 1)));
+    cx.update(|window, cx| {
+        window.activate_window();
+        let focus = editor.read(cx).focus.clone();
+        focus.focus(window, cx);
+    });
+    cx.run_until_parked();
+    redraws.set(0);
+    cx.executor().advance_clock(Duration::from_secs(3));
+    cx.run_until_parked();
+    assert_eq!(redraws.get(), 0, "a hidden caret does not blink");
+    assert!(editor.read_with(cx, |editor, _| !editor.caret_on));
+}
+
+#[gpui::test]
 fn escape_in_the_find_query_closes_the_box(cx: &mut TestAppContext) {
     use gpui::{
         AppContext as _, Focusable as _, IntoElement, ParentElement as _, Render, Styled as _,

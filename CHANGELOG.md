@@ -4,6 +4,7 @@ What changes for an app built on Ely, newest first. An entry names the crates it
 
 ## Unreleased
 
+- `ely-editor`: `CodeEditor::show_caret(bool)` shows or hides the blinking caret; shown by default, and hiding it keeps focus, selection and navigation working without blinking.
 - `ely-documents`: an inline formula wider than its line breaks after top-level relations and binary `+`/`-`, each piece typeset on its own with a relation's scripts kept on it, and never draws left of the text column or over the text after it (issue #66).
 - `ely-documents`: a task-list box in `MarkdownDocument`'s Preview and Visual modes is a Tab stop (role CheckBox, named by its item's first text or picture) that a click, Space or Enter toggles, editing only the mark between its brackets (a space, tab or `x`) as one undo step, which Preview's own undo and redo take back while no other change came after it; inert in a read-only document and in `MarkdownRenderer` (issue #68).
 - `ely-editor`: `CodeEditor::adaptive_gutter(true)` drops empty optional gutter slots instead of reserving their columns: the breakpoint/problem slot opens only when editable or when breakpoint/diagnostic marks exist, and the git bar column appears only with git, hunk or custom bar marks; off by default, leaving fixed-width gutters unchanged, and independent of `gutter_strip`.

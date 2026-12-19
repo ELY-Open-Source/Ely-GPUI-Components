@@ -253,6 +253,45 @@ pub fn looks(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
     .child(framed(840.0, 260.0, cx).child(editor))
 }
 
+const CARET_SAMPLE: &str = "fn lift(c: Color) -> Color {\n    c.mix(WHITE, 0.5)\n}\n";
+
+pub fn caret(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
+    let shown = window.use_keyed_state("editor-caret-visible", cx, |window, cx| {
+        CodeEditor::new(CARET_SAMPLE, window, cx).language("Rust")
+    });
+    let hidden = window.use_keyed_state("editor-caret-hidden", cx, |window, cx| {
+        CodeEditor::new(CARET_SAMPLE, window, cx)
+            .language("Rust")
+            .show_caret(false)
+    });
+    section(
+        "CodeEditor / Caret",
+        "The blinking caret shows by default; `show_caret(false)` hides it while focus, selection and navigation still work and nothing blinks.",
+        cx,
+    )
+    .child(
+        row()
+            .gap_4()
+            .items_start()
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(Caption::new("Default: caret shown"))
+                    .child(probe("editor-caret-visible", framed(400.0, 180.0, cx).child(shown))),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(Caption::new("show_caret(false): caret hidden"))
+                    .child(probe("editor-caret-hidden", framed(400.0, 180.0, cx).child(hidden))),
+            ),
+    )
+}
+
 const TYPE_SAMPLE: &str = "fn lift(c: Color) -> Color {\n    c.mix(WHITE, 0.5)\n}\n";
 
 pub fn typography(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
