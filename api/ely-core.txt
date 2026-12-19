@@ -3956,12 +3956,14 @@ pub fn ely_core::layout::ScrollToTop::into_element(self) -> Self::Element
 pub fn ely_core::layout::ScrollToTop::new(impl core::convert::Into<gpui::window::ElementId>, &gpui::elements::div::ScrollHandle) -> Self
 pub fn ely_core::layout::ScrollToTop::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
 pub fn ely_core::layout::Scrollbar::auto(self) -> Self
+pub fn ely_core::layout::Scrollbar::inset(self, bool) -> Self
 pub fn ely_core::layout::Scrollbar::into_any_element(self) -> gpui::element::AnyElement
 pub fn ely_core::layout::Scrollbar::into_element(self) -> Self::Element
 pub fn ely_core::layout::Scrollbar::new(impl core::convert::Into<gpui::window::ElementId>, impl core::convert::Into<ely_core::layout::ScrollSource>, gpui::geometry::Axis) -> Self
 pub fn ely_core::layout::Scrollbar::over(self, gpui::color::Hsla) -> Self
 pub fn ely_core::layout::Scrollbar::presence(self, f32) -> Self
 pub fn ely_core::layout::Scrollbar::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
+pub fn ely_core::layout::Scrollbar::rounded(self, bool) -> Self
 pub fn ely_core::layout::Scrollbar::visibility(self, ely_core::layout::ScrollbarVisibility) -> Self
 pub fn ely_core::layout::ScrollbarVisibility::clone(&self) -> Self
 pub fn ely_core::layout::ScrollbarVisibility::default() -> Self

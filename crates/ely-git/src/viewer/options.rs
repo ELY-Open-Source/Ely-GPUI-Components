@@ -40,7 +40,30 @@ impl DiffViewer {
             font_size: None,
             font_weight: None,
             line_height: None,
+            scroll: None,
+            scrollbar: None,
         }
+    }
+
+    /// Shows per-pane scrollbars with the editor's shape and visibility rules.
+    pub fn scrollbar_style(
+        mut self,
+        rounded: bool,
+        inset: bool,
+        visibility: ScrollbarVisibility,
+    ) -> Self {
+        self.scrollbar = Some(super::chrome::ScrollbarStyle {
+            rounded,
+            inset,
+            visibility,
+        });
+        self
+    }
+
+    /// Shares a host-owned scroll handle for the diff viewport.
+    pub fn track_scroll(mut self, scroll: &gpui::UniformListScrollHandle) -> Self {
+        self.scroll = Some(scroll.clone());
+        self
     }
 
     /// Stretches made elsewhere, such as from Git's own diff.

@@ -5,9 +5,14 @@ use ely_gpui_component::{
     git::{
         ConflictResolver, DiffLayout, DiffSide, DiffViewer, FindSpan, Take, ThreeWayMerge, regions,
     },
+    layout::ScrollbarVisibility,
     theme::{ActiveTheme, Radius},
+    typography::Caption,
 };
-use gpui::{App, Div, IntoElement, ParentElement, SharedString, Styled, Window, div, px};
+use gpui::{
+    App, Div, IntoElement, ParentElement, SharedString, Styled, UniformListScrollHandle, Window,
+    div, px,
+};
 
 use crate::{
     probe::probe,
@@ -237,11 +242,90 @@ pub fn viewer(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
     ));
     div()
         .child(inline)
+        .child(scrollbars(window, cx))
         .child(code_folds(window, cx))
         .child(gutter(window, cx))
         .child(display(window, cx))
         .child(typography(window, cx))
         .child(find(window, cx))
+}
+
+fn scrollbar_pair() -> (String, String) {
+    let line = |ix: usize, lift: &str| {
+        format!("fn lift_{ix:02}(color: Color) -> Color {{ color.mix(WHITE, {lift}) }}\n")
+    };
+    let long = |ix: usize, lift: &str, extra: usize| {
+        format!(
+            "fn lift_{ix:02}(color: Color) -> Color {{ color.mix(WHITE, {lift}) + accent_extension_for_horizontal_scrolling(color, \"{}\") }}\n",
+            "0123456789abcdef".repeat(extra)
+        )
+    };
+    let (mut old, mut new) = (String::new(), String::new());
+    for ix in 0..18 {
+        if ix == 2 {
+            old.push_str(&long(ix, "0.5", 4));
+            new.push_str(&long(ix, "0.6", 5));
+        } else {
+            old.push_str(&line(ix, "0.5"));
+            new.push_str(&line(ix, "0.6"));
+        }
+    }
+    (old, new)
+}
+
+fn scrollbars(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
+    let (old, new) = scrollbar_pair();
+    let unified_scroll = keep(
+        "git-scrollbar-unified",
+        UniformListScrollHandle::new,
+        window,
+        cx,
+    )
+    .read(cx)
+    .clone();
+    let split_scroll = keep(
+        "git-scrollbar-split",
+        UniformListScrollHandle::new,
+        window,
+        cx,
+    )
+    .read(cx)
+    .clone();
+    section(
+        "DiffViewer / Scrollbars",
+        "Opt into scrollbar chrome with `scrollbar_style`: each pane draws vertical and horizontal bars with the configured rounding, inset and visibility, split panes share vertical and horizontal scrolling while each clamps horizontal travel to its own code width, and `gutter_strip` meets the code and tracks.",
+        cx,
+    )
+    .child(
+        probe(
+            "git-diff-scrollbars",
+            div().w(px(840.)).flex().flex_col().gap_4().child(
+                div().flex().flex_col().gap_2().child(Caption::new("Unified")).child(
+                    framed(
+                        DiffViewer::new("git-scrollbar-unified-view", "src/palette.rs", &old, &new)
+                            .layout(DiffLayout::Unified)
+                            .gutter_strip(true)
+                            .track_scroll(&unified_scroll)
+                            .scrollbar_style(false, false, ScrollbarVisibility::Always),
+                        cx,
+                    )
+                    .h(px(220.)),
+                ),
+            ).child(
+                div().flex().flex_col().gap_2().child(Caption::new("Split")).child(
+                    framed(
+                        DiffViewer::new("git-scrollbar-split-view", "src/palette.rs", &old, &new)
+                            .layout(DiffLayout::Split)
+                            .gutter_strip(true)
+                            .track_scroll(&split_scroll)
+                            .scrollbar_style(false, false, ScrollbarVisibility::Always),
+                        cx,
+                    )
+                    .h(px(220.)),
+                ),
+            ),
+        ),
+    )
 }
 
 fn gutter(_window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
