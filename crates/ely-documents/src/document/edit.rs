@@ -343,6 +343,37 @@ impl MarkdownDocument {
         edit
     }
 
+    /// Writes the open block's typing as one step, the block left open; the edit made.
+    pub(super) fn write_open(&mut self, cx: &mut Context<Self>) -> Option<(Range<usize>, usize)> {
+        let open = self.open.as_ref()?;
+        let text = self.editor.read(cx).text();
+        let written = Self::typed(open, text, cx);
+        let range = open.range.clone();
+        if text[range.clone()] == written {
+            return None;
+        }
+        let lead = match open.append {
+            true => joint(text).len(),
+            false => 0,
+        };
+        self.writes += 1;
+        let landed = self.editor.update(cx, |editor, cx| {
+            editor.edit([(range.clone(), written.clone())], cx);
+            editor.text().get(range.start..range.start + written.len()) == Some(written.as_str())
+        });
+        if !landed {
+            self.writes -= 1;
+            log::error!("markdown document: the editor refused a write-back");
+            return None;
+        }
+        log::info!("markdown document: block {range:?} written, still open");
+        if let Some(open) = self.open.as_mut() {
+            // An added block is now in the text.
+            (open.range, open.append) = (range.start + lead..range.start + written.len(), false);
+        }
+        Some((range, written.len()))
+    }
+
     /// Backspace at an open paragraph's start joins it to the one above.
     pub(super) fn join_back(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(open) = &self.open else {

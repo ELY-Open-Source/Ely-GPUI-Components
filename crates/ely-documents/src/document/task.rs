@@ -4,7 +4,7 @@ use std::{rc::Rc, sync::Arc};
 
 use gpui::{Context, Window};
 
-use super::{MarkdownDocument, MarkdownMode, parse::Parsed};
+use super::{MarkdownDocument, MarkdownMode, edit::moved, parse::Parsed};
 use crate::render::OnTask;
 
 /// Preview's flips to undo and to redo, good while the change count is `at`.
@@ -23,6 +23,12 @@ impl MarkdownDocument {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let editor = self.editor.read(cx);
+        let held = !editor.is_read_only()
+            && match redo {
+                true => editor.can_redo(),
+                false => editor.can_undo(),
+            };
         let flips = &mut self.flips;
         let (from, to) = match redo {
             true => (&mut flips.redo, &mut flips.undo),
@@ -34,6 +40,10 @@ impl MarkdownDocument {
         if flips.at != self.edits {
             self.flips = Flips::default();
             return log::info!("markdown document: preview undoes only its own task flips");
+        }
+        // A step the editor dropped or refuses moves no count.
+        if !held {
+            return log::info!("markdown document: the editor holds no step for this flip");
         }
         *from -= 1;
         *to += 1;
@@ -75,12 +85,10 @@ impl MarkdownDocument {
             Some("x" | "X") => " ",
             _ => return log::error!("markdown document: task {n} of block {ix} holds no mark"),
         };
-        // Typing not yet written shifts the bytes after it.
-        let shown = match &self.open {
-            Some(open) if !open.append && at >= open.range.end => {
-                at - open.range.len() + Self::typed(open, text, cx).len()
-            }
-            _ => at,
+        // Open typing is its own step, so undo takes the flip first.
+        let written = self.write_open(cx);
+        let Some(shown) = moved(at, &written) else {
+            return log::warn!("markdown document: task {n} of block {ix} was typed over");
         };
         log::info!("markdown document: task {n} of block {ix} flipped");
         self.replaced(vec![(shown..shown + 1, mark.to_string())], cx);

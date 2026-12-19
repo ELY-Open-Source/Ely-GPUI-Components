@@ -273,3 +273,63 @@ fn preview_undoes_and_redoes_flips_one_by_one(cx: &mut TestAppContext) {
         assert_eq!(text(&document, cx), expected, "{key}");
     }
 }
+
+/// Undoes, or redoes, through Preview's history.
+fn preview_step(document: &Entity<MarkdownDocument>, redo: bool, cx: &mut VisualTestContext) {
+    document.update_in(cx, |document, window, cx| {
+        document.preview_history(redo, window, cx)
+    });
+    cx.run_until_parked();
+}
+
+#[gpui::test]
+fn preview_counts_only_the_flips_the_editor_still_holds(cx: &mut TestAppContext) {
+    // Every step holds the whole 2 MiB: 64 MiB of undo keeps 32 of 33 flips.
+    let source = format!("- [ ] a\n\n{}\n", " ".repeat((2 << 20) - 10));
+    let (document, cx) = open(&source, MarkdownMode::Preview, cx);
+    for _ in 0..33 {
+        tick(0, cx);
+    }
+    for _ in 0..33 {
+        preview_step(&document, false, cx);
+    }
+    assert!(text(&document, cx).starts_with("- [x] a"), "one flip left");
+    preview_step(&document, true, cx);
+    assert!(
+        text(&document, cx).starts_with("- [ ] a"),
+        "an undo with no step left keeps the redo"
+    );
+}
+
+#[gpui::test]
+fn undo_after_a_press_takes_the_flip_before_the_typing_above(cx: &mut TestAppContext) {
+    let (document, cx) = open("Intro\n\n- [ ] a\n", MarkdownMode::Visual, cx);
+    type_in(&document, Some(0), Some("Intro grown"), cx);
+    frames(cx);
+    tick(0, cx);
+    undo(&document, cx);
+    assert_eq!(
+        text(&document, cx),
+        "Intro grown\n\n- [ ] a\n",
+        "the flip first"
+    );
+    undo(&document, cx);
+    assert_eq!(text(&document, cx), "Intro\n\n- [ ] a\n", "then the typing");
+}
+
+#[gpui::test]
+fn a_preview_undo_while_read_only_keeps_the_flip_to_undo(cx: &mut TestAppContext) {
+    let (document, cx) = open("- [ ] a\n", MarkdownMode::Preview, cx);
+    tick(0, cx);
+    let editor = document.read_with(cx, |document, _| document.editor().clone());
+    editor.update(cx, |editor, cx| editor.set_read_only(true, cx));
+    preview_step(&document, false, cx);
+    assert_eq!(
+        text(&document, cx),
+        "- [x] a\n",
+        "read only refuses the undo"
+    );
+    editor.update(cx, |editor, cx| editor.set_read_only(false, cx));
+    preview_step(&document, false, cx);
+    assert_eq!(text(&document, cx), "- [ ] a\n");
+}

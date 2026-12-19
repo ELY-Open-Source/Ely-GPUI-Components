@@ -716,6 +716,11 @@ impl CodeEditor {
     pub fn can_undo(&self) -> bool {
         self.history.can_undo()
     }
+
+    /// Whether an undone edit is left to redo.
+    pub fn can_redo(&self) -> bool {
+        self.history.can_redo()
+    }
 }
 
 /// A size or multiplier a host gave, if it is above zero and its square finite; otherwise an error names it.

@@ -521,6 +521,7 @@ pub fn ely_editor::CodeEditor::anchors(&self) -> &[core::option::Option<usize>]
 pub fn ely_editor::CodeEditor::bounds_for_range(&mut self, core::ops::range::Range<usize>, gpui::geometry::Bounds<gpui::geometry::Pixels>, &mut gpui::window::Window, &mut gpui::app::context::Context<'_, Self>) -> core::option::Option<gpui::geometry::Bounds<gpui::geometry::Pixels>>
 pub fn ely_editor::CodeEditor::breakpoints(&self) -> &alloc::collections::btree::set::BTreeSet<usize>
 pub fn ely_editor::CodeEditor::buffer(&self) -> &ely_editor::Buffer
+pub fn ely_editor::CodeEditor::can_redo(&self) -> bool
 pub fn ely_editor::CodeEditor::can_undo(&self) -> bool
 pub fn ely_editor::CodeEditor::center_again(&mut self)
 pub fn ely_editor::CodeEditor::center_on(&mut self, usize, &mut gpui::app::context::Context<'_, Self>)
