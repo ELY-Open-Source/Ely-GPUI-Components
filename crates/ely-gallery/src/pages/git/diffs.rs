@@ -3,7 +3,8 @@ use std::rc::Rc;
 use ely_gpui_component::{
     buttons::{ToggleButton, ToggleItem},
     git::{
-        ConflictResolver, DiffLayout, DiffSide, DiffViewer, FindSpan, Take, ThreeWayMerge, regions,
+        Blame, BlameAuthor, BlameColumn, BlameLayout, BlameView, ConflictResolver, DiffLayout,
+        DiffSide, DiffViewer, FindSpan, Take, ThreeWayMerge, regions,
     },
     theme::{ActiveTheme, Radius},
 };
@@ -242,6 +243,89 @@ pub fn viewer(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
         .child(display(window, cx))
         .child(typography(window, cx))
         .child(find(window, cx))
+        .child(blame(window, cx))
+}
+
+const BLAME_OLD: &str = "fn lift(c: Color) -> Color {\n    let a = c.mix(WHITE, 0.5);\n    a\n}\n";
+const BLAME_NEW: &str = "fn lift(c: Color) -> Color {\n    let a = c.mix(WHITE, 0.6);\n    a\n}\n";
+
+fn blame_entry(commit: &str, author: &str, when: &str, subject: &str, age: f32) -> Blame {
+    Blame {
+        commit: commit.into(),
+        author: author.into(),
+        when: when.into(),
+        subject: subject.into(),
+        age,
+        avatar: None,
+        timestamp: None,
+        offset_minutes: 0,
+    }
+}
+
+fn blame(_window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
+    let layout = BlameLayout::new()
+        .columns([BlameColumn::Author, BlameColumn::Date])
+        .author(BlameAuthor::Name);
+    let old_blame = BlameView::sparse(
+        "git-diff-blame-old",
+        BLAME_OLD,
+        [Some(0), Some(1), Some(1), Some(0)],
+        [
+            blame_entry("5c21d9e", "Sam Ortiz", "5 days ago", "First palette", 1.0),
+            blame_entry("2f8a1c4", "Mei Lin", "3 days ago", "Reserve room", 0.4),
+        ],
+    )
+    .layout(layout.clone());
+    let new_blame = BlameView::sparse(
+        "git-diff-blame-new",
+        BLAME_NEW,
+        [Some(0), Some(1), Some(1), Some(0)],
+        [
+            blame_entry("5c21d9e", "Sam Ortiz", "5 days ago", "First palette", 1.0),
+            blame_entry("9f2c1a4", "Ada Park", "1 day ago", "Lift colors", 0.15),
+        ],
+    )
+    .layout(layout);
+    section(
+        "DiffViewer / Blame",
+        "Optional per-side blame columns sit before the line numbers: old text on the left and new text on the right in split rows, while unified rows attribute each line to its side, preferring new.",
+        cx,
+    )
+    .child(probe(
+        "git-diff-blame",
+        div()
+            .w(px(840.))
+            .flex()
+            .flex_col()
+            .gap_4()
+            .child(
+                framed_in(
+                    DiffViewer::new("git-diff-blame-split", "src/palette.rs", BLAME_OLD, BLAME_NEW)
+                        .layout(DiffLayout::Split)
+                        .blame(DiffSide::Old, old_blame.clone())
+                        .blame(DiffSide::New, new_blame.clone()),
+                    px(840.),
+                    cx,
+                )
+                .h(px(200.)),
+            )
+            .child(
+                framed_in(
+                    DiffViewer::new(
+                        "git-diff-blame-unified",
+                        "src/palette.rs",
+                        BLAME_OLD,
+                        BLAME_NEW,
+                    )
+                    .layout(DiffLayout::Unified)
+                    .blame(DiffSide::Old, old_blame)
+                    .blame(DiffSide::New, new_blame),
+                    px(840.),
+                    cx,
+                )
+                .h(px(200.)),
+            ),
+    ))
 }
 
 fn gutter(_window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {

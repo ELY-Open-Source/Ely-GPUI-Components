@@ -2,10 +2,11 @@ use std::ops::Range;
 use std::rc::Rc;
 
 mod options;
+mod paint;
 
-use ely_editor::fold_marker;
+use ely_editor::{GutterColumn, fold_marker};
 use gpui::{
-    AnyElement, App, DragMoveEvent, ElementId, FontWeight, Hsla, InteractiveElement, IntoElement,
+    AnyElement, App, DragMoveEvent, ElementId, FontWeight, InteractiveElement, IntoElement,
     MouseButton, ParentElement, Pixels, RenderOnce, Role, SharedString, StatefulInteractiveElement,
     Styled, Window, canvas, div, font, prelude::*, px, relative, transparent_black, uniform_list,
 };
@@ -16,6 +17,7 @@ use super::{
     rows::{Place, Shown, ShownOptions, code, shown, spoken, washes},
 };
 use crate::{
+    blame::BlameView,
     buttons::{Button, ButtonVariant, SegmentedControl},
     code_fold::{CodeFolds, Hidden, visible_rows},
     forms::{Syntax, syntax_of},
@@ -23,7 +25,7 @@ use crate::{
     primitives::{Disclosure, FocusRing, tab_stop},
     split::{self, SPLIT_MAX, SPLIT_MIN, SplitBounds, SplitDrag, ratio_at},
     theme::{ActiveTheme, ControlSize, IconSize, TextSize},
-    typography::{Ellipsis, LEADING, selection},
+    typography::{LEADING, selection},
 };
 
 /// How a diff lays out.
@@ -100,6 +102,8 @@ pub struct DiffViewer {
     on_code_fold: Option<OnCodeFold>,
     hunk_headers: bool,
     gutter_strip: bool,
+    old_blame: Option<BlameView>,
+    new_blame: Option<BlameView>,
     find: Rc<Vec<FindSpan>>,
     font_family: Option<SharedString>,
     font_size: Option<f32>,
@@ -237,7 +241,8 @@ impl RenderOnce for DiffViewer {
             .max(2);
         let family = self.font_family.clone();
         let family = family.unwrap_or_else(|| theme.mono_family.clone());
-        let theme_size = theme.text_size(TextSize::Xs).to_pixels(window.rem_size());
+        let rem_size = window.rem_size();
+        let theme_size = theme.text_size(TextSize::Xs).to_pixels(rem_size);
         let font_size = self.font_size.map(px).unwrap_or(theme_size);
         let font_weight = self.font_weight;
         let leading = self.line_height.unwrap_or(LEADING);
@@ -245,22 +250,33 @@ impl RenderOnce for DiffViewer {
             || self.font_size.is_some()
             || self.font_weight.is_some()
             || self.line_height.is_some();
-        let number_width = if custom_typography {
+        let advance = {
             let mut code_font = font(family.clone());
             code_font.weight = font_weight.unwrap_or_default();
             let resolved = window.text_system().resolve_font(&code_font);
-            let advance = window
+            window
                 .text_system()
                 .advance(resolved, font_size, '0')
                 .map(|size| size.width)
                 .unwrap_or_else(|error| {
                     log::error!("diff viewer: no code font advance: {error:#}; gutter guessed");
                     font_size * 0.62
-                });
+                })
+        };
+        let number_width = if custom_typography {
             advance * digits as f32 + font_size * 0.8
         } else {
             theme_size * (digits as f32 * 0.62 + 0.8)
         };
+        let old_blame_width = self.old_blame.as_ref().map_or(Pixels::ZERO, |view| {
+            GutterColumn::width(view, advance, rem_size, window, cx)
+        });
+        let new_blame_width = self.new_blame.as_ref().map_or(Pixels::ZERO, |view| {
+            GutterColumn::width(view, advance, rem_size, window, cx)
+        });
+        let unified_blame_width = old_blame_width.max(new_blame_width);
+        let old_blame = self.old_blame.clone();
+        let new_blame = self.new_blame.clone();
         // The whole row list uses the code size, headers included, so one height fits all.
         let row_height = custom_typography.then(|| (font_size * leading).ceil());
         let (id, on_open, on_close) =
@@ -295,7 +311,8 @@ impl RenderOnce for DiffViewer {
         let list = uniform_list(
             (self.id.clone(), "rows"),
             rows.len(),
-            move |range, _, cx| {
+            move |range, window, cx| {
+                let window: &Window = window;
                 let colors = cx.theme().colors.clone();
                 let hairline = cx.theme().hairline();
                 let number = |value: Option<usize>| {
@@ -306,25 +323,8 @@ impl RenderOnce for DiffViewer {
                         .text_color(colors.fg_subtle)
                         .children(value.map(|value| value.to_string()))
                 };
-                // A pickable split side adds its own border inside the row's; the strip reaches past both.
-                let gutter = |at: String, nested: bool| {
-                    let gutter = div().flex_none().self_stretch();
-                    let reach = if nested { hairline * 2.0 } else { hairline };
-                    let gutter = if gutter_strip {
-                        gutter
-                            .mt(-reach)
-                            .mb(-reach)
-                            .when(nested, |gutter| gutter.ml(-hairline))
-                    } else {
-                        gutter
-                    };
-                    gutter
-                        .flex()
-                        .items_center()
-                        .gap_2()
-                        .when(gutter_strip, |gutter| gutter.pl_2().bg(colors.sunken))
-                        .debug_selector(move || format!("diff-gutter-{at}"))
-                };
+                let gutter =
+                    |at, nested| paint::gutter(at, nested, gutter_strip, hairline, colors.sunken);
                 // Changed lines toggle when the owner picks lines; a split row washes them behind.
                 let pick = |element: gpui::Div,
                             own: ElementId,
@@ -457,19 +457,6 @@ impl RenderOnce for DiffViewer {
                             .into_any_element(),
                     }
                 };
-                // A line that ended without a line end, said after it.
-                let note = |at: String| {
-                    let said = i18n::text(cx, "git.diff.no_newline", &[]);
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .id((id.clone(), format!("note-{at}")))
-                        .debug_selector(move || format!("diff-note-{at}"))
-                        .role(Role::Label)
-                        .aria_label(said.clone())
-                        .text_color(colors.fg_muted)
-                        .child(Ellipsis::new(said))
-                };
                 let side = |line: Option<&(Place, DiffLine)>,
                             shown: Option<usize>,
                             at: &str,
@@ -487,6 +474,28 @@ impl RenderOnce for DiffViewer {
                     let marker = fold
                         .filter(|(_, _, folded)| *folded)
                         .map(|(side, line, _)| folded_marker(side, line, cx));
+                    let (blame, blame_width) = match pane {
+                        DiffSide::Old => (old_blame.as_ref(), old_blame_width),
+                        DiffSide::New => (new_blame.as_ref(), new_blame_width),
+                    };
+                    let blame_line = line
+                        .and_then(|(_, line)| match pane {
+                            DiffSide::Old => line.old,
+                            DiffSide::New => line.new,
+                        })
+                        .map(|line| line - 1);
+                    let gutter = match blame {
+                        Some(blame) => gutter(at.to_string(), nested).child(GutterColumn::render(
+                            blame,
+                            blame_line,
+                            blame_width,
+                            advance,
+                            rem_size,
+                            window,
+                            cx,
+                        )),
+                        None => gutter(at.to_string(), nested),
+                    };
                     let element = div()
                         .flex_grow(grow)
                         .flex_shrink_1()
@@ -498,7 +507,7 @@ impl RenderOnce for DiffViewer {
                         .gap_2()
                         .when(!gutter_strip, |side| side.overflow_hidden())
                         .child(
-                            gutter(at.to_string(), nested)
+                            gutter
                                 .child(number(shown))
                                 .when_some(fold, |gutter, (fold_side, line, folded)| {
                                     gutter.child(fold_control(fold_side, line, folded, cx))
@@ -534,7 +543,9 @@ impl RenderOnce for DiffViewer {
                                 )))
                                 .children(marker)
                         }))
-                        .children(noted.then(|| note(at.to_string())));
+                        .children(
+                            noted.then(|| paint::note(&id, at.to_string(), colors.fg_muted, cx)),
+                        );
                     match line {
                         Some((place, line)) => {
                             pick(element, own, *place, line, false, cx).into_any_element()
@@ -543,54 +554,6 @@ impl RenderOnce for DiffViewer {
                     }
                 };
                 let divider = |ix: usize| split::divider_gap(&id, ix, divider_width);
-                // Split washes sit behind both sides and bleed into the row's 1px border so colored rows touch.
-                let pair_background =
-                    |ix: usize, left_wash: Option<Hsla>, right_wash: Option<Hsla>| -> AnyElement {
-                        let left_selector = format!("diff-wash-left-{ix}");
-                        let right_selector = format!("diff-wash-right-{ix}");
-                        div()
-                            .absolute()
-                            .inset_0()
-                            .top(-hairline)
-                            .bottom(-hairline)
-                            .flex()
-                            .child(
-                                div()
-                                    .debug_selector(move || left_selector)
-                                    .flex_grow(split_ratio)
-                                    .flex_shrink_1()
-                                    .flex_basis(relative(0.))
-                                    .when_some(left_wash, |side, wash| side.bg(wash)),
-                            )
-                            .child(div().flex_none().w(divider_width))
-                            .child(
-                                div()
-                                    .debug_selector(move || right_selector)
-                                    .flex_grow(1.0 - split_ratio)
-                                    .flex_shrink_1()
-                                    .flex_basis(relative(0.))
-                                    .when_some(right_wash, |side, wash| side.bg(wash)),
-                            )
-                            .into_any_element()
-                    };
-                let divide = || -> AnyElement {
-                    let split_bounds = measure_bounds.clone();
-                    canvas(
-                        move |bounds, window, cx| {
-                            if split::moves_divider(split_bounds.read(cx).row, bounds) {
-                                split_bounds.update(cx, |split, cx| {
-                                    split.row = bounds;
-                                    cx.notify();
-                                });
-                                window.request_animation_frame();
-                            }
-                        },
-                        |_, _, _, _| {},
-                    )
-                    .absolute()
-                    .inset_0()
-                    .into_any_element()
-                };
                 range
                     .map(|ix| {
                         let row = div()
@@ -636,6 +599,13 @@ impl RenderOnce for DiffViewer {
                                 let marker = fold
                                     .filter(|(_, _, folded)| *folded)
                                     .map(|(side, line, _)| folded_marker(side, line, cx));
+                                let blame = match (new_blame.as_ref(), line.new) {
+                                    (Some(view), Some(line)) => Some((view, line - 1)),
+                                    _ => old_blame
+                                        .as_ref()
+                                        .zip(line.old)
+                                        .map(|(view, line)| (view, line - 1)),
+                                };
                                 let row = row
                                     .when(gutter_strip, |row| row.pl_0())
                                     .gap_2()
@@ -643,6 +613,17 @@ impl RenderOnce for DiffViewer {
                                 pick(row, ElementId::from(ix), *place, line, true, cx)
                                     .child(
                                         gutter(ix.to_string(), false)
+                                            .when_some(blame, |gutter, (view, line)| {
+                                                gutter.child(GutterColumn::render(
+                                                    view,
+                                                    Some(line),
+                                                    unified_blame_width,
+                                                    advance,
+                                                    rem_size,
+                                                    window,
+                                                    cx,
+                                                ))
+                                            })
                                             .child(number(line.old))
                                             .child(number(line.new))
                                             .when(folds.is_some(), |gutter| {
@@ -715,8 +696,11 @@ impl RenderOnce for DiffViewer {
                                             .flex_1()
                                             .min_w_0()
                                             .flex()
-                                            .child(pair_background(
+                                            .child(paint::pair_background(
                                                 ix,
+                                                split_ratio,
+                                                divider_width,
+                                                hairline,
                                                 pair_wash(left.as_ref()),
                                                 pair_wash(right.as_ref()),
                                             ))
@@ -745,7 +729,7 @@ impl RenderOnce for DiffViewer {
                                                 right_fold,
                                                 cx,
                                             ))
-                                            .child(divide()),
+                                            .child(paint::divider_canvas(measure_bounds.clone())),
                                     )
                                     .into_any_element()
                             }
@@ -759,8 +743,11 @@ impl RenderOnce for DiffViewer {
                                         .flex_1()
                                         .min_w_0()
                                         .flex()
-                                        .child(pair_background(
+                                        .child(paint::pair_background(
                                             ix,
+                                            split_ratio,
+                                            divider_width,
+                                            hairline,
                                             (!*old).then_some(colors.hover.opacity(0.5)),
                                             (!*new).then_some(colors.hover.opacity(0.5)),
                                         ))
@@ -789,7 +776,7 @@ impl RenderOnce for DiffViewer {
                                             None,
                                             cx,
                                         ))
-                                        .child(divide()),
+                                        .child(paint::divider_canvas(measure_bounds.clone())),
                                 )
                                 .into_any_element(),
                             Shown::Note { .. } => row
@@ -798,6 +785,20 @@ impl RenderOnce for DiffViewer {
                                 .gap_2()
                                 .child(
                                     gutter(ix.to_string(), false)
+                                        .when_some(
+                                            new_blame.as_ref().or(old_blame.as_ref()),
+                                            |gutter, view| {
+                                                gutter.child(GutterColumn::render(
+                                                    view,
+                                                    None,
+                                                    unified_blame_width,
+                                                    advance,
+                                                    rem_size,
+                                                    window,
+                                                    cx,
+                                                ))
+                                            },
+                                        )
                                         .child(number(None))
                                         .child(number(None))
                                         .when(folds.is_some(), |gutter| {
@@ -805,7 +806,7 @@ impl RenderOnce for DiffViewer {
                                         }),
                                 )
                                 .child(div().flex_none().text_color(colors.fg_subtle).child(" "))
-                                .child(note(ix.to_string()))
+                                .child(paint::note(&id, ix.to_string(), colors.fg_muted, cx))
                                 .into_any_element(),
                             Shown::Fold(fold) => {
                                 let (stretch, count, expanded) =

@@ -8,6 +8,7 @@ use jiff::Timestamp;
 
 use crate::{
     Blame, BlameAlignment, BlameAuthor, BlameColumn, BlameLayout, BlameTime, BlameView, BlameWidth,
+    DiffLayout, DiffSide, DiffViewer,
     editor::{CodeEditor, GutterColumn},
     theme::Theme,
 };
@@ -536,6 +537,59 @@ fn a_long_author_is_capped_by_default_while_full_keeps_it(cx: &mut TestAppContex
         blame(&long, "", 1_700_000_000),
     );
     assert!(full > cut, "{full:?} {cut:?}");
+}
+
+struct DiffBlameView {
+    layout: DiffLayout,
+}
+
+impl Render for DiffBlameView {
+    fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+        let old_blame = BlameView::sparse(
+            "diff-old-blame",
+            "one\ntwo",
+            [Some(0), None],
+            [blame("Ada", "Old", 1_700_000_000)],
+        );
+        let new_blame = BlameView::sparse(
+            "diff-new-blame",
+            "one\nTWO",
+            [Some(0), Some(0)],
+            [blame("Bob", "New", 1_700_000_000)],
+        );
+        div().w(px(640.0)).h(px(200.0)).child(
+            DiffViewer::new("blamed-diff", "a.txt", "one\ntwo\n", "one\nTWO\n")
+                .headless()
+                .layout(self.layout)
+                .blame(DiffSide::Old, old_blame)
+                .blame(DiffSide::New, new_blame),
+        )
+    }
+}
+
+#[gpui::test]
+fn diff_viewer_draws_per_side_blame_columns(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    for layout in [DiffLayout::Unified, DiffLayout::Split] {
+        let (_, cx) = cx.add_window_view(|_, _| DiffBlameView { layout });
+        settle(cx);
+        let author = cx
+            .debug_bounds("blame-view-author-0")
+            .expect("blame author draws");
+        assert!(author.size.width > px(0.0));
+        let prefix = match layout {
+            DiffLayout::Unified => "",
+            DiffLayout::Split => "right-",
+        };
+        let code = (0..20)
+            .find_map(|ix| {
+                let selector: &'static str =
+                    Box::leak(format!("diff-text-{prefix}{ix}").into_boxed_str());
+                cx.debug_bounds(selector)
+            })
+            .expect("code draws beside blame");
+        assert!(code.left() > author.left());
+    }
 }
 
 /// A standalone blame in a narrow pane.

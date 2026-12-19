@@ -35,6 +35,8 @@ impl DiffViewer {
             on_code_fold: None,
             hunk_headers: true,
             gutter_strip: false,
+            old_blame: None,
+            new_blame: None,
             find: Rc::default(),
             font_family: None,
             font_size: None,
@@ -171,6 +173,15 @@ impl DiffViewer {
     /// Whether line-number gutter cells draw on the theme's sunken strip; off by default.
     pub fn gutter_strip(mut self, show: bool) -> Self {
         self.gutter_strip = show;
+        self
+    }
+
+    /// Optional blame column for one side beside the diff; absent sides draw nothing.
+    pub fn blame(mut self, side: DiffSide, view: BlameView) -> Self {
+        match side {
+            DiffSide::Old => self.old_blame = Some(view),
+            DiffSide::New => self.new_blame = Some(view),
+        }
         self
     }
 
