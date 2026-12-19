@@ -274,8 +274,7 @@ fn vertical_overlay(
             .into_any_element();
     }
     let available = (geometry.row_width - geometry.divider_width).max(Pixels::ZERO);
-    let left_grid = available * geometry.split_ratio + geometry.divider_width * 0.5;
-    let left_x = geometry.row_left + left_grid - track;
+    let left_x = geometry.row_left + available * geometry.split_ratio - track;
     let right_x = geometry.row_left + geometry.row_width - track;
     overlay
         .child(cell(1, left_x))
@@ -320,8 +319,8 @@ fn bottom_row(
     }
     let available = (geometry.row_width - geometry.divider_width).max(Pixels::ZERO);
     let left_total = available * geometry.split_ratio;
-    let left_grid = left_total + geometry.divider_width * 0.5;
-    let gap = geometry.divider_width * 0.5;
+    let left_grid = left_total;
+    let gap = geometry.divider_width;
     let left = div()
         .flex()
         .flex_none()

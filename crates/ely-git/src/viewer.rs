@@ -5,11 +5,12 @@ mod chrome;
 mod fold;
 mod measure;
 mod options;
+mod paint;
 
 use ely_core::layout::{ScrollbarVisibility, on_axis};
 use ely_editor::fold_marker;
 use gpui::{
-    AnyElement, App, DragMoveEvent, ElementId, FontWeight, Hsla, InteractiveElement, IntoElement,
+    AnyElement, App, DragMoveEvent, ElementId, FontWeight, InteractiveElement, IntoElement,
     MouseButton, ParentElement, Pixels, RenderOnce, Role, SharedString, StatefulInteractiveElement,
     Styled, Window, canvas, div, font, prelude::*, px, relative, transparent_black, uniform_list,
 };
@@ -28,7 +29,7 @@ use crate::{
     primitives::{Disclosure, FocusRing, tab_stop},
     split::{self, SPLIT_MAX, SPLIT_MIN, SplitBounds, SplitDrag, ratio_at},
     theme::{ActiveTheme, ControlSize, IconSize, TextSize},
-    typography::{Ellipsis, LEADING, selection},
+    typography::{LEADING, selection},
 };
 
 /// How a diff lays out.
@@ -195,15 +196,27 @@ impl RenderOnce for DiffViewer {
         );
         let measure_bounds = split_bounds.clone();
         let scrollbar = self.scrollbar;
+        let split = self.layout == DiffLayout::Split;
         let track = scrollbar.map_or(Pixels::ZERO, |style| style.track(window, cx));
-        let divider_width = if scrollbar.is_some() && track > Pixels::ZERO {
+        let hairline = cx.theme().hairline();
+        let split_scrollbars = split && scrollbar.is_some() && track > Pixels::ZERO;
+        let divider_width = if split_scrollbars {
+            hairline
+        } else if scrollbar.is_some() && track > Pixels::ZERO {
             track * 2.0
         } else {
             cx.theme()
                 .icon_size(IconSize::Xs)
                 .to_pixels(window.rem_size())
         };
-        let hairline = cx.theme().hairline();
+        let handle_width = if split_scrollbars {
+            cx.theme()
+                .icon_size(IconSize::Xs)
+                .to_pixels(window.rem_size())
+                .max(px(8.))
+        } else {
+            divider_width
+        };
         let colors = cx.theme().colors.clone();
         let layout = SegmentedControl::new(
             (self.id.clone(), "layout"),
@@ -300,11 +313,14 @@ impl RenderOnce for DiffViewer {
         let fold_width = fold_size * 4.0 / 3.0;
         let fold_label = i18n::text(cx, "git.diff.code_fold", &[]);
         let gutter_strip = self.gutter_strip;
-        let split = self.layout == DiffLayout::Split;
         let split_ratio = self.split_ratio.clamp(SPLIT_MIN, SPLIT_MAX);
         let split_label = split::label(cx);
         let left_track = if split {
-            (track - divider_width * 0.5).max(Pixels::ZERO)
+            if split_scrollbars {
+                track
+            } else {
+                (track - divider_width * 0.5).max(Pixels::ZERO)
+            }
         } else {
             track
         };
@@ -372,24 +388,8 @@ impl RenderOnce for DiffViewer {
                         .children(value.map(|value| value.to_string()))
                 };
                 // A pickable split side adds its own border inside the row's; the strip reaches past both.
-                let gutter = |at: String, nested: bool| {
-                    let gutter = div().flex_none().self_stretch();
-                    let reach = if nested { hairline * 2.0 } else { hairline };
-                    let gutter = if gutter_strip {
-                        gutter
-                            .mt(-reach)
-                            .mb(-reach)
-                            .when(nested, |gutter| gutter.ml(-hairline))
-                    } else {
-                        gutter
-                    };
-                    gutter
-                        .flex()
-                        .items_center()
-                        .gap_2()
-                        .when(gutter_strip, |gutter| gutter.pl_2().bg(colors.sunken))
-                        .debug_selector(move || format!("diff-gutter-{at}"))
-                };
+                let gutter =
+                    |at, nested| paint::gutter(at, nested, gutter_strip, hairline, colors.sunken);
                 // Changed lines toggle when the owner picks lines; a split row washes them behind.
                 let pick = |element: gpui::Div,
                             own: ElementId,
@@ -439,19 +439,6 @@ impl RenderOnce for DiffViewer {
                         let target = chosen.or(new).or(old)?;
                         Some((target.0, target.1, folded_code.contains(&target)))
                     };
-                // A line that ended without a line end, said after it.
-                let note = |at: String| {
-                    let said = i18n::text(cx, "git.diff.no_newline", &[]);
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .id((id.clone(), format!("note-{at}")))
-                        .debug_selector(move || format!("diff-note-{at}"))
-                        .role(Role::Label)
-                        .aria_label(said.clone())
-                        .text_color(colors.fg_muted)
-                        .child(Ellipsis::new(said))
-                };
                 let side = |line: Option<&(Place, DiffLine)>,
                             shown: Option<usize>,
                             at: &str,
@@ -536,7 +523,9 @@ impl RenderOnce for DiffViewer {
                                 )
                                 .children(marker)
                         }))
-                        .children(noted.then(|| note(at.to_string())));
+                        .children(
+                            noted.then(|| paint::note(&id, at.to_string(), colors.fg_muted, cx)),
+                        );
                     match line {
                         Some((place, line)) => {
                             pick(element, own, *place, line, false, cx).into_any_element()
@@ -545,54 +534,6 @@ impl RenderOnce for DiffViewer {
                     }
                 };
                 let divider = |ix: usize| split::divider_gap(&id, ix, divider_width);
-                // Split washes sit behind both sides and bleed into the row's 1px border so colored rows touch.
-                let pair_background =
-                    |ix: usize, left_wash: Option<Hsla>, right_wash: Option<Hsla>| -> AnyElement {
-                        let left_selector = format!("diff-wash-left-{ix}");
-                        let right_selector = format!("diff-wash-right-{ix}");
-                        div()
-                            .absolute()
-                            .inset_0()
-                            .top(-hairline)
-                            .bottom(-hairline)
-                            .flex()
-                            .child(
-                                div()
-                                    .debug_selector(move || left_selector)
-                                    .flex_grow(split_ratio)
-                                    .flex_shrink_1()
-                                    .flex_basis(relative(0.))
-                                    .when_some(left_wash, |side, wash| side.bg(wash)),
-                            )
-                            .child(div().flex_none().w(divider_width))
-                            .child(
-                                div()
-                                    .debug_selector(move || right_selector)
-                                    .flex_grow(1.0 - split_ratio)
-                                    .flex_shrink_1()
-                                    .flex_basis(relative(0.))
-                                    .when_some(right_wash, |side, wash| side.bg(wash)),
-                            )
-                            .into_any_element()
-                    };
-                let divide = || -> AnyElement {
-                    let split_bounds = measure_bounds.clone();
-                    canvas(
-                        move |bounds, window, cx| {
-                            if split::moves_divider(split_bounds.read(cx).row, bounds) {
-                                split_bounds.update(cx, |split, cx| {
-                                    split.row = bounds;
-                                    cx.notify();
-                                });
-                                window.request_animation_frame();
-                            }
-                        },
-                        |_, _, _, _| {},
-                    )
-                    .absolute()
-                    .inset_0()
-                    .into_any_element()
-                };
                 range
                     .map(|ix| {
                         let row = div()
@@ -733,8 +674,11 @@ impl RenderOnce for DiffViewer {
                                             .flex_1()
                                             .min_w_0()
                                             .flex()
-                                            .child(pair_background(
+                                            .child(paint::pair_background(
                                                 ix,
+                                                split_ratio,
+                                                divider_width,
+                                                hairline,
                                                 pair_wash(left.as_ref()),
                                                 pair_wash(right.as_ref()),
                                             ))
@@ -763,7 +707,7 @@ impl RenderOnce for DiffViewer {
                                                 right_fold,
                                                 cx,
                                             ))
-                                            .child(divide()),
+                                            .child(paint::divider_canvas(measure_bounds.clone())),
                                     )
                                     .into_any_element()
                             }
@@ -777,8 +721,11 @@ impl RenderOnce for DiffViewer {
                                         .flex_1()
                                         .min_w_0()
                                         .flex()
-                                        .child(pair_background(
+                                        .child(paint::pair_background(
                                             ix,
+                                            split_ratio,
+                                            divider_width,
+                                            hairline,
                                             (!*old).then_some(colors.hover.opacity(0.5)),
                                             (!*new).then_some(colors.hover.opacity(0.5)),
                                         ))
@@ -807,7 +754,7 @@ impl RenderOnce for DiffViewer {
                                             None,
                                             cx,
                                         ))
-                                        .child(divide()),
+                                        .child(paint::divider_canvas(measure_bounds.clone())),
                                 )
                                 .into_any_element(),
                             Shown::Note { .. } => row
@@ -829,7 +776,7 @@ impl RenderOnce for DiffViewer {
                                         .when(gutter_strip, |sign| sign.pr_2())
                                         .child(" "),
                                 )
-                                .child(note(ix.to_string()))
+                                .child(paint::note(&id, ix.to_string(), colors.fg_muted, cx))
                                 .into_any_element(),
                             Shown::Fold(fold) => {
                                 let (stretch, count, expanded) =
@@ -881,7 +828,9 @@ impl RenderOnce for DiffViewer {
                 let row = state.row;
                 let area = state.area;
                 (area.size.width > Pixels::ZERO && row.size.width > divider_width).then(|| {
-                    row.left() - area.left() + (row.size.width - divider_width) * split_ratio
+                    let divider_left =
+                        row.left() - area.left() + (row.size.width - divider_width) * split_ratio;
+                    divider_left + divider_width * 0.5 - handle_width * 0.5
                 })
             })
             .flatten();
@@ -986,7 +935,7 @@ impl RenderOnce for DiffViewer {
                                 hover: colors.hover.opacity(0.5),
                                 line: colors.border,
                                 hairline,
-                                divider_width,
+                                divider_width: handle_width,
                                 focus: draggable.then_some(focus),
                                 drag_owner,
                                 on_change: self.on_split_ratio_change,

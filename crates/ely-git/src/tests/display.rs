@@ -7,7 +7,7 @@ use gpui::{
 };
 
 use crate::{
-    DiffLayout, DiffViewer, diff,
+    DiffLayout, DiffViewer, Stretch, diff,
     rows::{Shown, ShownOptions, shown},
     theme::{ActiveTheme as _, Theme},
 };
@@ -305,8 +305,30 @@ fn per_pane_scrollbars_render_and_vertical_range_scrolls(cx: &mut TestAppContext
         .debug_bounds("diff-gutter-left-0")
         .expect("left gutter strip");
     assert_eq!(x1.origin.x, text.origin.x);
-    assert_eq!(x1.size.width, text.size.width);
+    assert_eq!(x1.size.width, text.size.width - y1.size.width);
     assert_eq!(gutter.right(), x1.origin.x);
+}
+
+#[gpui::test]
+fn right_gutter_meets_the_split_divider(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    let (_, cx) = cx.add_window_view(|_, _| Scrollable {
+        scroll: UniformListScrollHandle::new(),
+        old: "a\nb\n".to_owned(),
+        new: "a\nc\n".to_owned(),
+        layout: DiffLayout::Split,
+    });
+    settle(cx);
+    let line = cx.debug_bounds("diff-divider-line").expect("divider line");
+    let gutter = cx
+        .debug_bounds("diff-gutter-right-1")
+        .expect("right gutter");
+    assert!(
+        (gutter.left() - line.right()).abs() <= px(0.5),
+        "{gutter:?} {line:?}"
+    );
+    let splitter = cx.debug_bounds("diff-splitter").expect("splitter handle");
+    assert!(splitter.size.width >= px(8.0), "{splitter:?}");
 }
 
 #[gpui::test]
@@ -349,6 +371,27 @@ fn horizontal_wheel_scrolls_diff_code(cx: &mut TestAppContext) {
         scrollable.scroll.0.borrow().base_handle.offset().y
     });
     assert_eq!(vertical, px(0.0));
+}
+
+#[test]
+fn change_rows_follow_visible_hunks_and_options() {
+    let old = lines(&[]);
+    let new = lines(&[15]);
+    let stretches = std::rc::Rc::new(diff(&old, &new, 3));
+    let fold = stretches
+        .iter()
+        .position(|stretch| matches!(stretch, Stretch::Folded(_)))
+        .expect("a folded stretch");
+    let closed = DiffViewer::from_stretches("changes", "a.txt", stretches.clone()).change_rows();
+    assert_eq!(closed.len(), 1);
+    let opened = DiffViewer::from_stretches("changes", "a.txt", stretches.clone())
+        .open([fold])
+        .change_rows();
+    assert!(opened[0] > closed[0]);
+    let headerless = DiffViewer::from_stretches("changes", "a.txt", stretches)
+        .hunk_headers(false)
+        .change_rows();
+    assert!(headerless[0] < closed[0]);
 }
 
 #[test]

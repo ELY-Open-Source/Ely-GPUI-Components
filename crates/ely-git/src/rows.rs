@@ -113,6 +113,30 @@ pub(super) fn shown(stretches: &[Stretch], view: ShownOptions<'_>) -> Vec<Shown>
     noted
 }
 
+/// First visible row of every changed hunk among the viewer's rows.
+pub(super) fn change_rows(rows: &[Shown], stretches: &[Stretch]) -> Vec<usize> {
+    let mut starts = Vec::new();
+    let mut last = None;
+    for (row, shown) in rows.iter().enumerate() {
+        let stretch = match shown {
+            Shown::Line((stretch, _), _) => *stretch,
+            Shown::Pair(left, right) => match left.as_ref().or(right.as_ref()) {
+                Some((place, _)) => place.0,
+                None => continue,
+            },
+            _ => continue,
+        };
+        if last == Some(stretch) {
+            continue;
+        }
+        if matches!(stretches.get(stretch), Some(Stretch::Hunk { .. })) {
+            starts.push(row);
+        }
+        last = Some(stretch);
+    }
+    starts
+}
+
 fn unchanged_rows(rows: &mut Vec<Shown>, stretch: usize, lines: &[DiffLine], layout: DiffLayout) {
     rows.extend(lines.iter().enumerate().map(|(at, line)| {
         let place = (stretch, at);

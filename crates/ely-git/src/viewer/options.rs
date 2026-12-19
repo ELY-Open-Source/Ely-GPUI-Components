@@ -1,6 +1,7 @@
 //! `DiffViewer`'s builder: what a host sets before it draws.
 
 use super::*;
+use crate::rows;
 
 impl DiffViewer {
     /// Views the change in `path` from `old` to `new`.
@@ -64,6 +65,32 @@ impl DiffViewer {
     pub fn track_scroll(mut self, scroll: &gpui::UniformListScrollHandle) -> Self {
         self.scroll = Some(scroll.clone());
         self
+    }
+
+    /// First visible row of each changed hunk under the current layout, folds and code folds.
+    pub fn change_rows(&self) -> Vec<usize> {
+        let shown_rows = rows::shown(
+            &self.stretches,
+            rows::ShownOptions {
+                layout: self.layout,
+                open: &self.open,
+                closable: self.on_close.is_some(),
+                notes: self.no_newline_note,
+                folds: self.fold_controls,
+                headers: self.hunk_headers,
+            },
+        );
+        let visible = match self
+            .code_folds
+            .then(|| Rc::new(CodeFolds::from_stretches(&self.stretches)))
+        {
+            Some(folds) => {
+                let hidden = Hidden::new(&folds, &self.folded_code);
+                visible_rows(shown_rows, &hidden)
+            }
+            None => shown_rows,
+        };
+        rows::change_rows(&visible, &self.stretches)
     }
 
     /// Stretches made elsewhere, such as from Git's own diff.

@@ -1,7 +1,7 @@
 use std::rc::Rc;
 
 use ely_gpui_component::{
-    buttons::{ToggleButton, ToggleItem},
+    buttons::{Button, ToggleButton, ToggleItem},
     git::{
         ConflictResolver, DiffLayout, DiffSide, DiffViewer, FindSpan, Take, ThreeWayMerge, regions,
     },
@@ -10,8 +10,8 @@ use ely_gpui_component::{
     typography::Caption,
 };
 use gpui::{
-    App, Div, IntoElement, ParentElement, SharedString, Styled, UniformListScrollHandle, Window,
-    div, px,
+    App, Div, IntoElement, ParentElement, ScrollStrategy, SharedString, Styled,
+    UniformListScrollHandle, Window, div, px,
 };
 
 use crate::{
@@ -243,6 +243,7 @@ pub fn viewer(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
     div()
         .child(inline)
         .child(scrollbars(window, cx))
+        .child(change_navigation(window, cx))
         .child(code_folds(window, cx))
         .child(gutter(window, cx))
         .child(display(window, cx))
@@ -293,7 +294,7 @@ fn scrollbars(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
     .clone();
     section(
         "DiffViewer / Scrollbars",
-        "Opt into scrollbar chrome with `scrollbar_style`: each pane draws vertical and horizontal bars with the configured rounding, inset and visibility, split panes share vertical and horizontal scrolling while each clamps horizontal travel to its own code width, and `gutter_strip` meets the code and tracks.",
+        "Opt into scrollbar chrome with `scrollbar_style`: each pane draws vertical and horizontal bars with the configured rounding, inset and visibility, split panes share vertical and horizontal scrolling while each clamps horizontal travel to its own code width, the split divider is a hairline with the left scrollbar inside its pane and the right gutter meeting the divider, and `gutter_strip` meets the code and tracks.",
         cx,
     )
     .child(
@@ -326,6 +327,88 @@ fn scrollbars(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
             ),
         ),
     )
+}
+
+fn change_nav_pair() -> (String, String) {
+    let mut old = String::new();
+    let mut new = String::new();
+    for line in 1..=36 {
+        old.push_str(&format!("fn step_{line:02}() {{}}\n"));
+        if matches!(line, 3 | 18 | 33) {
+            new.push_str(&format!("fn step_{line:02}() {{ changed(); }}\n"));
+        } else {
+            new.push_str(&format!("fn step_{line:02}() {{}}\n"));
+        }
+    }
+    (old, new)
+}
+
+fn change_navigation(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
+    let (old, new) = change_nav_pair();
+    let scroll = keep(
+        "git-change-nav-scroll",
+        UniformListScrollHandle::new,
+        window,
+        cx,
+    )
+    .read(cx)
+    .clone();
+    let current = keep("git-change-nav-index", || 0usize, window, cx);
+    let now = *current.read(cx);
+    let viewer = DiffViewer::new("git-change-nav-view", "src/palette.rs", &old, &new)
+        .layout(DiffLayout::Unified)
+        .track_scroll(&scroll);
+    let changes = viewer.change_rows();
+    let (previous, next) = (current.clone(), current.clone());
+    let (scroll_previous, scroll_next) = (scroll.clone(), scroll.clone());
+    let (rows_previous, rows_next) = (changes.clone(), changes.clone());
+    section(
+        "DiffViewer / Change navigation",
+        "`change_rows()` gives the visible row of each changed hunk for host previous and next navigation; the buttons scroll the shared list handle to that row.",
+        cx,
+    )
+    .child(probe(
+        "git-change-nav",
+        div()
+            .w(px(840.))
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(probe(
+                        "git-change-prev",
+                        Button::new("git-change-prev", "Previous").on_click(move |_, _, cx| {
+                            let Some(last) = rows_previous.len().checked_sub(1) else {
+                                return;
+                            };
+                            let at = if now == 0 { last } else { now - 1 };
+                            if let Some(row) = rows_previous.get(at) {
+                                scroll_previous
+                                    .scroll_to_item_strict(*row, ScrollStrategy::Center);
+                            }
+                            set(&previous, at, cx);
+                        }),
+                    ))
+                    .child(probe(
+                        "git-change-next",
+                        Button::new("git-change-next", "Next").on_click(move |_, _, cx| {
+                            let Some(last) = rows_next.len().checked_sub(1) else {
+                                return;
+                            };
+                            let at = if now >= last { 0 } else { now + 1 };
+                            if let Some(row) = rows_next.get(at) {
+                                scroll_next.scroll_to_item_strict(*row, ScrollStrategy::Center);
+                            }
+                            set(&next, at, cx);
+                        }),
+                    )),
+            )
+            .child(framed(viewer, cx).h(px(240.))),
+    ))
 }
 
 fn gutter(_window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
