@@ -5,10 +5,9 @@ use std::rc::Rc;
 use gpui::{
     AnyElement, App, Bounds, ElementId, EmptyView, EntityId, FocusHandle, Hsla, Orientation,
     Pixels, Role, SharedString, StatefulInteractiveElement, Styled, Window, div, prelude::*,
-    transparent_black,
 };
 
-use crate::{i18n, primitives::FocusRing};
+use crate::{i18n, theme::ActiveTheme};
 
 /// The least share of a split's width the old pane keeps.
 pub(super) const SPLIT_MIN: f32 = 0.2;
@@ -53,7 +52,6 @@ pub(super) struct Splitter<'a> {
     pub(super) left: Pixels,
     pub(super) split_ratio: f32,
     pub(super) label: SharedString,
-    pub(super) hover: Hsla,
     pub(super) line: Hsla,
     pub(super) hairline: Pixels,
     pub(super) divider_width: Pixels,
@@ -69,7 +67,6 @@ pub(super) fn splitter(spec: Splitter<'_>, cx: &App) -> AnyElement {
         left,
         split_ratio,
         label,
-        hover,
         line,
         hairline,
         divider_width,
@@ -77,6 +74,7 @@ pub(super) fn splitter(spec: Splitter<'_>, cx: &App) -> AnyElement {
         drag_owner,
         on_change,
     } = spec;
+    let hover = cx.theme().colors.accent.opacity(0.1);
     div()
         .id((id.clone(), "splitter"))
         .debug_selector(|| "diff-splitter".to_owned())
@@ -101,9 +99,7 @@ pub(super) fn splitter(spec: Splitter<'_>, cx: &App) -> AnyElement {
                 .aria_max_numeric_value(f64::from((SPLIT_MAX * 100.0).round()))
                 .aria_orientation(Orientation::Horizontal)
                 .track_focus(&focus)
-                .border_1()
-                .border_color(transparent_black())
-                .focus_ring(cx)
+                .focus(move |style| style.bg(hover))
                 .on_key_down(move |event, window, cx| {
                     let next = match event.keystroke.key.as_str() {
                         "left" => split_ratio - 0.05,
