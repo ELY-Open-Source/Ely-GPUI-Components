@@ -948,7 +948,6 @@ impl RenderOnce for DiffViewer {
                                 left,
                                 split_ratio,
                                 label: split_label,
-                                hover: colors.hover.opacity(0.5),
                                 line: colors.border,
                                 hairline,
                                 divider_width,
