@@ -12,6 +12,7 @@ mod commit;
 mod display;
 mod find;
 mod folds;
+mod gutter;
 mod no_newline;
 mod picking;
 mod selection;

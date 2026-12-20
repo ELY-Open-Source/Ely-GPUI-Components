@@ -251,6 +251,7 @@ pub fn viewer(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
         .child(change_navigation(window, cx))
         .child(code_folds(window, cx))
         .child(gutter(window, cx))
+        .child(adaptive_gutter(window, cx))
         .child(display(window, cx))
         .child(typography(window, cx))
         .child(find(window, cx))
@@ -605,6 +606,116 @@ fn gutter(_window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
                 px(400.),
                 cx,
             )),
+    ))
+}
+
+const SPACING_OLD: &str =
+    "fn total(items: &[i32]) -> i32 {\n    let base = items.len() as i32;\n    base + 1\n}\n";
+const SPACING_NEW: &str =
+    "fn total(items: &[i32]) -> i32 {\n    let base = items.len() as i32;\n    base + 2\n}\n";
+
+fn adaptive_gutter(_window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
+    let layout = BlameLayout::new()
+        .columns([BlameColumn::Author])
+        .author(BlameAuthor::Name);
+    let old_blame = BlameView::sparse(
+        "git-spacing-old",
+        SPACING_OLD,
+        [Some(0), Some(1), Some(1), Some(0)],
+        [
+            blame_entry("5c21d9e", "Sam Ortiz", "5 days ago", "First palette", 1.0),
+            blame_entry("2f8a1c4", "Mei Lin", "3 days ago", "Reserve room", 0.4),
+        ],
+    )
+    .layout(layout.clone());
+    let new_blame = BlameView::sparse(
+        "git-spacing-new",
+        SPACING_NEW,
+        [Some(0), Some(1), Some(1), Some(0)],
+        [
+            blame_entry("5c21d9e", "Sam Ortiz", "5 days ago", "First palette", 1.0),
+            blame_entry("9f2c1a4", "Ada Park", "1 day ago", "Lift colors", 0.15),
+        ],
+    )
+    .layout(layout);
+    section(
+        "DiffViewer / Gutter spacing",
+        "A blame shell pads one code advance on both sides before its 1 px divider. `adaptive_gutter(true)` opts into the editor's compact gutter: padded number and fold cells, two-advance fold slots, and separated old/new numbers in unified rows; off by default.",
+        cx,
+    )
+    .child(probe(
+        "git-diff-gutter-spacing",
+        div()
+            .w(px(840.))
+            .flex()
+            .flex_col()
+            .gap_4()
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(Caption::new("Blame shell"))
+                    .child(
+                        framed_in(
+                            DiffViewer::new("git-gutter-blame", "src/total.rs", SPACING_OLD, SPACING_NEW)
+                                .layout(DiffLayout::Split)
+                                .blame(DiffSide::Old, old_blame)
+                                .blame(DiffSide::New, new_blame),
+                            px(840.),
+                            cx,
+                        )
+                        .h(px(160.)),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(Caption::new("Adaptive Split"))
+                    .child(
+                        framed_in(
+                            DiffViewer::new(
+                                "git-gutter-adaptive-split",
+                                "src/total.rs",
+                                SPACING_OLD,
+                                SPACING_NEW,
+                            )
+                            .layout(DiffLayout::Split)
+                            .gutter_strip(true)
+                            .adaptive_gutter(true)
+                            .code_folds(true),
+                            px(840.),
+                            cx,
+                        )
+                        .h(px(160.)),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(Caption::new("Adaptive Unified"))
+                    .child(
+                        framed_in(
+                            DiffViewer::new(
+                                "git-gutter-adaptive-unified",
+                                "src/total.rs",
+                                SPACING_OLD,
+                                SPACING_NEW,
+                            )
+                            .layout(DiffLayout::Unified)
+                            .gutter_strip(true)
+                            .adaptive_gutter(true)
+                            .code_folds(true),
+                            px(840.),
+                            cx,
+                        )
+                        .h(px(160.)),
+                    ),
+            ),
     ))
 }
 
