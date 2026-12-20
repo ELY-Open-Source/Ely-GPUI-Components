@@ -4,7 +4,7 @@ use ely_editor::GutterColumn;
 use gpui::{
     AnyElement, App, ElementId, Entity, Hsla, InteractiveElement, IntoElement, MouseButton,
     ParentElement, Pixels, Role, SharedString, StatefulInteractiveElement, Styled, Window, canvas,
-    div, prelude::*, px, relative,
+    div, prelude::*, relative,
 };
 
 use super::{DiffHighlighter, DiffSide, FindSpan, OnCodeFold, OnLine, fold::FoldControls};
@@ -21,22 +21,22 @@ use crate::{
 };
 
 /// The width a blame cell's shell adds around its content and divider.
-pub(super) fn blame_reserved(advance: Pixels) -> Pixels {
-    advance * 2.0 + px(1.0)
+pub(super) fn blame_reserved(advance: Pixels, hairline: Pixels) -> Pixels {
+    advance * 2.0 + hairline
 }
 
 /// The width a padded blame shell adds to its measured content, including its divider.
-pub(super) fn blame_total(width: Pixels, advance: Pixels) -> Pixels {
+pub(super) fn blame_total(width: Pixels, advance: Pixels, hairline: Pixels) -> Pixels {
     if width > Pixels::ZERO {
-        width + blame_reserved(advance)
+        width + blame_reserved(advance, hairline)
     } else {
         Pixels::ZERO
     }
 }
 
 /// The content width a padded blame shell leaves between its insets and divider.
-pub(super) fn blame_content(total: Pixels, advance: Pixels) -> Pixels {
-    let reserved = blame_reserved(advance);
+pub(super) fn blame_content(total: Pixels, advance: Pixels, hairline: Pixels) -> Pixels {
+    let reserved = blame_reserved(advance, hairline);
     if total > reserved {
         total - reserved
     } else {
@@ -58,10 +58,11 @@ pub(super) struct BlameCell<'a> {
 
 /// A blame cell in a padded shell whose right border divides it from the line numbers.
 pub(super) fn blame_cell(cell: BlameCell<'_>) -> AnyElement {
+    let hairline = cell.cx.theme().hairline();
     let rendered = GutterColumn::render(
         cell.view,
         cell.line,
-        blame_content(cell.width, cell.advance),
+        blame_content(cell.width, cell.advance, hairline),
         cell.advance,
         cell.rem_size,
         cell.window,
@@ -79,7 +80,7 @@ pub(super) fn blame_cell(cell: BlameCell<'_>) -> AnyElement {
         .items_center()
         .pl(cell.advance)
         .pr(cell.advance)
-        .border_r_1()
+        .border_r(hairline)
         .border_color(cell.cx.theme().colors.border)
         .overflow_hidden()
         .debug_selector(move || format!("diff-blame-divider-{at}"))
@@ -287,21 +288,32 @@ pub(super) struct Side<'a> {
     pub(super) leading: f32,
 }
 
+/// One split side's row: its line, shown number, element id, row index, selection, note, pane, flex share and fold.
+pub(super) struct SideRow<'a> {
+    pub(super) line: Option<&'a (Place, DiffLine)>,
+    pub(super) shown: Option<usize>,
+    pub(super) at: &'a str,
+    pub(super) ix: usize,
+    pub(super) selection: &'a Entity<selection::TextSelection>,
+    pub(super) noted: bool,
+    pub(super) pane: DiffSide,
+    pub(super) grow: f32,
+    pub(super) fold: Option<(DiffSide, usize, bool)>,
+}
+
 impl Side<'_> {
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn render(
-        &self,
-        line: Option<&(Place, DiffLine)>,
-        shown: Option<usize>,
-        at: &str,
-        ix: usize,
-        selection: &Entity<selection::TextSelection>,
-        noted: bool,
-        pane: DiffSide,
-        grow: f32,
-        fold: Option<(DiffSide, usize, bool)>,
-        cx: &App,
-    ) -> AnyElement {
+    pub(super) fn render(&self, row: SideRow<'_>, cx: &App) -> AnyElement {
+        let SideRow {
+            line,
+            shown,
+            at,
+            ix,
+            selection,
+            noted,
+            pane,
+            grow,
+            fold,
+        } = row;
         let fold_view = FoldControls {
             id: self.id,
             handler: self.on_code_fold.cloned(),

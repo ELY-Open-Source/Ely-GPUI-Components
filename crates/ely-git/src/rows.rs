@@ -177,6 +177,7 @@ pub(super) fn colors_of(
     let thickness = cx.theme().underline_thickness();
     highlighter(text, cx)
         .into_iter()
+        .filter(|(range, _)| fits(text, range, "host highlight"))
         .map(|(range, highlight)| {
             let style = HighlightStyle {
                 color: Some(highlight.color),
@@ -362,6 +363,24 @@ mod tests {
                     }
                 )]
             );
+        });
+    }
+
+    #[gpui::test]
+    fn a_host_span_off_the_line_is_dropped(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| {
+            crate::init_for_tests(cx);
+            let color = gpui::hsla(0.31, 1.0, 0.5, 1.0);
+            let highlighter: crate::DiffHighlighter = std::rc::Rc::new(move |line, _| {
+                let reversed = std::ops::Range { start: 4, end: 2 };
+                [0..line.len() + 5, reversed, 1..2, 0..2]
+                    .into_iter()
+                    .map(|range| (range, crate::forms::Highlight::new(color)))
+                    .collect()
+            });
+            let styles = super::colors_of("é = 1", None, Some(&highlighter), cx);
+            let ranges: Vec<_> = styles.into_iter().map(|(range, _)| range).collect();
+            assert_eq!(ranges, vec![std::ops::Range { start: 0, end: 2 }]);
         });
     }
 

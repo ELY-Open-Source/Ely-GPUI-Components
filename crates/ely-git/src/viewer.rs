@@ -273,12 +273,14 @@ impl RenderOnce for DiffViewer {
             paint::blame_total(
                 GutterColumn::width(view, advance, rem_size, window, cx),
                 advance,
+                cx.theme().hairline(),
             )
         });
         let new_blame_width = self.new_blame.as_ref().map_or(Pixels::ZERO, |view| {
             paint::blame_total(
                 GutterColumn::width(view, advance, rem_size, window, cx),
                 advance,
+                cx.theme().hairline(),
             )
         });
         let unified_blame_width = old_blame_width.max(new_blame_width);
@@ -647,28 +649,32 @@ impl RenderOnce for DiffViewer {
                                                 pair_wash(right.as_ref()),
                                             ))
                                             .child(side.render(
-                                                left.as_ref(),
-                                                old,
-                                                &format!("left-{ix}"),
-                                                ix,
-                                                &left_rows,
-                                                false,
-                                                DiffSide::Old,
-                                                split_ratio,
-                                                left_fold,
+                                                paint::SideRow {
+                                                    line: left.as_ref(),
+                                                    shown: old,
+                                                    at: &format!("left-{ix}"),
+                                                    ix,
+                                                    selection: &left_rows,
+                                                    noted: false,
+                                                    pane: DiffSide::Old,
+                                                    grow: split_ratio,
+                                                    fold: left_fold,
+                                                },
                                                 cx,
                                             ))
                                             .child(divider(ix))
                                             .child(side.render(
-                                                right.as_ref(),
-                                                new,
-                                                &format!("right-{ix}"),
-                                                ix,
-                                                &right_rows,
-                                                false,
-                                                DiffSide::New,
-                                                1.0 - split_ratio,
-                                                right_fold,
+                                                paint::SideRow {
+                                                    line: right.as_ref(),
+                                                    shown: new,
+                                                    at: &format!("right-{ix}"),
+                                                    ix,
+                                                    selection: &right_rows,
+                                                    noted: false,
+                                                    pane: DiffSide::New,
+                                                    grow: 1.0 - split_ratio,
+                                                    fold: right_fold,
+                                                },
                                                 cx,
                                             ))
                                             .child(paint::divider_canvas(measure_bounds.clone())),
@@ -694,28 +700,32 @@ impl RenderOnce for DiffViewer {
                                             (!*new).then_some(colors.hover.opacity(0.5)),
                                         ))
                                         .child(side.render(
-                                            None,
-                                            None,
-                                            &format!("left-{ix}"),
-                                            ix,
-                                            &left_rows,
-                                            *old,
-                                            DiffSide::Old,
-                                            split_ratio,
-                                            None,
+                                            paint::SideRow {
+                                                line: None,
+                                                shown: None,
+                                                at: &format!("left-{ix}"),
+                                                ix,
+                                                selection: &left_rows,
+                                                noted: *old,
+                                                pane: DiffSide::Old,
+                                                grow: split_ratio,
+                                                fold: None,
+                                            },
                                             cx,
                                         ))
                                         .child(divider(ix))
                                         .child(side.render(
-                                            None,
-                                            None,
-                                            &format!("right-{ix}"),
-                                            ix,
-                                            &right_rows,
-                                            *new,
-                                            DiffSide::New,
-                                            1.0 - split_ratio,
-                                            None,
+                                            paint::SideRow {
+                                                line: None,
+                                                shown: None,
+                                                at: &format!("right-{ix}"),
+                                                ix,
+                                                selection: &right_rows,
+                                                noted: *new,
+                                                pane: DiffSide::New,
+                                                grow: 1.0 - split_ratio,
+                                                fold: None,
+                                            },
                                             cx,
                                         ))
                                         .child(paint::divider_canvas(measure_bounds.clone())),

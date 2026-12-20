@@ -747,3 +747,10 @@ Issues #74 and #75 (Raiden-MeixElysia, for ElyOffice#255 and PR #257). Advisor (
 
 - Round 1: T131 PASS. T132 FAIL: `open_hosted`'s first rustdoc line said the window opens at the base rem.
 - Round 2: the line says the window opens at `rem` and `size` is its size at the base rem. PASS.
+
+## T133–T135, 2026-12-20
+
+PRs #76–#78 (icefery), one commit each on `0dbb432e`, merged on `main` by the lead in order. #77's `CONTEXT` and `On*` aliases stay in `options.rs`; #77's highlighter reaches #78's `paint::Side` as a field and the unified `code(` call; `CHANGELOG.md` keeps every line; `stories.json` is rerun by `scripts/stories.py`. Reviewed as `e6d70161` and the working tree over it.
+
+- Advisor (a): split, order and conflict plan right. Fixes taken before review: #77's host spans pass through `fits`, so one off its line logs and is dropped (`a_host_span_off_the_line_is_dropped` fails without it); #78's blame shell reserves and draws the theme's `hairline`, not a raw `px(1.0)`; `Side::render`'s ten arguments are `SideRow`, the `too_many_arguments` allow gone; #77's CHANGELOG line says the host keeps one `Rc`. `MeasuredDiff` keeps no gutter key: code widths do not read the gutter. The shared fake text system in `tests/` stays as the PRs wrote it.
+- Round 1: T133, T134, T135 PASS.
