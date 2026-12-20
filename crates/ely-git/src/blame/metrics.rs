@@ -19,7 +19,7 @@ use super::{Blame, BlameAlignment, BlameAuthor, BlameColumn, BlameLayout, BlameT
 pub(super) fn blame_label(
     blame: &Blame,
     time: BlameTime,
-    cell: BlameCellMetrics,
+    cell: &BlameCellMetrics,
     cx: &App,
 ) -> SharedString {
     let said = [
@@ -46,22 +46,24 @@ fn one_line(text: &str) -> SharedString {
         .into()
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub(super) struct BlameCellMetrics {
     advance: Pixels,
     avatar: Pixels,
     text_size: Pixels,
     now: Timestamp,
+    family: SharedString,
 }
 
 impl BlameCellMetrics {
-    pub(super) fn new(advance: Pixels, rem_size: Pixels, cx: &App) -> Self {
+    pub(super) fn new(advance: Pixels, rem_size: Pixels, family: &SharedString, cx: &App) -> Self {
         let theme = cx.theme();
         Self {
             advance,
             avatar: theme.avatar_size(AvatarSize::Xs).to_pixels(rem_size),
             text_size: theme.text_size(TextSize::Xs).to_pixels(rem_size),
             now: format::now(),
+            family: family.clone(),
         }
     }
 }
@@ -77,7 +79,7 @@ impl BlameMetrics {
         layout: &BlameLayout,
         owners: &[Option<usize>],
         blames: &[Blame],
-        cell: BlameCellMetrics,
+        cell: &BlameCellMetrics,
         window: &Window,
         cx: &App,
     ) -> Self {
@@ -145,18 +147,12 @@ fn fixed_zone(offset_minutes: i32) -> Option<TimeZone> {
         .map(TimeZone::fixed)
 }
 
-fn text_width(
-    text: &str,
-    weight: FontWeight,
-    cell: BlameCellMetrics,
-    window: &Window,
-    cx: &App,
-) -> Pixels {
+fn text_width(text: &str, weight: FontWeight, cell: &BlameCellMetrics, window: &Window) -> Pixels {
     if text.is_empty() {
         return Pixels::ZERO;
     }
     let text = one_line(text);
-    let mut face = font(cx.theme().font_family.clone());
+    let mut face = font(cell.family.clone());
     face.weight = weight;
     let run = TextRun {
         len: text.len(),
@@ -198,7 +194,7 @@ fn column_width(
     blame: &Blame,
     column: BlameColumn,
     layout: &BlameLayout,
-    cell: BlameCellMetrics,
+    cell: &BlameCellMetrics,
     window: &Window,
     cx: &App,
 ) -> Pixels {
@@ -206,7 +202,7 @@ fn column_width(
         BlameColumn::Author => {
             let name = || {
                 capped(
-                    text_width(&blame.author, FontWeight::MEDIUM, cell, window, cx),
+                    text_width(&blame.author, FontWeight::MEDIUM, cell, window),
                     layout.author_width,
                     cell,
                 )
@@ -222,10 +218,9 @@ fn column_width(
             FontWeight::NORMAL,
             cell,
             window,
-            cx,
         ),
         BlameColumn::Subject => capped(
-            text_width(&blame.subject, FontWeight::NORMAL, cell, window, cx),
+            text_width(&blame.subject, FontWeight::NORMAL, cell, window),
             layout.subject_width,
             cell,
         ),
@@ -233,7 +228,7 @@ fn column_width(
 }
 
 /// A text's width held to a column's cap in character cells.
-fn capped(width: Pixels, cap: BlameWidth, cell: BlameCellMetrics) -> Pixels {
+fn capped(width: Pixels, cap: BlameWidth, cell: &BlameCellMetrics) -> Pixels {
     match cap {
         BlameWidth::Full => width,
         BlameWidth::Max(0) => Pixels::ZERO,
@@ -246,7 +241,7 @@ pub(super) struct BlameCells<'a> {
     line: usize,
     layout: &'a BlameLayout,
     metrics: &'a BlameMetrics,
-    cell: BlameCellMetrics,
+    cell: &'a BlameCellMetrics,
     window: &'a Window,
     cx: &'a App,
 }
@@ -257,7 +252,7 @@ impl<'a> BlameCells<'a> {
         line: usize,
         layout: &'a BlameLayout,
         metrics: &'a BlameMetrics,
-        cell: BlameCellMetrics,
+        cell: &'a BlameCellMetrics,
         window: &'a Window,
         cx: &'a App,
     ) -> Self {
@@ -377,7 +372,10 @@ mod tests {
     use gpui::{TestAppContext, px};
 
     use super::{BlameCellMetrics, blame_label, one_line};
-    use crate::{Blame, BlameTime, theme::Theme};
+    use crate::{
+        Blame, BlameTime,
+        theme::{ActiveTheme, Theme},
+    };
 
     #[test]
     fn line_breaks_and_controls_become_spaces() {
@@ -402,8 +400,9 @@ mod tests {
             offset_minutes: 0,
         };
         let said = cx.update(|cx| {
-            let cell = BlameCellMetrics::new(px(8.0), px(16.0), cx);
-            blame_label(&blame, BlameTime::Absolute, cell, cx)
+            let family = cx.theme().font_family.clone();
+            let cell = BlameCellMetrics::new(px(8.0), px(16.0), &family, cx);
+            blame_label(&blame, BlameTime::Absolute, &cell, cx)
         });
         assert_eq!(said.as_ref(), "2023-11-14");
     }
@@ -422,8 +421,9 @@ mod tests {
             offset_minutes: 0,
         };
         let said = cx.update(|cx| {
-            let cell = BlameCellMetrics::new(px(8.0), px(16.0), cx);
-            blame_label(&blame, BlameTime::Absolute, cell, cx)
+            let family = cx.theme().font_family.clone();
+            let cell = BlameCellMetrics::new(px(8.0), px(16.0), &family, cx);
+            blame_label(&blame, BlameTime::Absolute, &cell, cx)
         });
         assert_eq!(said.as_ref(), "a1b2c3");
     }

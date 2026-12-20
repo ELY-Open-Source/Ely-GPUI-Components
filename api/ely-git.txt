@@ -388,6 +388,7 @@ pub fn ely_git::BlameTime::eq(&self, &Self) -> bool
 pub fn ely_git::BlameTime::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn ely_git::BlameView::clone(&self) -> Self
 pub fn ely_git::BlameView::current(self, usize) -> Self
+pub fn ely_git::BlameView::font_family(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
 pub fn ely_git::BlameView::into_any_element(self) -> gpui::element::AnyElement
 pub fn ely_git::BlameView::into_element(self) -> Self::Element
 pub fn ely_git::BlameView::layout(self, ely_git::BlameLayout) -> Self

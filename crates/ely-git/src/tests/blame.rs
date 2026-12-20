@@ -1,7 +1,9 @@
-use std::{cell::RefCell, rc::Rc};
+use std::{borrow::Cow, cell::RefCell, rc::Rc, sync::Arc};
 
 use gpui::{
-    Entity, IntoElement, Modifiers, ParentElement, Pixels, Render, Styled, TestAppContext,
+    Bounds, DevicePixels, Entity, Font, FontId, FontMetrics, FontRun, GlyphId, IntoElement,
+    LineLayout, Modifiers, NoopTextSystem, ParentElement, Pixels, PlatformTextSystem, Render,
+    RenderGlyphParams, Size, Styled, TestAppContext, TestDispatcher, TextRenderingMode,
     VisualTestContext, Window, div, px,
 };
 use jiff::Timestamp;
@@ -34,6 +36,84 @@ fn settle(cx: &mut VisualTestContext) {
     cx.run_until_parked();
     cx.update(|window, _| window.refresh());
     cx.run_until_parked();
+}
+
+const CUSTOM_MONO: &str = "Custom Mono";
+const PROPORTIONAL_FONT: FontId = FontId(1);
+const MONO_FONT: FontId = FontId(2);
+
+/// Test text with narrow `1`s except in the custom monospaced family.
+struct FamilyTextSystem;
+
+impl PlatformTextSystem for FamilyTextSystem {
+    fn add_fonts(&self, fonts: Vec<Cow<'static, [u8]>>) -> gpui::Result<()> {
+        NoopTextSystem.add_fonts(fonts)
+    }
+
+    fn all_font_names(&self) -> Vec<String> {
+        NoopTextSystem.all_font_names()
+    }
+
+    fn font_id(&self, descriptor: &Font) -> gpui::Result<FontId> {
+        Ok(match descriptor.family.as_ref() {
+            CUSTOM_MONO => MONO_FONT,
+            _ => PROPORTIONAL_FONT,
+        })
+    }
+
+    fn font_metrics(&self, font_id: FontId) -> FontMetrics {
+        NoopTextSystem.font_metrics(font_id)
+    }
+
+    fn typographic_bounds(&self, font_id: FontId, glyph_id: GlyphId) -> gpui::Result<Bounds<f32>> {
+        NoopTextSystem.typographic_bounds(font_id, glyph_id)
+    }
+
+    fn advance(&self, font_id: FontId, glyph_id: GlyphId) -> gpui::Result<Size<f32>> {
+        NoopTextSystem.advance(font_id, glyph_id)
+    }
+
+    fn glyph_for_char(&self, font_id: FontId, ch: char) -> Option<GlyphId> {
+        NoopTextSystem.glyph_for_char(font_id, ch)
+    }
+
+    fn glyph_raster_bounds(
+        &self,
+        params: &RenderGlyphParams,
+    ) -> gpui::Result<Bounds<DevicePixels>> {
+        NoopTextSystem.glyph_raster_bounds(params)
+    }
+
+    fn rasterize_glyph(
+        &self,
+        params: &RenderGlyphParams,
+        raster_bounds: Bounds<DevicePixels>,
+    ) -> gpui::Result<(Size<DevicePixels>, Vec<u8>)> {
+        NoopTextSystem.rasterize_glyph(params, raster_bounds)
+    }
+
+    fn layout_line(&self, text: &str, font_size: Pixels, runs: &[FontRun]) -> LineLayout {
+        let mut layout = NoopTextSystem.layout_line(text, font_size, runs);
+        if runs.iter().any(|run| run.font_id == PROPORTIONAL_FONT) {
+            let ems: f32 = text
+                .chars()
+                .map(|ch| match ch {
+                    '1' | ' ' => 0.35,
+                    _ => 0.6,
+                })
+                .sum();
+            layout.width = font_size * ems;
+        }
+        layout
+    }
+
+    fn recommended_rendering_mode(&self, font_id: FontId, font_size: Pixels) -> TextRenderingMode {
+        NoopTextSystem.recommended_rendering_mode(font_id, font_size)
+    }
+}
+
+fn family_text() -> TestAppContext {
+    TestAppContext::build_with_text_system(TestDispatcher::new(0), None, Arc::new(FamilyTextSystem))
 }
 
 fn set_column(editor: &Entity<CodeEditor>, cx: &mut VisualTestContext, view: BlameView) {
@@ -603,6 +683,79 @@ impl Render for Narrow {
                 .layout(BlameLayout::new().alignment(self.0)),
         )
     }
+}
+
+#[test]
+fn a_custom_font_family_changes_blame_widths_without_stale_cache() {
+    let mut app = family_text();
+    let view = BlameView::sparse(
+        "blame",
+        "one",
+        [Some(0)],
+        [blame("111111", "Subject", 1_700_000_000)],
+    )
+    .layout(
+        BlameLayout::new()
+            .columns([BlameColumn::Author])
+            .author(BlameAuthor::Name),
+    );
+    let (editor, cx) = shown(&mut app, "one", view.clone());
+    let proportional = cx
+        .debug_bounds("blame-view-author-0")
+        .expect("the author column draws")
+        .size
+        .width;
+    set_column(&editor, cx, view.clone().font_family(CUSTOM_MONO));
+    let monospaced = cx
+        .debug_bounds("blame-view-author-0")
+        .expect("the author column draws")
+        .size
+        .width;
+    assert_ne!(monospaced, proportional, "{monospaced:?} {proportional:?}");
+    set_column(&editor, cx, view);
+    let again = cx
+        .debug_bounds("blame-view-author-0")
+        .expect("the author column draws")
+        .size
+        .width;
+    assert_eq!(again, proportional);
+    app.quit();
+}
+
+#[test]
+fn a_monospaced_font_measures_equal_length_dates_equally() {
+    let mut app = family_text();
+    let view = BlameView::sparse(
+        "blame",
+        "one\ntwo",
+        [Some(0), Some(1)],
+        [
+            blame("Ada", "First", 1_782_691_200),
+            blame("Ada", "Second", 1_796_947_200),
+        ],
+    )
+    .layout(
+        BlameLayout::new()
+            .columns([BlameColumn::Date])
+            .time(BlameTime::Absolute),
+    )
+    .font_family(CUSTOM_MONO);
+    let (_editor, cx) = shown(&mut app, "one\ntwo", view);
+    let first = cx
+        .debug_bounds("blame-view-date-0")
+        .expect("the first date draws")
+        .size
+        .width;
+    let second = cx
+        .debug_bounds("blame-view-date-1")
+        .expect("the second date draws")
+        .size
+        .width;
+    assert!(
+        (first - second).abs() < px(0.01),
+        "equal-length dates share a monospaced width: {first:?} {second:?}"
+    );
+    app.quit();
 }
 
 #[gpui::test]

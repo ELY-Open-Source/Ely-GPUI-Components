@@ -1,8 +1,8 @@
 use ely_gpui_component::{
     forms::TextInput,
     git::{
-        Blame, BlameView, DiffStat, FileHistory, GitStatusBadge, PullRequest, PullRequestCard,
-        PullState, ReviewComment, ReviewNote,
+        Blame, BlameAuthor, BlameColumn, BlameLayout, BlameView, DiffStat, FileHistory,
+        GitStatusBadge, PullRequest, PullRequestCard, PullState, ReviewComment, ReviewNote,
     },
     lists::GitStatus,
     typography::Caption,
@@ -10,7 +10,10 @@ use ely_gpui_component::{
 use gpui::{App, IntoElement, ParentElement, SharedString, Styled, Window, div, px};
 
 use super::work::history;
-use crate::ui::{keep, row, section, set};
+use crate::{
+    probe::probe,
+    ui::{keep, row, section, set},
+};
 
 const CODE: &str = "impl Palette {\n    pub fn lookup(&self, name: &str, lift: f32) -> Color {\n        let base = self.colors.get(name).copied().unwrap_or(self.fallback);\n        base.lift(lift)\n    }\n\n    pub fn len(&self) -> usize {\n        self.colors.len()\n    }\n}";
 
@@ -83,6 +86,83 @@ pub fn blame(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
                     .map(|(ix, status)| GitStatusBadge::new(("git-status", ix), status)),
             ),
     )
+}
+
+pub fn blame_font(_window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
+    let entry = |commit: usize, author: &str, when: &str, subject: &str, age: f32| Blame {
+        commit: history()[commit].id.clone(),
+        author: author.to_string().into(),
+        when: when.to_string().into(),
+        subject: subject.to_string().into(),
+        age,
+        avatar: None,
+        timestamp: None,
+        offset_minutes: 0,
+    };
+    let blames = [
+        entry(5, "Sam Ortiz", "3 days ago", "First palette", 1.0),
+        entry(2, "Mei Lin", "3 h ago", "Blend toward white by lift", 0.2),
+        entry(
+            1,
+            "Ada Park",
+            "1 h ago",
+            "Keep palette order with a BTreeMap",
+            0.1,
+        ),
+    ];
+    let layout = BlameLayout::new()
+        .columns([BlameColumn::Author, BlameColumn::Date])
+        .author(BlameAuthor::Name);
+    section(
+        "BlameView / Font",
+        "`BlameView::font_family` sets the blame columns' font without changing the theme: the theme's UI font by default, or a chosen family such as a monospace face for aligned authors and dates.",
+        cx,
+    )
+    .child(probe(
+        "git-blame-font",
+        div()
+            .w(px(840.))
+            .flex()
+            .flex_col()
+            .gap_3()
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .child(Caption::new("Theme font"))
+                    .child(
+                        div().h(px(170.)).child(
+                            BlameView::new(
+                                "git-blame-font-theme",
+                                CODE,
+                                [0, 1, 1, 1, 0, 0, 2, 2, 0, 0],
+                                blames.clone(),
+                            )
+                            .layout(layout.clone()),
+                        ),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .child(Caption::new("JetBrains Mono"))
+                    .child(
+                        div().h(px(170.)).child(
+                            BlameView::new(
+                                "git-blame-font-mono",
+                                CODE,
+                                [0, 1, 1, 1, 0, 0, 2, 2, 0, 0],
+                                blames,
+                            )
+                            .layout(layout)
+                            .font_family("JetBrains Mono"),
+                        ),
+                    ),
+            ),
+    ))
 }
 
 pub fn review(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {

@@ -49,6 +49,7 @@ fn render(window: &mut Window, cx: &mut App) -> AnyElement {
         .child(work::commits(window, cx))
         .child(work::refs(window, cx))
         .child(people::blame(window, cx))
+        .child(people::blame_font(window, cx))
         .child(people::review(window, cx))
         .into_any_element()
 }
