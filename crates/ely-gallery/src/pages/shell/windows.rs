@@ -72,14 +72,14 @@ pub fn splash_screen(cx: &App) -> impl IntoElement + use<> {
         "splash-open",
         "Show splash window",
         |cx| {
-            let result = splash().open(cx);
+            let result = splash().open(cx.theme().base_rem(), cx);
             Opened::insert_when_open("splash", result, cx)
         },
     )))
 }
 
 pub fn open_about(cx: &mut App) {
-    let result = about().open(cx);
+    let result = about().open(cx.theme().base_rem(), cx);
     Opened::insert_when_open("about", result, cx)
 }
 

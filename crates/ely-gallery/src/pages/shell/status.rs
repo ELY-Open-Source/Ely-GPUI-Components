@@ -64,7 +64,8 @@ pub fn update_window(cx: &App) -> impl IntoElement + use<> {
             Button::new("update-open", "Open update window")
                 .variant(ButtonVariant::Outline)
                 .on_click(|_, _, cx| {
-                    Opened::insert_when_open("update", update_dialog().open(cx), cx)
+                    let rem = cx.theme().base_rem();
+                    Opened::insert_when_open("update", update_dialog().open(rem, cx), cx)
                 }),
         )))
 }
@@ -105,7 +106,8 @@ pub fn crash_reporter(cx: &App) -> impl IntoElement + use<> {
         Button::new("crash-open", "Open crash window")
             .variant(ButtonVariant::Outline)
             .on_click(move |_, _, cx| {
-                Opened::insert_when_open("crash", reporter(false).open(cx), cx)
+                let rem = cx.theme().base_rem();
+                Opened::insert_when_open("crash", reporter(false).open(rem, cx), cx)
             }),
     )))
 }

@@ -1,8 +1,8 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, ClipboardItem, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Task, Window,
-    WindowHandle, div,
+    App, ClipboardItem, IntoElement, ParentElement, Pixels, RenderOnce, SharedString, Styled, Task,
+    Window, WindowHandle, div,
 };
 
 use super::{Hosted, open_hosted};
@@ -20,12 +20,12 @@ type Action = Rc<dyn Fn(&mut Window, &mut App)>;
 ///
 /// ```
 /// use ely_core::shell::CrashReporter;
-/// use gpui::{App, TaskExt as _};
+/// use gpui::{App, TaskExt as _, px};
 ///
 /// fn report(cx: &mut App) {
 ///     CrashReporter::new("Ely", "The renderer stopped.", "thread 'main' panicked at …")
 ///         .on_send(|_, _| {})
-///         .open(cx)
+///         .open(px(16.0), cx)
 ///         .detach_and_log_err(cx);
 /// }
 /// ```
@@ -74,10 +74,14 @@ impl CrashReporter {
         self
     }
 
-    /// Opens it in a window of its own once the task runs.
-    pub fn open(self, cx: &mut App) -> Task<anyhow::Result<WindowHandle<Hosted<CrashReporter>>>> {
+    /// Opens it in a window of its own at `rem` once the task runs, as `open_hosted` does.
+    pub fn open(
+        self,
+        rem: Pixels,
+        cx: &mut App,
+    ) -> Task<anyhow::Result<WindowHandle<Hosted<CrashReporter>>>> {
         let size = cx.theme().dialog_window();
-        open_hosted(format!("{} crashed", self.name), size, self, cx)
+        open_hosted(format!("{} crashed", self.name), size, rem, self, cx)
     }
 }
 

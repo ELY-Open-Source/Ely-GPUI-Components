@@ -1,5 +1,6 @@
 mod border;
 mod frame;
+mod hosted;
 mod status;
 mod title;
 mod zoom;

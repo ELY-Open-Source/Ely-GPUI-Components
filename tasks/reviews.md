@@ -740,3 +740,10 @@ PRs #69–#73 (icefery), merged on `main` by the lead. #70's head carries #73's 
 - Round 1: T126, T128, T129, T130 PASS. T127 FAIL: `on_axis` held a sideways wheel off the rows with no scrollbars, where it had scrolled them; and the split panes shared one sideways offset, which T127's line, the lead's own words, had said was per pane. The PR shares it by design, each pane clamped to its code; T127's line now says so.
 - Round 2: `on_axis` only while `scrollbar_style` is set; `without_scrollbars_a_sideways_wheel_still_scrolls_the_rows` fails without it. The shared offset clamps a short pane and never pulls a long one back. PASS.
 - After round 2, for the gate's raw px scan: #70's 1px border in `viewer/measure.rs` reads the theme's hairline, and the split handle's 8px floor the theme's scrollbar track (12px at the default scale, the same handle).
+
+## T131–T132, 2026-12-20
+
+Issues #74 and #75 (Raiden-MeixElysia, for ElyOffice#255 and PR #257). Advisor (a) before the work: `SplashScreen::open` does not go through `open_hosted`, so it takes the rem itself; `Bounds::centered` already holds a size to the display's visible bounds, so no second cap; `set_client_corner_radii` only feeds Wayland's blur region at `c8ea0b55`, so no test claims it, and the opaque region waits on ely-gpui-pre#2; the shadow bound is checked as `blur <= inset / 3` with offset and spread zero, not by a sum at float equality.
+
+- Round 1: T131 PASS. T132 FAIL: `open_hosted`'s first rustdoc line said the window opens at the base rem.
+- Round 2: the line says the window opens at `rem` and `size` is its size at the base rem. PASS.

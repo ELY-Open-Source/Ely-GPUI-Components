@@ -561,6 +561,13 @@ impl Theme {
             .map(|&(y, blur, alpha)| shadow(self.colors.shadow.alpha(alpha), y, blur))
             .collect()
     }
+
+    /// The shadow under a floating client-drawn window at `rem`: one centred layer that ends within `window_inset`.
+    pub fn window_shadow(&self, rem: Pixels) -> Vec<BoxShadow> {
+        let alpha = if self.mode == Mode::Dark { 0.5 } else { 0.18 };
+        let blur = self.window_inset().to_pixels(rem) / 3.0;
+        vec![BoxShadow::new(px(0.0), px(0.0), self.colors.shadow.alpha(alpha)).blur_radius(blur)]
+    }
 }
 
 fn shadow(color: Hsla, y: f32, blur: f32) -> BoxShadow {

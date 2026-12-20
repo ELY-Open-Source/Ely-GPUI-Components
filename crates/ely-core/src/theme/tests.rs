@@ -102,3 +102,35 @@ fn reduced_motion_reaches_gpui(cx: &mut TestAppContext) {
         assert!(!cx.reduce_motion(), "off");
     });
 }
+
+/// A floating window's shadow ends within its client inset, gpui drawing each layer 3 blurs past its box (issue #74).
+#[gpui::test]
+fn the_window_shadow_ends_within_the_client_inset(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    for mode in [Mode::Light, Mode::Dark] {
+        cx.update(|cx| Theme::set_mode_now(mode, cx));
+        for rem in (8..=32).map(|rem| gpui::px(rem as f32)) {
+            let (inset, layers) = cx.read(|cx| {
+                let theme = cx.theme();
+                (
+                    theme.window_inset().to_pixels(rem),
+                    theme.window_shadow(rem),
+                )
+            });
+            assert!(!layers.is_empty(), "{mode:?} at {rem:?}");
+            for layer in layers {
+                let at = (
+                    mode,
+                    rem,
+                    layer.offset,
+                    layer.spread_radius,
+                    layer.blur_radius,
+                );
+                assert_eq!(layer.offset, gpui::Point::default(), "{at:?}");
+                assert_eq!(layer.spread_radius, gpui::Pixels::ZERO, "{at:?}");
+                assert!(layer.blur_radius <= inset / 3.0, "{at:?} past {inset:?}");
+                assert!(layer.color.a > 0.0, "{at:?}");
+            }
+        }
+    }
+}

@@ -1,10 +1,10 @@
 use gpui::{
-    Animation, AnimationExt, App, AppContext, Bounds, IntoElement, ParentElement, RenderOnce,
-    SharedString, Styled, Task, Window, WindowBounds, WindowHandle, WindowOptions, div, prelude::*,
-    relative,
+    Animation, AnimationExt, App, AppContext, Bounds, IntoElement, ParentElement, Pixels,
+    RenderOnce, SharedString, Styled, Task, Window, WindowBounds, WindowHandle, WindowOptions, div,
+    prelude::*, relative,
 };
 
-use super::{Hosted, open_hosted};
+use super::{Hosted, open_hosted, windows::at_rem};
 use crate::{
     motion::{self, ProgressBar},
     primitives::{Icon, IconName},
@@ -89,10 +89,14 @@ impl AboutDialog {
         self
     }
 
-    /// Shows it in its own window once the task runs; Escape closes it.
-    pub fn open(self, cx: &mut App) -> Task<anyhow::Result<WindowHandle<Hosted<AboutDialog>>>> {
+    /// Shows it in its own window at `rem` once the task runs, as `open_hosted` does; Escape closes it.
+    pub fn open(
+        self,
+        rem: Pixels,
+        cx: &mut App,
+    ) -> Task<anyhow::Result<WindowHandle<Hosted<AboutDialog>>>> {
         let size = cx.theme().about_window();
-        open_hosted(format!("About {}", self.name), size, self, cx)
+        open_hosted(format!("About {}", self.name), size, rem, self, cx)
     }
 }
 
@@ -198,9 +202,13 @@ impl SplashScreen {
         self
     }
 
-    /// Shows it borderless and centered once the task runs. Close it with `window.remove_window()`.
-    pub fn open(self, cx: &mut App) -> Task<anyhow::Result<WindowHandle<Hosted<SplashScreen>>>> {
-        let size = cx.theme().splash_window();
+    /// Shows it borderless and centered at `rem` once the task runs, sized as `open_hosted` sizes. Close it with `window.remove_window()`.
+    pub fn open(
+        self,
+        rem: Pixels,
+        cx: &mut App,
+    ) -> Task<anyhow::Result<WindowHandle<Hosted<SplashScreen>>>> {
+        let (rem, size) = at_rem(rem, cx.theme().splash_window(), cx);
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size, cx))),
             titlebar: None,
@@ -209,7 +217,8 @@ impl SplashScreen {
             is_minimizable: false,
             ..Default::default()
         };
-        let opening = cx.open_window(options, |window, cx| {
+        let opening = cx.open_window(options, move |window, cx| {
+            window.set_rem_size(rem);
             let focus = cx.focus_handle();
             window.focus(&focus, cx);
             cx.new(|_| Hosted::new(self, focus))

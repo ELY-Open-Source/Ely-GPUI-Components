@@ -1,8 +1,8 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, ElementId, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Task,
-    Window, WindowHandle, div, prelude::*,
+    AnyElement, App, ElementId, IntoElement, ParentElement, Pixels, RenderOnce, SharedString,
+    Styled, Task, Window, WindowHandle, div, prelude::*,
 };
 
 use super::{Hosted, open_hosted};
@@ -192,13 +192,13 @@ impl RenderOnce for UpdateBanner {
 ///
 /// ```
 /// use ely_core::shell::{UpdateDialog, UpdateState};
-/// use gpui::{App, TaskExt as _};
+/// use gpui::{App, TaskExt as _, px};
 ///
 /// fn update(cx: &mut App) {
 ///     UpdateDialog::new("Ely", "2.3.1", "2.4.0", UpdateState::Available)
 ///         .note("Faster startup.")
 ///         .on_download(|_, _| {})
-///         .open(cx)
+///         .open(px(16.0), cx)
 ///         .detach_and_log_err(cx);
 /// }
 /// ```
@@ -244,10 +244,14 @@ impl UpdateDialog {
 
     update_actions!();
 
-    /// Opens it in a window of its own once the task runs.
-    pub fn open(self, cx: &mut App) -> Task<anyhow::Result<WindowHandle<Hosted<UpdateDialog>>>> {
+    /// Opens it in a window of its own at `rem` once the task runs, as `open_hosted` does.
+    pub fn open(
+        self,
+        rem: Pixels,
+        cx: &mut App,
+    ) -> Task<anyhow::Result<WindowHandle<Hosted<UpdateDialog>>>> {
         let size = cx.theme().dialog_window();
-        open_hosted(text(cx, "update.title", &[]), size, self, cx)
+        open_hosted(text(cx, "update.title", &[]), size, rem, self, cx)
     }
 }
 

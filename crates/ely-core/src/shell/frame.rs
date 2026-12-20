@@ -1,13 +1,13 @@
 use gpui::{
-    AnyElement, App, Bounds, CursorStyle, Decorations, HitboxBehavior, IntoElement, MouseButton,
-    MouseDownEvent, MouseMoveEvent, ParentElement, Pixels, Point, RenderOnce, ResizeEdge, Size,
-    Styled, Tiling, Window, canvas, div, point, prelude::*, size,
+    AnyElement, App, Bounds, Corners, CursorStyle, Decorations, HitboxBehavior, IntoElement,
+    MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement, Pixels, Point, RenderOnce,
+    ResizeEdge, Size, Styled, Tiling, Window, canvas, div, point, prelude::*, size,
 };
 use smallvec::SmallVec;
 
 use crate::{
     primitives::{Scoped, scoped},
-    theme::{ActiveTheme, Elevation, Radius},
+    theme::{ActiveTheme, Radius},
 };
 
 const PANE_RADIUS: Radius = Radius::Lg;
@@ -138,6 +138,14 @@ impl RenderOnce for ResizeBorder {
         window.set_client_inset(if glass { Pixels::ZERO } else { inset });
         let radius = theme.radius(PANE_RADIUS);
         let floating = !tiling.is_tiled() && !glass;
+        let rem = window.rem_size();
+        let corner = if floating {
+            radius.to_pixels(rem)
+        } else {
+            Pixels::ZERO
+        };
+        window.set_client_corner_radii(Corners::all(corner));
+        let shadow = theme.window_shadow(rem);
         let inner =
             InnerRadius((radius.to_pixels(window.rem_size()) - theme.hairline()).max(Pixels::ZERO));
         let children = self.children.into_iter().map(|child| {
@@ -165,7 +173,7 @@ impl RenderOnce for ResizeBorder {
                         pane.rounded(radius)
                             .border_1()
                             .border_color(theme.colors.border_strong)
-                            .shadow(theme.elevation(Elevation::Modal))
+                            .shadow(shadow)
                     })
                     .children(children),
             )
