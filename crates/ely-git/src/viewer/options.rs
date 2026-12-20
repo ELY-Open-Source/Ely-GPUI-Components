@@ -3,6 +3,14 @@
 use super::*;
 use crate::rows;
 
+/// Unchanged lines kept around each change.
+pub(super) const CONTEXT: usize = 3;
+
+pub(super) type OnIndex = Rc<dyn Fn(usize, &mut Window, &mut App)>;
+pub(super) type OnLayout = Rc<dyn Fn(DiffLayout, &mut Window, &mut App)>;
+pub(super) type OnLine = Rc<dyn Fn(Place, bool, &mut Window, &mut App)>;
+pub(super) type OnCodeFold = Rc<dyn Fn(DiffSide, usize, &mut Window, &mut App)>;
+
 impl DiffViewer {
     /// Views the change in `path` from `old` to `new`.
     pub fn new(
@@ -15,6 +23,7 @@ impl DiffViewer {
         Self {
             id: id.into(),
             syntax: syntax_of(&path),
+            highlighter: None,
             path,
             stretches: Rc::new(diff(old, new, CONTEXT)),
             stat: super::super::diff::stat(old, new),
@@ -155,6 +164,12 @@ impl DiffViewer {
     /// How its lines lay out.
     pub fn layout(mut self, layout: DiffLayout) -> Self {
         self.layout = layout;
+        self
+    }
+
+    /// Colors each line with the host's spans instead of the path's syntax; reuse the same handle across renders to keep measured widths.
+    pub fn highlighter(mut self, highlight: DiffHighlighter) -> Self {
+        self.highlighter = Some(highlight);
         self
     }
 

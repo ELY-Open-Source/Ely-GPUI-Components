@@ -26,6 +26,7 @@ struct MeasuredDiff {
     weight: Option<FontWeight>,
     line_height: f32,
     syntax: Option<&'static Syntax>,
+    highlighter: Option<DiffHighlighter>,
     layout: DiffLayout,
     open: Vec<usize>,
     closable: bool,
@@ -52,6 +53,14 @@ pub(super) struct Metrics {
     pub gutter_strip: bool,
     pub folds: bool,
     pub gap: Pixels,
+}
+
+fn same_highlighter(measured: Option<&DiffHighlighter>, current: Option<&DiffHighlighter>) -> bool {
+    match (measured, current) {
+        (Some(measured), Some(current)) => Rc::ptr_eq(measured, current),
+        (None, None) => true,
+        _ => false,
+    }
 }
 
 fn text_width(
@@ -82,14 +91,22 @@ fn text_width(
 
 fn measure_line(
     line: &DiffLine,
+    viewer: &DiffViewer,
     colors: &crate::theme::Palette,
-    syntax: Option<&Syntax>,
     family: &SharedString,
     metrics: &Metrics,
     window: &mut Window,
     cx: &mut App,
 ) -> Pixels {
-    let text = code(line, colors, syntax, Range::default(), (&[], None), cx);
+    let text = code(
+        line,
+        colors,
+        viewer.syntax,
+        viewer.highlighter.as_ref(),
+        Range::default(),
+        (&[], None),
+        cx,
+    );
     text_width(
         div().whitespace_nowrap().child(text),
         family.clone(),
@@ -124,6 +141,7 @@ pub(super) fn scroll_layout(
                     && measured.line_height == metrics.leading
                     && measured.syntax.map(|syntax| syntax as *const Syntax)
                         == viewer.syntax.map(|syntax| syntax as *const Syntax)
+                    && same_highlighter(measured.highlighter.as_ref(), viewer.highlighter.as_ref())
                     && measured.layout == viewer.layout
                     && measured.open == viewer.open
                     && measured.closable == viewer.on_close.is_some()
@@ -143,36 +161,18 @@ pub(super) fn scroll_layout(
                 match row {
                     Shown::Line(_, line) => {
                         code_width[0] = code_width[0].max(measure_line(
-                            line,
-                            colors,
-                            viewer.syntax,
-                            family,
-                            &metrics,
-                            window,
-                            cx,
+                            line, viewer, colors, family, &metrics, window, cx,
                         ));
                     }
                     Shown::Pair(left, right) => {
                         if let Some((_, line)) = left {
                             code_width[1] = code_width[1].max(measure_line(
-                                line,
-                                colors,
-                                viewer.syntax,
-                                family,
-                                &metrics,
-                                window,
-                                cx,
+                                line, viewer, colors, family, &metrics, window, cx,
                             ));
                         }
                         if let Some((_, line)) = right {
                             code_width[2] = code_width[2].max(measure_line(
-                                line,
-                                colors,
-                                viewer.syntax,
-                                family,
-                                &metrics,
-                                window,
-                                cx,
+                                line, viewer, colors, family, &metrics, window, cx,
                             ));
                         }
                     }
@@ -187,6 +187,7 @@ pub(super) fn scroll_layout(
                     weight: viewer.font_weight,
                     line_height: metrics.leading,
                     syntax: viewer.syntax,
+                    highlighter: viewer.highlighter.clone(),
                     layout: viewer.layout,
                     open: viewer.open.clone(),
                     closable: viewer.on_close.is_some(),

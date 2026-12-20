@@ -43,7 +43,7 @@ pub use refs::{Branch, BranchList, BranchSelector};
 pub use review::{PullRequest, PullRequestCard, PullState, ReviewComment, ReviewNote};
 pub use rows::Place;
 pub use tags::{GitTag, Stash, StashAction, StashList, TagList};
-pub use viewer::{DiffLayout, DiffSide, DiffViewer, FindSpan};
+pub use viewer::{DiffHighlighter, DiffLayout, DiffSide, DiffViewer, FindSpan};
 
 /// Core's test setup with this chapter's keys.
 #[cfg(all(test, feature = "test-support"))]
