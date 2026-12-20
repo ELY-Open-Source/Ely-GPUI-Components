@@ -4,6 +4,7 @@ What changes for an app built on Ely, newest first. An entry names the crates it
 
 ## Unreleased
 
+- `ely-git`: `BlameView::font_family` chooses the blame columns' font without changing the theme; unset keeps `theme.font_family`, and changing the family measures the column again.
 - `ely-core`, `ely-git`: selectable diff text can show a blinking caret through `DiffViewer::show_caret(bool)`, following focus, clicks and selection with the theme's caret width and focus color; off by default.
 - `ely-editor`: `CodeEditor::show_caret(bool)` shows or hides the blinking caret; shown by default, and hiding it keeps focus, selection and navigation working without blinking.
 - `ely-git`: `DiffViewer::blame(DiffSide, BlameView)` draws an optional per-side blame column before the line numbers while leaving the diff unchanged when absent; `BlameView` is cloneable so a host can cache side views.

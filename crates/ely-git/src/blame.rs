@@ -237,10 +237,10 @@ impl RenderOnce for GitBlameAnnotation {
 
 type OnCommit = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 
-#[derive(Clone, Copy)]
 struct CachedMetrics {
     advance: Pixels,
     rem_size: Pixels,
+    font_family: SharedString,
     metrics: BlameMetrics,
 }
 
@@ -272,6 +272,7 @@ pub struct BlameView {
     owners: Rc<Vec<Option<usize>>>,
     blames: Rc<Vec<Blame>>,
     layout: BlameLayout,
+    font_family: Option<SharedString>,
     current: Option<usize>,
     on_commit: Option<OnCommit>,
     cached: Rc<RefCell<Option<CachedMetrics>>>,
@@ -353,6 +354,7 @@ impl BlameView {
             owners: Rc::new(owners),
             blames: Rc::new(blames),
             layout: BlameLayout::default(),
+            font_family: None,
             current: None,
             on_commit: None,
             cached: Rc::new(RefCell::new(None)),
@@ -362,6 +364,13 @@ impl BlameView {
     /// How the blame columns lay out.
     pub fn layout(mut self, layout: BlameLayout) -> Self {
         self.layout = layout;
+        self.cached.borrow_mut().take();
+        self
+    }
+
+    /// The font for this blame view's columns, without changing the theme.
+    pub fn font_family(mut self, family: impl Into<SharedString>) -> Self {
+        self.font_family = Some(family.into());
         self.cached.borrow_mut().take();
         self
     }
@@ -381,41 +390,51 @@ impl BlameView {
         self
     }
 
+    fn family(&self, cx: &App) -> SharedString {
+        self.font_family
+            .clone()
+            .unwrap_or_else(|| cx.theme().font_family.clone())
+    }
+
     fn metrics_for(
         &self,
         advance: Pixels,
         rem_size: Pixels,
+        family: &SharedString,
         window: &Window,
         cx: &App,
     ) -> BlameMetrics {
-        if let Some(cached) = *self.cached.borrow()
+        if let Some(cached) = self.cached.borrow().as_ref()
             && cached.advance == advance
             && cached.rem_size == rem_size
+            && cached.font_family.as_ref() == family.as_ref()
         {
             return cached.metrics;
         }
-        self.measure(advance, rem_size, window, cx)
+        self.measure(advance, rem_size, family, window, cx)
     }
 
     fn measure(
         &self,
         advance: Pixels,
         rem_size: Pixels,
+        family: &SharedString,
         window: &Window,
         cx: &App,
     ) -> BlameMetrics {
-        let cell = BlameCellMetrics::new(advance, rem_size, cx);
+        let cell = BlameCellMetrics::new(advance, rem_size, family, cx);
         let metrics = BlameMetrics::measure(
             &self.layout,
             self.owners.as_slice(),
             self.blames.as_slice(),
-            cell,
+            &cell,
             window,
             cx,
         );
         *self.cached.borrow_mut() = Some(CachedMetrics {
             advance,
             rem_size,
+            font_family: family.clone(),
             metrics,
         });
         metrics
@@ -437,7 +456,8 @@ impl BlameView {
 
 impl GutterColumn for BlameView {
     fn width(&self, advance: Pixels, rem_size: Pixels, window: &Window, cx: &App) -> Pixels {
-        let metrics = self.measure(advance, rem_size, window, cx);
+        let family = self.family(cx);
+        let metrics = self.measure(advance, rem_size, &family, window, cx);
         if metrics.total <= Pixels::ZERO {
             return Pixels::ZERO;
         }
@@ -458,11 +478,11 @@ impl GutterColumn for BlameView {
         cx: &App,
     ) -> AnyElement {
         let theme = cx.theme();
-        let font_family = theme.font_family.clone();
+        let font_family = self.family(cx);
         let text_size = theme.text_size(TextSize::Xs);
         let colors = theme.colors.clone();
-        let cell = BlameCellMetrics::new(advance, rem_size, cx);
-        let metrics = self.metrics_for(advance, rem_size, window, cx);
+        let cell = BlameCellMetrics::new(advance, rem_size, &font_family, cx);
+        let metrics = self.metrics_for(advance, rem_size, &font_family, window, cx);
         let action = self.on_commit.is_some();
         let base = div()
             .flex_none()
@@ -472,7 +492,7 @@ impl GutterColumn for BlameView {
             .items_center()
             .overflow_hidden()
             .whitespace_nowrap()
-            .font_family(font_family)
+            .font_family(font_family.clone())
             .text_size(text_size)
             .line_height(relative(LEADING))
             .when(action, |base| {
@@ -487,7 +507,7 @@ impl GutterColumn for BlameView {
         let blame = owner.and_then(|owner| self.blames.get(owner));
         let cells = match (head, blame) {
             (true, Some(blame)) => {
-                BlameCells::new(&self.id, line, &self.layout, &metrics, cell, window, cx)
+                BlameCells::new(&self.id, line, &self.layout, &metrics, &cell, window, cx)
                     .render(blame)
             }
             _ => Vec::new(),
@@ -496,7 +516,7 @@ impl GutterColumn for BlameView {
             (true, Some(blame), Some(pick)) if !self.layout.columns.is_empty() => Some((
                 pick.clone(),
                 blame.commit.clone(),
-                blame_label(blame, self.layout.time, cell, cx),
+                blame_label(blame, self.layout.time, &cell, cx),
             )),
             _ => None,
         }
@@ -527,6 +547,7 @@ impl RenderOnce for BlameView {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         self.refresh_time(window, cx);
         let rem_size = window.rem_size();
+        let blame_font_family = self.family(cx);
         let (mono_family, text_size, text_color, hairline) = {
             let theme = cx.theme();
             (
@@ -549,16 +570,17 @@ impl RenderOnce for BlameView {
             owners,
             blames,
             layout,
+            font_family: _,
             current,
             on_commit,
             cached: _,
         } = self;
-        let cell = BlameCellMetrics::new(advance, rem_size, cx);
+        let cell = BlameCellMetrics::new(advance, rem_size, &blame_font_family, cx);
         let metrics = BlameMetrics::measure(
             &layout,
             owners.as_slice(),
             blames.as_slice(),
-            cell,
+            &cell,
             window,
             cx,
         );
@@ -596,7 +618,7 @@ impl RenderOnce for BlameView {
             move |range, window, cx| {
                 let window: &Window = window;
                 let colors = cx.theme().colors.clone();
-                let font_family = cx.theme().font_family.clone();
+                let font_family = blame_font_family.clone();
                 let text_size = cx.theme().text_size(TextSize::Xs);
                 range
                     .map(|line| {
@@ -625,11 +647,11 @@ impl RenderOnce for BlameView {
                             .line_height(relative(LEADING));
                         let gutter = match blame.clone().filter(|_| head) {
                             Some(blame) => {
-                                let said = blame_label(&blame, layout.time, cell, &*cx);
+                                let said = blame_label(&blame, layout.time, &cell, &*cx);
                                 let pick = on_commit.clone().filter(|_| !said.is_empty());
                                 let commit = blame.commit.clone();
                                 let cells = BlameCells::new(
-                                    &id, line, &layout, &metrics, cell, window, &*cx,
+                                    &id, line, &layout, &metrics, &cell, window, &*cx,
                                 )
                                 .render(&blame);
                                 gutter
