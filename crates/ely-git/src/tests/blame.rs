@@ -592,6 +592,163 @@ fn diff_viewer_draws_per_side_blame_columns(cx: &mut TestAppContext) {
     }
 }
 
+struct BlameDividerView {
+    layout: DiffLayout,
+    gutter_strip: bool,
+    adaptive_gutter: bool,
+}
+
+impl Render for BlameDividerView {
+    fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+        let old_blame = BlameView::sparse(
+            "diff-old-blame",
+            "one\ntwo",
+            [Some(0), None],
+            [blame("Ada", "Old", 1_700_000_000)],
+        )
+        .layout(BlameLayout::new().columns([BlameColumn::Author]));
+        let new_blame = BlameView::sparse(
+            "diff-new-blame",
+            "one\nTWO",
+            [Some(0), Some(0)],
+            [blame("Bob", "New", 1_700_000_000)],
+        )
+        .layout(BlameLayout::new().columns([BlameColumn::Subject]));
+        div().w(px(640.0)).h(px(200.0)).child(
+            DiffViewer::new("blamed-diff", "a.txt", "one\ntwo\n", "one\nTWO\n")
+                .headless()
+                .layout(self.layout)
+                .gutter_strip(self.gutter_strip)
+                .adaptive_gutter(self.adaptive_gutter)
+                .blame(DiffSide::Old, old_blame)
+                .blame(DiffSide::New, new_blame),
+        )
+    }
+}
+
+#[gpui::test]
+fn diff_viewer_divides_blame_cells_from_line_numbers(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    for layout in [DiffLayout::Unified, DiffLayout::Split] {
+        for gutter_strip in [false, true] {
+            for adaptive_gutter in [false, true] {
+                let (_, cx) = cx.add_window_view(|_, _| BlameDividerView {
+                    layout,
+                    gutter_strip,
+                    adaptive_gutter,
+                });
+                settle(cx);
+                let bounds = |cx: &mut VisualTestContext,
+                              selector: String|
+                 -> Option<gpui::Bounds<Pixels>> {
+                    let selector: &'static str = Box::leak(selector.into_boxed_str());
+                    cx.debug_bounds(selector)
+                };
+                match layout {
+                    DiffLayout::Unified => {
+                        let blame = cx
+                            .debug_bounds("blame-view-0")
+                            .expect("unified blame draws");
+                        let (divider, number) = (0..20)
+                            .find_map(|ix| {
+                                let row = bounds(cx, format!("diff-text-{ix}"))?;
+                                if row.top() > blame.center().y || blame.center().y > row.bottom() {
+                                    return None;
+                                }
+                                Some((
+                                    bounds(cx, format!("diff-blame-divider-{ix}"))?,
+                                    bounds(cx, format!("diff-number-{ix}-new"))?,
+                                ))
+                            })
+                            .expect("a unified blame divider");
+                        let left_padding = blame.left() - divider.left();
+                        let right_padding = divider.right() - px(1.0) - blame.right();
+                        assert!(
+                            left_padding > px(1.0),
+                            "the unified blame shell pads its left: {divider:?} {blame:?}"
+                        );
+                        assert!(
+                            (left_padding - right_padding).abs() <= px(1.0),
+                            "the unified blame shell pads symmetrically: {left_padding:?} {right_padding:?} {divider:?} {blame:?}"
+                        );
+                        assert!(
+                            (divider.size.width
+                                - blame.size.width
+                                - left_padding
+                                - right_padding
+                                - px(1.0))
+                            .abs()
+                                <= px(1.0),
+                            "the unified divider adds only its padding and border: {divider:?} {blame:?}"
+                        );
+                        assert!(
+                            divider.left() < number.left() && divider.right() <= number.left(),
+                            "the unified divider sits before the line numbers: {divider:?} {number:?}"
+                        );
+                    }
+                    DiffLayout::Split => {
+                        let author = cx
+                            .debug_bounds("blame-view-author-0")
+                            .expect("the left blame draws");
+                        let subject = cx
+                            .debug_bounds("blame-view-subject-0")
+                            .expect("the right blame draws");
+                        let (left, left_number, right, right_number) = (0..20)
+                            .find_map(|ix| {
+                                let row = bounds(cx, format!("diff-text-left-{ix}"))?;
+                                if row.top() > author.center().y || author.center().y > row.bottom()
+                                {
+                                    return None;
+                                }
+                                Some((
+                                    bounds(cx, format!("diff-blame-divider-left-{ix}"))?,
+                                    bounds(cx, format!("diff-number-left-{ix}"))?,
+                                    bounds(cx, format!("diff-blame-divider-right-{ix}"))?,
+                                    bounds(cx, format!("diff-number-right-{ix}"))?,
+                                ))
+                            })
+                            .expect("split blame dividers");
+                        for (side, divider, cell, number) in [
+                            ("left", left, author, left_number),
+                            ("right", right, subject, right_number),
+                        ] {
+                            let left_padding = cell.left() - divider.left();
+                            let right_padding = divider.right() - px(1.0) - cell.right();
+                            assert!(
+                                left_padding > px(1.0),
+                                "{side} blame shell pads its left: {divider:?} {cell:?}"
+                            );
+                            assert!(
+                                (left_padding - right_padding).abs() <= px(1.0),
+                                "{side} blame shell pads symmetrically: {left_padding:?} {right_padding:?} {divider:?} {cell:?}"
+                            );
+                            assert!(
+                                (divider.size.width
+                                    - cell.size.width
+                                    - left_padding
+                                    - right_padding
+                                    - px(1.0))
+                                .abs()
+                                    <= px(1.0),
+                                "{side} divider adds only its padding and border: {divider:?} {cell:?}"
+                            );
+                            assert!(
+                                cell.left() < divider.right() - px(1.0)
+                                    && divider.left() < cell.left(),
+                                "{side} divider follows its padded blame cell: {divider:?} {cell:?}"
+                            );
+                            assert!(
+                                divider.left() < number.left() && divider.right() <= number.left(),
+                                "{side} divider sits before the line numbers: {divider:?} {number:?}"
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// A standalone blame in a narrow pane.
 struct Narrow(BlameAlignment);
 

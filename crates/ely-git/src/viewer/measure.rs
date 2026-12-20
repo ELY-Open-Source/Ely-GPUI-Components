@@ -50,6 +50,11 @@ pub(super) struct Metrics {
     pub track: Pixels,
     pub left_track: Pixels,
     pub gutter_strip: bool,
+    pub adaptive: bool,
+    pub advance: Pixels,
+    pub old_blame_width: Pixels,
+    pub new_blame_width: Pixels,
+    pub unified_blame_width: Pixels,
     pub folds: bool,
     pub gap: Pixels,
 }
@@ -210,51 +215,74 @@ pub(super) fn scroll_layout(
         cx,
     );
     let border = cx.theme().hairline();
-    let unified_gutter = if metrics.folds {
-        metrics.number_width * 2.0 + metrics.gap * 2.0 + metrics.fold_width
-    } else {
-        metrics.number_width * 2.0 + metrics.gap
+    let geometry = gutter::Geometry {
+        adaptive: metrics.adaptive,
+        gutter_strip: metrics.gutter_strip,
+        advance: metrics.advance,
+        gap: metrics.gap,
+        number_width: metrics.number_width,
+        fold_width: metrics.fold_width,
+        fold_slot: metrics.folds,
     };
-    let split_gutter = if metrics.folds {
-        metrics.number_width + metrics.gap + metrics.fold_width
+    let unified_gutter = geometry.unified_width(metrics.unified_blame_width);
+    let split_old_gutter = geometry.split_width(metrics.old_blame_width);
+    let split_new_gutter = geometry.split_width(metrics.new_blame_width);
+    let row_left = if metrics.track > Pixels::ZERO {
+        if metrics.gutter_strip {
+            Pixels::ZERO
+        } else {
+            metrics.gap
+        }
     } else {
-        metrics.number_width
+        metrics.gap
     };
     let unified_left = border
-        + metrics.gap
+        + row_left
         + unified_gutter
+        + if metrics.gutter_strip {
+            Pixels::ZERO
+        } else {
+            metrics.gap
+        }
         + sign_width
         + if metrics.gutter_strip {
             metrics.gap
         } else {
-            metrics.gap * 2.0
-        };
-    let split_left = (if metrics.gutter_strip {
-        metrics.gap
-    } else {
-        Pixels::ZERO
-    }) + split_gutter
+            Pixels::ZERO
+        }
         + if metrics.gutter_strip {
             Pixels::ZERO
         } else {
             metrics.gap
         };
+    let side_gap = if metrics.gutter_strip {
+        Pixels::ZERO
+    } else {
+        metrics.gap
+    };
+    let split_old_left = split_old_gutter + side_gap;
+    let split_new_left = split_new_gutter + side_gap;
     let mut layout = ScrollLayout {
         max_x: [Pixels::ZERO; 3],
         viewport: [Pixels::ZERO; 3],
-        text_left: [unified_left, split_left, split_left],
+        text_left: [unified_left, split_old_left, split_new_left],
     };
     if metrics.split {
         let available = (metrics.viewport_width - metrics.divider_width).max(Pixels::ZERO);
         let left_total = available * metrics.split_ratio;
         let right_total = available * (1.0 - metrics.split_ratio);
-        layout.viewport[1] = (left_total - metrics.left_track - split_left).max(Pixels::ZERO);
-        layout.viewport[2] = (right_total - metrics.track - split_left).max(Pixels::ZERO);
+        layout.viewport[1] = (left_total - metrics.left_track - split_old_left).max(Pixels::ZERO);
+        layout.viewport[2] = (right_total - metrics.track - split_new_left).max(Pixels::ZERO);
         layout.max_x[1] = (code_width[1] - layout.viewport[1]).max(Pixels::ZERO);
         layout.max_x[2] = (code_width[2] - layout.viewport[2]).max(Pixels::ZERO);
     } else {
+        let right = if metrics.track > Pixels::ZERO {
+            metrics.track
+        } else {
+            metrics.gap
+        };
         layout.viewport[0] =
-            (metrics.viewport_width - border - metrics.track - unified_left).max(Pixels::ZERO);
+            (metrics.viewport_width - border - right - unified_left).max(Pixels::ZERO);
         layout.max_x[0] = (code_width[0] - layout.viewport[0]).max(Pixels::ZERO);
     }
     layout

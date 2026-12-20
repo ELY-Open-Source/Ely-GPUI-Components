@@ -36,6 +36,7 @@ impl DiffViewer {
             on_code_fold: None,
             hunk_headers: true,
             gutter_strip: false,
+            adaptive_gutter: false,
             show_caret: false,
             old_blame: None,
             new_blame: None,
@@ -227,6 +228,12 @@ impl DiffViewer {
         self
     }
 
+    /// Whether the gutter uses the editor's compact adaptive geometry; off by default.
+    pub fn adaptive_gutter(mut self, adaptive: bool) -> Self {
+        self.adaptive_gutter = adaptive;
+        self
+    }
+
     /// Whether clicking selectable text shows a blinking caret; off by default.
     pub fn show_caret(mut self, show: bool) -> Self {
         self.show_caret = show;
@@ -326,5 +333,12 @@ mod tests {
         let viewer = super::DiffViewer::new("gutter", "a.txt", "", "");
         assert!(!viewer.gutter_strip);
         assert!(viewer.gutter_strip(true).gutter_strip);
+    }
+
+    #[test]
+    fn adaptive_gutter_is_opt_in() {
+        let viewer = super::DiffViewer::new("gutter", "a.txt", "", "");
+        assert!(!viewer.adaptive_gutter);
+        assert!(viewer.adaptive_gutter(true).adaptive_gutter);
     }
 }

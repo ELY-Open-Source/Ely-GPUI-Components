@@ -4,6 +4,8 @@ What changes for an app built on Ely, newest first. An entry names the crates it
 
 ## Unreleased
 
+- `ely-git`: `DiffViewer::adaptive_gutter(bool)` opts into the editor's compact adaptive gutter geometry (off by default); with `gutter_strip(true)` number cells take `advance * digits`, fold slots take two advances, and number/fold content pads both edges by one advance; split panes match a read-only `CodeEditor` with an adaptive gutter strip, blame keeps its padded shell before that content, unified and note rows include both line numbers with a small gap, and horizontal scroll ranges account for the exact widths and padding.
+- `ely-git`: a `DiffViewer` blame column pads both edges of its content by one code advance before its 1 px divider, matching the `CodeEditor` gutter column shell.
 - `ely-core`, `ely-git`: selectable diff text can show a blinking caret through `DiffViewer::show_caret(bool)`, following focus, clicks and selection with the theme's caret width and focus color; off by default.
 - `ely-editor`: `CodeEditor::show_caret(bool)` shows or hides the blinking caret; shown by default, and hiding it keeps focus, selection and navigation working without blinking.
 - `ely-git`: `DiffViewer::blame(DiffSide, BlameView)` draws an optional per-side blame column before the line numbers while leaving the diff unchanged when absent; `BlameView` is cloneable so a host can cache side views.
