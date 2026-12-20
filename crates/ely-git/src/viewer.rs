@@ -15,6 +15,7 @@ use gpui::{
     Styled, Window, canvas, div, font, prelude::*, px, relative, transparent_black, uniform_list,
 };
 use measure::unchanged;
+use options::{OnCodeFold, OnIndex, OnLayout, OnLine};
 
 use super::{
     badges::DiffStat,
@@ -25,7 +26,7 @@ use crate::{
     blame::BlameView,
     buttons::{Button, ButtonVariant, SegmentedControl},
     code_fold::{CodeFolds, Hidden, visible_rows},
-    forms::{Syntax, syntax_of},
+    forms::{Highlight, Syntax, syntax_of},
     i18n,
     primitives::{Disclosure, FocusRing, tab_stop},
     split::{self, SPLIT_MAX, SPLIT_MIN, SplitBounds, SplitDrag, ratio_at},
@@ -64,13 +65,8 @@ pub struct FindSpan {
     pub current: bool,
 }
 
-/// Unchanged lines kept around each change.
-const CONTEXT: usize = 3;
-
-type OnIndex = Rc<dyn Fn(usize, &mut Window, &mut App)>;
-type OnLayout = Rc<dyn Fn(DiffLayout, &mut Window, &mut App)>;
-type OnLine = Rc<dyn Fn(Place, bool, &mut Window, &mut App)>;
-type OnCodeFold = Rc<dyn Fn(DiffSide, usize, &mut Window, &mut App)>;
+/// Colors each line with the host's spans instead of the path's syntax; a new handle is measured again.
+pub type DiffHighlighter = Rc<dyn Fn(&str, &App) -> Vec<(Range<usize>, Highlight)>>;
 
 /// A file's changes, unified or split; fills its box.
 ///
@@ -87,6 +83,7 @@ pub struct DiffViewer {
     path: SharedString,
     /// How its lines read, from the path.
     pub(super) syntax: Option<&'static Syntax>,
+    highlighter: Option<DiffHighlighter>,
     stretches: Rc<Vec<Stretch>>,
     stat: (usize, usize),
     layout: DiffLayout,
@@ -305,6 +302,7 @@ impl RenderOnce for DiffViewer {
         let (id, on_open, on_close) =
             (self.id.clone(), self.on_open.clone(), self.on_close.clone());
         let syntax = self.syntax;
+        let highlighter = self.highlighter.clone();
         let (button, button_height) = (
             self.hunk_action.is_some(),
             cx.theme().control_height(ControlSize::Sm),
@@ -548,6 +546,7 @@ impl RenderOnce for DiffViewer {
                                                 line,
                                                 &colors,
                                                 syntax,
+                                                highlighter.as_ref(),
                                                 selection::range(selection, ix, cx),
                                                 (&find, Some(pane)),
                                                 cx,
@@ -678,6 +677,7 @@ impl RenderOnce for DiffViewer {
                                                             line,
                                                             &colors,
                                                             syntax,
+                                                            highlighter.as_ref(),
                                                             selection::range(&left_rows, ix, cx),
                                                             (&find, None),
                                                             cx,

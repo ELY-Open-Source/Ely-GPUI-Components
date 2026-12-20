@@ -496,6 +496,7 @@ pub fn ely_git::DiffViewer::font_weight(self, gpui::text_system::FontWeight) -> 
 pub fn ely_git::DiffViewer::from_stretches(impl core::convert::Into<gpui::window::ElementId>, impl core::convert::Into<gpui_shared_string::SharedString>, alloc::rcs::rc::Rc<alloc::vec::Vec<ely_git::Stretch>>) -> Self
 pub fn ely_git::DiffViewer::gutter_strip(self, bool) -> Self
 pub fn ely_git::DiffViewer::headless(self) -> Self
+pub fn ely_git::DiffViewer::highlighter(self, ely_git::DiffHighlighter) -> Self
 pub fn ely_git::DiffViewer::hunk_action(self, impl core::convert::Into<gpui_shared_string::SharedString>, impl core::ops::function::Fn(usize, &mut gpui::window::Window, &mut gpui::app::App) + 'static) -> Self
 pub fn ely_git::DiffViewer::hunk_headers(self, bool) -> Self
 pub fn ely_git::DiffViewer::into_any_element(self) -> gpui::element::AnyElement
@@ -658,6 +659,7 @@ pub type ely_git::CommitInput::Element = gpui::view::ViewElement<ely_git::Commit
 pub type ely_git::CommitItem::Element = gpui::view::ViewElement<ely_git::CommitItem>
 pub type ely_git::CommitList::Element = gpui::view::ViewElement<ely_git::CommitList>
 pub type ely_git::ConflictResolver::Element = gpui::view::ViewElement<ely_git::ConflictResolver>
+pub type ely_git::DiffHighlighter = alloc::rcs::rc::Rc<dyn core::ops::function::Fn(&str, &gpui::app::App) -> alloc::vec::Vec<(core::ops::range::Range<usize>, ely_core::forms::text::highlight::Highlight)>>
 pub type ely_git::DiffStat::Element = gpui::view::ViewElement<ely_git::DiffStat>
 pub type ely_git::DiffViewer::Element = gpui::view::ViewElement<ely_git::DiffViewer>
 pub type ely_git::FileHistory::Element = gpui::view::ViewElement<ely_git::FileHistory>
@@ -690,6 +692,7 @@ pub use ely_git::CommitItem = ely_git::commits::CommitItem
 pub use ely_git::CommitList = ely_git::commits::CommitList
 pub use ely_git::Conflict = ely_git::merging::Conflict
 pub use ely_git::ConflictResolver = ely_git::merge::ConflictResolver
+pub use ely_git::DiffHighlighter = ely_git::viewer::DiffHighlighter
 pub use ely_git::DiffLayout = ely_git::viewer::DiffLayout
 pub use ely_git::DiffLine = ely_git::diff::DiffLine
 pub use ely_git::DiffSide = ely_git::viewer::DiffSide

@@ -2,16 +2,17 @@ use std::rc::Rc;
 
 use ely_gpui_component::{
     buttons::{Button, ToggleButton, ToggleItem},
+    forms::Highlight,
     git::{
-        Blame, BlameAuthor, BlameColumn, BlameLayout, BlameView, ConflictResolver, DiffLayout,
-        DiffSide, DiffViewer, FindSpan, Take, ThreeWayMerge, regions,
+        Blame, BlameAuthor, BlameColumn, BlameLayout, BlameView, ConflictResolver, DiffHighlighter,
+        DiffLayout, DiffSide, DiffViewer, FindSpan, Take, ThreeWayMerge, regions,
     },
     layout::ScrollbarVisibility,
     theme::{ActiveTheme, Radius},
     typography::Caption,
 };
 use gpui::{
-    App, Div, IntoElement, ParentElement, ScrollStrategy, SharedString, Styled,
+    App, Div, FontWeight, IntoElement, ParentElement, ScrollStrategy, SharedString, Styled,
     UniformListScrollHandle, Window, div, px,
 };
 
@@ -254,6 +255,7 @@ pub fn viewer(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
         .child(typography(window, cx))
         .child(find(window, cx))
         .child(caret(window, cx))
+        .child(highlighter(window, cx))
         .child(blame(window, cx))
 }
 
@@ -419,6 +421,83 @@ fn change_navigation(window: &mut Window, cx: &mut App) -> impl IntoElement + us
 
 const BLAME_OLD: &str = "fn lift(c: Color) -> Color {\n    let a = c.mix(WHITE, 0.5);\n    a\n}\n";
 const BLAME_NEW: &str = "fn lift(c: Color) -> Color {\n    let a = c.mix(WHITE, 0.6);\n    a\n}\n";
+
+const HIGHLIGHT_OLD: &str =
+    "fn lift(c: Color) -> Color {\n    // blend toward white\n    c.mix(WHITE, 0.5)\n}\n";
+const HIGHLIGHT_NEW: &str =
+    "fn lift(c: Color) -> Color {\n    // blend toward white\n    c.mix(WHITE, 0.6)\n}\n";
+
+fn highlighter(_window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
+    let highlighter: DiffHighlighter = Rc::new(|line, cx| {
+        let colors = &cx.theme().colors;
+        let keyword = Highlight {
+            weight: Some(FontWeight::BOLD),
+            ..Highlight::new(colors.accent)
+        };
+        let subject = Highlight {
+            background: Some(colors.accent.opacity(0.14)),
+            ..Highlight::new(colors.warning)
+        };
+        let comment = Highlight {
+            italic: true,
+            ..Highlight::new(colors.success)
+        };
+        let mut spans = Vec::new();
+        if let Some(at) = line.find("//") {
+            spans.push((at..line.len(), comment));
+        }
+        for (needle, highlight) in [("fn", keyword), ("WHITE", subject)] {
+            for (at, _) in line.match_indices(needle) {
+                spans.push((at..at + needle.len(), highlight));
+            }
+        }
+        spans
+    });
+    section(
+        "DiffViewer / Highlighter",
+        "A host `DiffHighlighter` colors each line from its own span styles instead of the path's syntax; unset keeps the built-in syntax colors, and changing the handle measures the new styles again.",
+        cx,
+    )
+    .child(probe(
+        "git-diff-highlighter",
+        div()
+            .w(px(840.))
+            .flex()
+            .flex_col()
+            .gap_4()
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(Caption::new("Path syntax"))
+                    .child(
+                        framed_in(
+                            DiffViewer::new("git-highlight-syntax", "src/lift.rs", HIGHLIGHT_OLD, HIGHLIGHT_NEW),
+                            px(840.),
+                            cx,
+                        )
+                        .h(px(150.)),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(Caption::new("Host highlighter"))
+                    .child(
+                        framed_in(
+                            DiffViewer::new("git-highlight-host", "src/lift.rs", HIGHLIGHT_OLD, HIGHLIGHT_NEW)
+                                .highlighter(highlighter),
+                            px(840.),
+                            cx,
+                        )
+                        .h(px(150.)),
+                    ),
+            ),
+    ))
+}
 
 fn blame_entry(commit: &str, author: &str, when: &str, subject: &str, age: f32) -> Blame {
     Blame {

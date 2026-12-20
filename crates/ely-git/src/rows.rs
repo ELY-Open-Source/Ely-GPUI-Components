@@ -2,16 +2,16 @@
 
 use std::ops::Range;
 
-use gpui::{App, HighlightStyle, Hsla, SharedString, StyledText};
+use gpui::{App, FontStyle, HighlightStyle, Hsla, SharedString, StrikethroughStyle, StyledText};
 
 use super::{
     diff::{DiffLine, LineKind, Stretch, pair_places},
-    viewer::{DiffLayout, DiffSide, FindSpan},
+    viewer::{DiffHighlighter, DiffLayout, DiffSide, FindSpan},
 };
 use crate::{
     editor::{code_colors_with, stack},
     forms::Syntax,
-    theme::Palette,
+    theme::{ActiveTheme, Palette},
 };
 
 /// A line's place: its stretch, then its line there.
@@ -164,13 +164,34 @@ pub(super) fn washes(kind: LineKind, colors: &Palette) -> (Option<Hsla>, Hsla) {
     }
 }
 
-/// A line's syntax colors; none for prose.
+/// A line's host colors, or its syntax colors; none for prose.
 pub(super) fn colors_of(
     text: &str,
     syntax: Option<&Syntax>,
+    highlighter: Option<&DiffHighlighter>,
     cx: &App,
 ) -> Vec<(Range<usize>, HighlightStyle)> {
-    syntax.map_or_else(Vec::new, |syntax| code_colors_with(text, syntax, cx))
+    let Some(highlighter) = highlighter else {
+        return syntax.map_or_else(Vec::new, |syntax| code_colors_with(text, syntax, cx));
+    };
+    let thickness = cx.theme().underline_thickness();
+    highlighter(text, cx)
+        .into_iter()
+        .map(|(range, highlight)| {
+            let style = HighlightStyle {
+                color: Some(highlight.color),
+                background_color: highlight.background,
+                font_weight: highlight.weight,
+                font_style: highlight.italic.then_some(FontStyle::Italic),
+                strikethrough: highlight.strike.then_some(StrikethroughStyle {
+                    thickness,
+                    color: Some(highlight.color),
+                }),
+                ..HighlightStyle::default()
+            };
+            (range, style)
+        })
+        .collect()
 }
 
 /// A line colored as its file reads, changed words washed.
@@ -178,6 +199,7 @@ pub(super) fn code(
     line: &DiffLine,
     colors: &Palette,
     syntax: Option<&Syntax>,
+    highlighter: Option<&DiffHighlighter>,
     selection: Range<usize>,
     find: (&[FindSpan], Option<DiffSide>),
     cx: &App,
@@ -185,7 +207,7 @@ pub(super) fn code(
     let styles = styles(
         line,
         colors,
-        colors_of(&line.text, syntax, cx),
+        colors_of(&line.text, syntax, highlighter, cx),
         selection,
         find,
     );
@@ -298,13 +320,59 @@ mod tests {
     }
 
     #[gpui::test]
+    fn a_host_highlighter_keeps_its_style_fields(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| {
+            crate::init_for_tests(cx);
+            let color = gpui::hsla(0.31, 1.0, 0.5, 1.0);
+            let background = gpui::hsla(0.67, 1.0, 0.5, 1.0);
+            let thickness = crate::theme::ActiveTheme::theme(cx).underline_thickness();
+            let highlighter: crate::DiffHighlighter = std::rc::Rc::new(move |line, _| {
+                let range = 0..line.len();
+                vec![(
+                    range,
+                    crate::forms::Highlight {
+                        color,
+                        background: Some(background),
+                        weight: Some(gpui::FontWeight::BOLD),
+                        italic: true,
+                        strike: true,
+                    },
+                )]
+            });
+            let styles = super::colors_of(
+                "return 42",
+                crate::forms::syntax_of("main.rs"),
+                Some(&highlighter),
+                cx,
+            );
+            assert_eq!(
+                styles,
+                [(
+                    0..9,
+                    gpui::HighlightStyle {
+                        color: Some(color),
+                        background_color: Some(background),
+                        font_weight: Some(gpui::FontWeight::BOLD),
+                        font_style: Some(gpui::FontStyle::Italic),
+                        strikethrough: Some(gpui::StrikethroughStyle {
+                            thickness,
+                            color: Some(color),
+                        }),
+                        ..gpui::HighlightStyle::default()
+                    }
+                )]
+            );
+        });
+    }
+
+    #[gpui::test]
     fn each_file_colors_as_its_kind_reads(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| {
             crate::init_for_tests(cx);
             let syntax = crate::theme::ActiveTheme::theme(cx).colors.syntax.clone();
             let color = |text: &str, path: &str, cx: &gpui::App| {
                 let syntax = crate::forms::syntax_of(path);
-                super::colors_of(text, syntax, cx)
+                super::colors_of(text, syntax, None, cx)
                     .into_iter()
                     .map(|(range, style)| (range, style.color))
                     .collect::<Vec<_>>()
