@@ -754,3 +754,11 @@ PRs #76–#78 (icefery), one commit each on `0dbb432e`, merged on `main` by the 
 
 - Advisor (a): split, order and conflict plan right. Fixes taken before review: #77's host spans pass through `fits`, so one off its line logs and is dropped (`a_host_span_off_the_line_is_dropped` fails without it); #78's blame shell reserves and draws the theme's `hairline`, not a raw `px(1.0)`; `Side::render`'s ten arguments are `SideRow`, the `too_many_arguments` allow gone; #77's CHANGELOG line says the host keeps one `Rc`. `MeasuredDiff` keeps no gutter key: code widths do not read the gutter. The shared fake text system in `tests/` stays as the PRs wrote it.
 - Round 1: T133, T134, T135 PASS.
+
+## T136, 2026-12-21
+
+The five gpui revs move from `c8ea0b55` to `ade769f7`, the head ELYTerminal and ElyOffice already pin. Reviewed as the working tree over `c7709f71`.
+
+- Advisor (a): plan right; the default `ResizeBorder` keeps the new opaque promise. Taken: the CHANGELOG says an `Opaque` window must paint every pixel inside its client inset; a look on a real Wayland session, since verify and CI run Linux on X11. Not taken: a sentence on `ResizeBorder::glass`, whose rustdoc already says a see-through window.
+- Manual look, not gate evidence: Omarchy's Hyprland, `WAYLAND_DEBUG=1`, a temporary relay hiding the decoration protocol and the tiled and maximized states, a temporary example with one opaque `ResizeBorder` window. Geometry `10, 10, 1280, 800`; the opaque region starts at 11 px, 1278 px wide, narrower at the corners. Not checked on GNOME.
+- Round 1: PASS.
