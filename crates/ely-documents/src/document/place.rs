@@ -187,6 +187,48 @@ impl MarkdownDocument {
         cx.notify();
     }
 
+    /// How far down the measured text the view stands, and the farthest it goes.
+    ///
+    /// Visual and Preview measure blocks as they near the view, so both numbers move as the
+    /// view does, and neither is a place in the whole text. Split tells zeros.
+    pub fn scrolled(&self, cx: &App) -> (Pixels, Pixels) {
+        let (offset, most) = match self.mode {
+            MarkdownMode::Split => return (Pixels::ZERO, Pixels::ZERO),
+            MarkdownMode::Source => {
+                let handle = self.editor.read(cx).scroll_handle();
+                (handle.offset().y, handle.max_offset().y)
+            }
+            MarkdownMode::Visual | MarkdownMode::Preview => (
+                self.list.scroll_px_offset_for_scrollbar().y,
+                self.list.max_offset_for_scrollbar().y,
+            ),
+        };
+        (-offset, most)
+    }
+
+    /// Scrolls the view `by` pixels down, or up below zero; the caret stays.
+    ///
+    /// One call goes no farther than the text measured so far, which reaches past the view
+    /// while there is more. Split does not scroll.
+    pub fn scroll_by(&mut self, by: Pixels, cx: &mut Context<Self>) {
+        let (at, most) = self.scrolled(cx);
+        // Measured anew, the end may lie above the view.
+        let by = match by > Pixels::ZERO {
+            true => by.min((most - at).max(Pixels::ZERO)),
+            false => by.max(-at),
+        };
+        match self.mode {
+            MarkdownMode::Split => return,
+            MarkdownMode::Source => {
+                let handle = self.editor.read(cx).scroll_handle();
+                let now = handle.offset();
+                handle.set_offset(gpui::point(now.x, now.y - by));
+            }
+            MarkdownMode::Visual | MarkdownMode::Preview => self.list.scroll_by(by),
+        }
+        cx.notify();
+    }
+
     /// A wheel beside the text column scrolls it too.
     pub(super) fn wheel_aside(
         &mut self,

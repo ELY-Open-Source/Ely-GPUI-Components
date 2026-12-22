@@ -291,3 +291,104 @@ fn source_margins_scroll(cx: &mut TestAppContext) {
     let wheels = [WHEELS[0], WHEELS[1], WHEELS[2], sideways];
     the_margins_scroll_once(MarkdownMode::Source, &wheels, cx);
 }
+
+fn scrolls_by_pixels_between_its_ends(mode: MarkdownMode, cx: &mut TestAppContext) {
+    let (document, cx) = open(&long(), mode, cx);
+    frames(cx);
+    let at = |cx: &mut gpui::VisualTestContext| {
+        frames(cx);
+        document.read_with(cx, |document, cx| document.scrolled(cx))
+    };
+    let by = |down: f32, cx: &mut gpui::VisualTestContext| {
+        document.update(cx, |document, cx| document.scroll_by(px(down), cx))
+    };
+    let caret = document.read_with(cx, |document, cx| document.caret(cx));
+    let (top, most) = at(cx);
+    assert!(top == px(0.) && most > px(100.), "{top:?} of {most:?}");
+    by(-50., cx);
+    assert_eq!(at(cx).0, px(0.), "nothing above the top");
+    by(120., cx);
+    by(30., cx);
+    assert_eq!(at(cx).0, px(150.), "two steps before one frame add up");
+    by(-40., cx);
+    assert_eq!(at(cx).0, px(110.));
+    // Blocks are measured as they near.
+    for _ in 0..200 {
+        by(400., cx);
+        let (now, most) = at(cx);
+        if most - now < px(0.5) {
+            break;
+        }
+    }
+    let end = at(cx);
+    assert!(end.1 - end.0 < px(0.5), "the end is reached: {end:?}");
+    let shown = document.read_with(cx, |document, cx| document.top_line(cx));
+    assert!(shown > 500, "the last paragraphs show: line {shown}");
+    for _ in 0..3 {
+        by(40., cx);
+        assert_eq!(at(cx), end, "and holds, to the last bit");
+    }
+    by(-40., cx);
+    let up = at(cx);
+    assert!(
+        (end.0 - up.0 - px(40.)).abs() < px(0.5),
+        "{up:?} from {end:?}"
+    );
+    let after = document.read_with(cx, |document, cx| document.caret(cx));
+    assert_eq!(after, caret, "the caret stays");
+}
+
+#[gpui::test]
+fn visual_scrolls_by_pixels(cx: &mut TestAppContext) {
+    scrolls_by_pixels_between_its_ends(MarkdownMode::Visual, cx);
+}
+
+#[gpui::test]
+fn source_scrolls_by_pixels(cx: &mut TestAppContext) {
+    scrolls_by_pixels_between_its_ends(MarkdownMode::Source, cx);
+}
+
+#[gpui::test]
+fn one_long_step_stays_within_the_measured_text(cx: &mut TestAppContext) {
+    let (document, cx) = open(&long(), MarkdownMode::Visual, cx);
+    frames(cx);
+    let line = |cx: &mut gpui::VisualTestContext| {
+        frames(cx);
+        document.read_with(cx, |document, cx| document.top_line(cx))
+    };
+    document.update(cx, |document, cx| document.scroll_by(px(10_000.), cx));
+    let first = line(cx);
+    assert!(first > 0 && first < 200, "no jump to the end: line {first}");
+    document.update(cx, |document, cx| document.scroll_by(px(10_000.), cx));
+    assert!(line(cx) > first, "the next step goes on");
+    // Measured anew from the middle: no step goes the other way.
+    document.update_in(cx, |document, window, cx| {
+        document.set_top_line(400, window, cx)
+    });
+    let middle = line(cx);
+    document.update(cx, |document, cx| {
+        document.list.remeasure();
+        document.scroll_by(px(10.), cx);
+    });
+    assert!(line(cx) >= middle, "down is never up");
+    document.update(cx, |document, cx| document.scroll_by(px(-10_000.), cx));
+    let up = line(cx);
+    assert!(up < middle, "up from {middle} to {up}");
+    for _ in 0..60 {
+        document.update(cx, |document, cx| document.scroll_by(px(-10_000.), cx));
+        frames(cx);
+    }
+    assert_eq!(line(cx), 0, "and up to the first line");
+}
+
+#[gpui::test]
+fn split_tells_and_scrolls_nothing(cx: &mut TestAppContext) {
+    let (document, cx) = open(&long(), MarkdownMode::Split, cx);
+    frames(cx);
+    document.update(cx, |document, cx| document.scroll_by(px(300.), cx));
+    frames(cx);
+    let (told, top) = document.read_with(cx, |document, cx| {
+        (document.scrolled(cx), document.top_line(cx))
+    });
+    assert_eq!((told, top), ((px(0.), px(0.)), 0));
+}

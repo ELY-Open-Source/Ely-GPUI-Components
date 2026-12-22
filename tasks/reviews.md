@@ -770,3 +770,11 @@ Issue #79 (Raiden-MeixElysia, for ELYTerminal#139). Reviewed as the working tree
 - Advisor (a): shape right; `SearchPalette` and `NavigationMenu` stay as they are, and the rustdoc says where chords draw. Taken: a switcher row with keys and no note draws its keys; no half-row cap in `marked_row`, whose popup is auto-width; the note wraps together with the chords; selectors on the note; tests set the platform; two sessions of the gallery's story show keys.
 - Round 1, `d2ec0f89`: FAIL. In a list of fixed width, long chords left an option's label 0 px.
 - Round 2, `0ae2e131`: a row with keys keeps its label half of `label_width`, and the note and chords wrap in one shrinkable group, `Choice::keyed_end`, shared with the switcher. The reviewer's case and a long note beside a chord are tests; both failed before. PASS.
+
+## T138, 2026-12-22
+
+ElyOffice#267 (its R30.57 b). Reviewed as the working tree over `fab09897`, together with ElyOffice's use of it.
+
+- Advisor: two public methods are the right split. Taken: a step is held to the measured text, since gpui's `ListState::scroll_by` jumps to the last item past it; no half-pixel tolerance in the public interface; Split tells zeros; the rustdoc says the numbers are no place in the whole text.
+- Round 1: no defect here; one in ElyOffice's use, where f32 drops a one-pixel step far down a source.
+- Round 2: PASS.

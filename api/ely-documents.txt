@@ -896,6 +896,8 @@ pub fn ely_documents::MarkdownDocument::render(&mut self, &mut gpui::window::Win
 pub fn ely_documents::MarkdownDocument::replace(&mut self, alloc::vec::Vec<(core::ops::range::Range<usize>, alloc::string::String)>, &mut gpui::app::context::Context<'_, Self>) -> bool
 pub fn ely_documents::MarkdownDocument::reset(&mut self, impl core::convert::Into<alloc::string::String>, &mut gpui::app::context::Context<'_, Self>)
 pub fn ely_documents::MarkdownDocument::reveal(&mut self, usize, &mut gpui::window::Window, &mut gpui::app::context::Context<'_, Self>)
+pub fn ely_documents::MarkdownDocument::scroll_by(&mut self, gpui::pixels::Pixels, &mut gpui::app::context::Context<'_, Self>)
+pub fn ely_documents::MarkdownDocument::scrolled(&self, &gpui::app::App) -> (gpui::pixels::Pixels, gpui::pixels::Pixels)
 pub fn ely_documents::MarkdownDocument::selected(&self, &gpui::app::App) -> alloc::string::String
 pub fn ely_documents::MarkdownDocument::set_base(&mut self, impl core::convert::Into<alloc::rcs::arc::Arc<std::path::Path>>, &mut gpui::app::context::Context<'_, Self>)
 pub fn ely_documents::MarkdownDocument::set_caret(&mut self, usize, usize, &mut gpui::app::context::Context<'_, Self>)
