@@ -27,6 +27,7 @@ pub use formatted::{
     CurrencyText, DateTimeText, DurationText, FileSizeText, NumberText, PercentText, PluralText,
     RelativeTime, fresh, relative_text,
 };
+pub(crate) use inline::chords;
 pub use inline::{Blockquote, Code, Highlight, Kbd, KbdCombo};
 pub use link::{ExternalLink, Link};
 pub use rolling::AnimatedNumber;

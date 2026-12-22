@@ -2185,6 +2185,7 @@ pub ely_core::forms::Choice::avatar: core::option::Option<gpui_shared_string::Sh
 pub ely_core::forms::Choice::depth: usize
 pub ely_core::forms::Choice::disabled: bool
 pub ely_core::forms::Choice::icon: core::option::Option<ely_core::primitives::IconName>
+pub ely_core::forms::Choice::keys: alloc::vec::Vec<gpui_shared_string::SharedString>
 pub ely_core::forms::Choice::label: gpui_shared_string::SharedString
 pub ely_core::forms::Choice::note: core::option::Option<gpui_shared_string::SharedString>
 pub ely_core::forms::Choice::value: gpui_shared_string::SharedString
@@ -3118,6 +3119,7 @@ pub fn ely_core::forms::Choice::disabled(self) -> Self
 pub fn ely_core::forms::Choice::eq(&self, &Self) -> bool
 pub fn ely_core::forms::Choice::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn ely_core::forms::Choice::icon(self, ely_core::primitives::IconName) -> Self
+pub fn ely_core::forms::Choice::keys(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
 pub fn ely_core::forms::Choice::new(impl core::convert::Into<gpui_shared_string::SharedString>, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
 pub fn ely_core::forms::Choice::note(self, impl core::convert::Into<gpui_shared_string::SharedString>) -> Self
 pub fn ely_core::forms::ChoiceChips::into_any_element(self) -> gpui::element::AnyElement

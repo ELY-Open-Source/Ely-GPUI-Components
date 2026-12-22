@@ -13,7 +13,7 @@ use crate::{
     motion,
     primitives::{Icon, IconName, raise},
     theme::{ActiveTheme, AvatarSize, ControlSize, Elevation, IconSize, Radius, TextSize},
-    typography::Ellipsis,
+    typography::{Ellipsis, chords},
 };
 
 /// One option: a value, the label shown for it, and an optional icon and note.
@@ -29,6 +29,8 @@ pub struct Choice {
     pub avatar: Option<SharedString>,
     /// Quiet text at the row's end.
     pub note: Option<SharedString>,
+    /// The chords shown as keycaps at the row's end, in gpui key syntax.
+    pub keys: Vec<SharedString>,
     /// Shown but not pickable.
     pub disabled: bool,
     /// How far it sits under a parent.
@@ -44,6 +46,7 @@ impl Choice {
             icon: None,
             avatar: None,
             note: None,
+            keys: Vec::new(),
             disabled: false,
             depth: 0,
         }
@@ -67,9 +70,16 @@ impl Choice {
         self
     }
 
-    /// Quiet text at the row's end, such as a count or a shortcut.
+    /// Quiet text at the row's end, such as a count or a kind; put shortcuts in `keys`.
     pub fn note(mut self, note: impl Into<SharedString>) -> Self {
         self.note = Some(note.into());
+        self
+    }
+
+    /// A shortcut chord in gpui key syntax, such as `"secondary-1"`; each call adds one, without binding the key.
+    /// Drawn as keycaps after the note in `QuickSwitcher` and option lists such as `Select` and `Combobox`.
+    pub fn keys(mut self, keys: impl Into<SharedString>) -> Self {
+        self.keys.push(keys.into());
         self
     }
 
@@ -77,6 +87,18 @@ impl Choice {
     pub fn disabled(mut self) -> Self {
         self.disabled = true;
         self
+    }
+
+    /// The note and then the chords, wrapping together, for a choice with keys.
+    pub(crate) fn keyed_end(&self) -> Option<Div> {
+        let note = self.note.clone().map(|note| {
+            div()
+                .debug_selector(|| "choice-note".into())
+                .min_w_0()
+                .child(note)
+                .into_any_element()
+        });
+        (!self.keys.is_empty()).then(|| chords(note, &self.keys).items_center())
     }
 }
 
@@ -106,7 +128,7 @@ pub(crate) fn step(rows: &[Choice], from: usize, by: isize) -> usize {
     from
 }
 
-/// One row: a check column when `checked` is known, then icon, label and note.
+/// One row: a check column when `checked` is known, then icon, label, note and keys.
 pub(crate) fn option_row(
     id: impl Into<ElementId>,
     choice: &Choice,
@@ -179,12 +201,18 @@ pub fn marked_row(
         .children(mark)
         .child(
             div()
+                .debug_selector(|| "option-label".into())
                 .flex_1()
                 .min_w_0()
+                .when(!choice.keys.is_empty(), |label| {
+                    label.min_w(theme.label_width() * 0.5)
+                })
                 .child(Ellipsis::new(choice.label.clone())),
         )
-        .when_some(choice.note.clone(), |row, note| {
-            row.child(div().text_color(colors.fg_subtle).child(note))
+        .map(|row| match (choice.keyed_end(), choice.note.clone()) {
+            (Some(end), _) => row.child(end.min_w_0().text_color(colors.fg_subtle)),
+            (None, Some(note)) => row.child(div().text_color(colors.fg_subtle).child(note)),
+            (None, None) => row,
         })
 }
 

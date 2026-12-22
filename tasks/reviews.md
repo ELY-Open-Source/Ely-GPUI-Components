@@ -762,3 +762,11 @@ The five gpui revs move from `c8ea0b55` to `ade769f7`, the head ELYTerminal and 
 - Advisor (a): plan right; the default `ResizeBorder` keeps the new opaque promise. Taken: the CHANGELOG says an `Opaque` window must paint every pixel inside its client inset; a look on a real Wayland session, since verify and CI run Linux on X11. Not taken: a sentence on `ResizeBorder::glass`, whose rustdoc already says a see-through window.
 - Manual look, not gate evidence: Omarchy's Hyprland, `WAYLAND_DEBUG=1`, a temporary relay hiding the decoration protocol and the tiled and maximized states, a temporary example with one opaque `ResizeBorder` window. Geometry `10, 10, 1280, 800`; the opaque region starts at 11 px, 1278 px wide, narrower at the corners. Not checked on GNOME.
 - Round 1: PASS.
+
+## T137, 2026-12-22
+
+Issue #79 (Raiden-MeixElysia, for ELYTerminal#139). Reviewed as the working tree over `c7fe5bf6`, by the patch's sha256.
+
+- Advisor (a): shape right; `SearchPalette` and `NavigationMenu` stay as they are, and the rustdoc says where chords draw. Taken: a switcher row with keys and no note draws its keys; no half-row cap in `marked_row`, whose popup is auto-width; the note wraps together with the chords; selectors on the note; tests set the platform; two sessions of the gallery's story show keys.
+- Round 1, `d2ec0f89`: FAIL. In a list of fixed width, long chords left an option's label 0 px.
+- Round 2, `0ae2e131`: a row with keys keeps its label half of `label_width`, and the note and chords wrap in one shrinkable group, `Choice::keyed_end`, shared with the switcher. The reviewer's case and a long note beside a chord are tests; both failed before. PASS.

@@ -1,15 +1,13 @@
 use std::{iter, ops::Range, rc::Rc};
 
-use gpui::{
-    App, ElementId, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window, div,
-};
+use gpui::{App, ElementId, IntoElement, RenderOnce, SharedString, Window};
 
 use super::{Fit, Group, Palette, Row, fuzzy, marked, query_field};
 use crate::{
     forms::{Choice, OnValue, Run},
     i18n,
     primitives::IconName,
-    typography::{Highlight, KbdCombo},
+    typography::{Highlight, chords},
 };
 
 /// Items that fit `query`, best first; ties go to the shorter text, then the given order.
@@ -73,15 +71,7 @@ impl Command {
             icon: self.icon,
             label: marked(self.label.clone(), hits, cx),
             detail: None,
-            end: (!self.keys.is_empty()).then(|| {
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .justify_end()
-                    .gap_2()
-                    .children(self.keys.iter().map(|keys| KbdCombo::new(keys).wrap()))
-                    .into_any_element()
-            }),
+            end: (!self.keys.is_empty()).then(|| chords(None, &self.keys).into_any_element()),
         }
     }
 }
@@ -362,7 +352,7 @@ pub struct QuickSwitcher {
 }
 
 impl QuickSwitcher {
-    /// Each item's note says what it is.
+    /// Each item's note says what it is, and its keys show the shortcut that switches to it.
     pub fn new(
         id: impl Into<ElementId>,
         items: impl IntoIterator<Item = Choice>,
@@ -402,7 +392,10 @@ impl RenderOnce for QuickSwitcher {
             icon: item.icon,
             label: marked(item.label.clone(), hits, cx),
             detail: None,
-            end: item.note.clone().map(|note| note.into_any_element()),
+            end: match item.keyed_end() {
+                Some(end) => Some(end.into_any_element()),
+                None => item.note.clone().map(|note| note.into_any_element()),
+            },
         };
         let (rows, start) = if query.is_empty() {
             (

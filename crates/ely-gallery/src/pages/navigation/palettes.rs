@@ -186,7 +186,8 @@ fn places() -> Vec<Choice> {
             .note("Document"),
         Choice::new("standup", "Design standup")
             .icon(IconName::MessageSquare)
-            .note("Session"),
+            .note("Session")
+            .keys("secondary-1"),
         Choice::new("ely", "Ely GPUI Component")
             .icon(IconName::Box)
             .note("Project"),
@@ -195,7 +196,8 @@ fn places() -> Vec<Choice> {
             .note("Document"),
         Choice::new("research", "User research")
             .icon(IconName::MessageSquare)
-            .note("Session"),
+            .note("Session")
+            .keys("secondary-2"),
         Choice::new("site", "ely.dev")
             .icon(IconName::Globe)
             .note("Project"),

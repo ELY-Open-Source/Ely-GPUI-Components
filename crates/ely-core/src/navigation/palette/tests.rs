@@ -392,3 +392,63 @@ fn a_keycap_wider_than_half_a_narrow_palette_keeps_to_its_half(cx: &mut TestAppC
         "{label:?} wraps past {size:?}"
     );
 }
+
+struct Sessions(Choice);
+
+impl Render for Sessions {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        QuickSwitcher::new("sessions", [self.0.clone()], |_, _| {})
+    }
+}
+
+fn sessions(item: Choice, width: f32, cx: &mut TestAppContext) -> &mut VisualTestContext {
+    setup(cx);
+    cx.update(|cx| {
+        Theme::update(cx, |theme| {
+            theme.platform = crate::theme::Platform::Windows;
+        })
+    });
+    let (_, cx) = cx.add_window_view(|_, _| Sessions(item));
+    cx.simulate_resize(gpui::size(gpui::px(width), gpui::px(600.0)));
+    settle(cx);
+    cx
+}
+
+#[gpui::test]
+fn a_switcher_row_draws_its_keycaps_after_its_note(cx: &mut TestAppContext) {
+    let item = Choice::new("api", "api").note("Session").keys("alt-1");
+    let cx = sessions(item, 800.0, cx);
+    let mut bounds = |name| cx.debug_bounds(name).expect(name);
+    let (note, chord) = (bounds("choice-note"), bounds("kbd-combo"));
+    assert!(chord.left() >= note.right(), "{chord:?} after {note:?}");
+    assert!(chord.top() < note.bottom(), "{chord:?} beside {note:?}");
+}
+
+#[gpui::test]
+fn a_switcher_row_without_a_note_draws_its_keycaps(cx: &mut TestAppContext) {
+    let cx = sessions(Choice::new("api", "api").keys("alt-1"), 800.0, cx);
+    assert!(cx.debug_bounds("choice-note").is_none());
+    assert!(cx.debug_bounds("kbd-combo").is_some());
+}
+
+#[gpui::test]
+fn a_long_note_and_its_keycaps_keep_to_half_a_narrow_switcher(cx: &mut TestAppContext) {
+    let item = Choice::new("api", "api server")
+        .note("Session on the staging host in Frankfurt")
+        .keys("ctrl-alt-1")
+        .keys("ctrl-alt-shift-right");
+    let cx = sessions(item, 280.0, cx);
+    let mut bounds = |name| cx.debug_bounds(name).expect(name);
+    let (name, keys, note, chord) = (
+        bounds("palette-name"),
+        bounds("palette-keys"),
+        bounds("choice-note"),
+        bounds("kbd-combo"),
+    );
+    assert!(keys.left() >= name.right(), "{keys:?} past {name:?}");
+    for end in [note, chord] {
+        assert!(end.left() >= keys.left(), "{end:?} inside {keys:?}");
+        assert!(end.right() <= keys.right(), "{end:?} inside {keys:?}");
+    }
+    assert!(chord.top() >= note.bottom(), "{chord:?} under {note:?}");
+}

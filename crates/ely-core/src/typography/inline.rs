@@ -185,6 +185,17 @@ impl RenderOnce for KbdCombo {
     }
 }
 
+/// Chords at a row's end, after `lead`; they wrap, ended at the right.
+pub(crate) fn chords(lead: Option<AnyElement>, keys: &[SharedString]) -> gpui::Div {
+    div()
+        .flex()
+        .flex_wrap()
+        .justify_end()
+        .gap_2()
+        .children(lead)
+        .children(keys.iter().map(|keys| KbdCombo::new(keys).wrap()))
+}
+
 /// Quoted passage behind a rule.
 ///
 /// ```
