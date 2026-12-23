@@ -3932,6 +3932,7 @@ pub fn ely_core::layout::Panel::new(impl core::convert::Into<gpui_shared_string:
 pub fn ely_core::layout::Panel::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
 pub fn ely_core::layout::Panel::style(&mut self) -> &mut gpui::style::StyleRefinement
 pub fn ely_core::layout::ScrollArea::extend(&mut self, impl core::iter::traits::collect::IntoIterator<Item = gpui::element::AnyElement>)
+pub fn ely_core::layout::ScrollArea::gutter(self, bool) -> Self
 pub fn ely_core::layout::ScrollArea::into_any_element(self) -> gpui::element::AnyElement
 pub fn ely_core::layout::ScrollArea::into_element(self) -> Self::Element
 pub fn ely_core::layout::ScrollArea::new(impl core::convert::Into<gpui::window::ElementId>) -> Self

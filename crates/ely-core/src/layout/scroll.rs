@@ -369,6 +369,7 @@ pub struct ScrollArea {
     base: Div,
     shadows: bool,
     vertical: bool,
+    gutter: bool,
     handle: Option<ScrollHandle>,
     surface: Option<Hsla>,
     body: SmallVec<[AnyElement; 2]>,
@@ -382,6 +383,7 @@ impl ScrollArea {
             base: div(),
             shadows: false,
             vertical: false,
+            gutter: true,
             handle: None,
             surface: None,
             body: SmallVec::new(),
@@ -403,6 +405,13 @@ impl ScrollArea {
     /// Scrolls down only; content keeps the area's width.
     pub fn vertical(mut self) -> Self {
         self.vertical = true;
+        self
+    }
+
+    /// Keeps the scrollbar track's width clear at the right (and bottom when scrolling both ways) when true, the default.
+    /// When false, content takes the full area and a shown bar's strip takes presses over it, so the caller keeps content clear of the track.
+    pub fn gutter(mut self, gutter: bool) -> Self {
+        self.gutter = gutter;
         self
     }
 
@@ -428,8 +437,11 @@ impl ParentElement for ScrollArea {
 impl RenderOnce for ScrollArea {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let state = window.use_keyed_state(self.id.clone(), cx, |_, _| Activity::new());
-        // The bars' strips stay clear, scrolling or not.
-        let gutter = cx.theme().scrollbar_track().to_pixels(window.rem_size());
+        // Kept, the bars' strips stay clear, scrolling or not.
+        let strip = match self.gutter {
+            true => cx.theme().scrollbar_track().to_pixels(window.rem_size()),
+            false => Pixels::ZERO,
+        };
         let handle = match self.handle {
             Some(handle) => handle,
             None => state.read(cx).handle.clone(),
@@ -457,11 +469,11 @@ impl RenderOnce for ScrollArea {
                 div()
                     .id("scroll-body")
                     .size_full()
-                    .pr(gutter)
+                    .pr(strip)
                     .when(self.vertical, |body| {
                         body.overflow_y_scroll().overflow_x_hidden()
                     })
-                    .when(!self.vertical, |body| body.overflow_scroll().pb(gutter))
+                    .when(!self.vertical, |body| body.overflow_scroll().pb(strip))
                     .track_scroll(&handle)
                     .on_scroll({
                         let handle = handle.clone();

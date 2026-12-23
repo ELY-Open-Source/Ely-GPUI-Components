@@ -778,3 +778,10 @@ ElyOffice#267 (its R30.57 b). Reviewed as the working tree over `fab09897`, toge
 - Advisor: two public methods are the right split. Taken: a step is held to the measured text, since gpui's `ListState::scroll_by` jumps to the last item past it; no half-pixel tolerance in the public interface; Split tells zeros; the rustdoc says the numbers are no place in the whole text.
 - Round 1: no defect here; one in ElyOffice's use, where f32 drops a one-pixel step far down a source.
 - Round 2: PASS.
+
+## T139, 2026-12-23
+
+Issue #80 (scarletkc). Reviewed as the working tree over `d1f40b8b`, by the patch's sha256.
+
+- Advisor (a): plan right; one switch for both strips, the mail list and the Markdown document keep their own, no gallery story. Taken: the rustdoc says a shown bar's strip takes presses with the gutter off; the thumb test keeps the bars shown.
+- Round 1, `2d493f79`: PASS.
