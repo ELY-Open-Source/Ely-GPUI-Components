@@ -197,17 +197,25 @@ fn real_run() -> Step {
         ],
         &[],
     )?;
-    for mode in ["light", "dark"] {
-        let shot = format!("{SHOTS}/{PAGE}-{mode}.png");
-        let size = fs::metadata(&shot)
-            .map_err(|error| format!("the real run left no {shot}: {error}"))?
-            .len();
-        if size == 0 {
-            return Err(format!("the real run left an empty {shot}"));
-        }
+    let [light, dark] = ["light", "dark"].map(|mode| format!("{SHOTS}/{PAGE}-{mode}.png"));
+    let sizes = drawn(&bytes(&light)?, &bytes(&dark)?)?;
+    for (shot, size) in [light, dark].iter().zip(sizes) {
         eprintln!("verify: the gallery drew {shot}, {size} bytes");
     }
     Ok(())
+}
+
+/// The sizes of the page's two shots, once both hold a drawn page.
+fn drawn(light: &[u8], dark: &[u8]) -> Step<[usize; 2]> {
+    if light.is_empty() || dark.is_empty() {
+        return Err("the real run left an empty shot".into());
+    }
+    if light == dark {
+        return Err(
+            "the real run shot one picture for light and dark: the window drew nothing".into(),
+        );
+    }
+    Ok([light.len(), dark.len()])
 }
 
 /// ely-core's graph, dev edges too, holds no heavy crate.
@@ -509,4 +517,17 @@ fn walk(dir: &str) -> Step<Vec<String>> {
         }
     }
     Ok(files)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::drawn;
+
+    #[test]
+    fn a_window_that_draws_nothing_fails_the_real_run() {
+        assert_eq!(drawn(b"light", b"dark"), Ok([5, 4]));
+        assert!(drawn(b"", b"dark").is_err());
+        assert!(drawn(b"light", b"").is_err());
+        assert!(drawn(b"black", b"black").is_err());
+    }
 }
