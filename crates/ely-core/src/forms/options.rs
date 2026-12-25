@@ -355,20 +355,18 @@ impl Popup<'_> {
         let rows = self.rows.iter().enumerate().map(|(ix, choice)| {
             let pick = pick.clone();
             let checked = self.checked.map(|values| values.contains(&choice.value));
-            option_row(
-                ("option", ix),
-                choice,
-                self.highlighted == Some(ix),
-                checked,
-                cx,
-            )
-            .when(!choice.disabled, |row| {
-                row.on_mouse_down(MouseButton::Left, move |_, window, cx| {
-                    window.prevent_default();
-                    cx.stop_propagation();
-                    pick(ix, window, cx);
+            let lit = self.highlighted == Some(ix);
+            option_row(("option", ix), choice, lit, checked, cx)
+                .when(lit, |row| {
+                    row.debug_selector(|| format!("lit-{}-{}", choice.value, choice.label))
                 })
-            })
+                .when(!choice.disabled, |row| {
+                    row.on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                        window.prevent_default();
+                        cx.stop_propagation();
+                        pick(ix, window, cx);
+                    })
+                })
         });
         let list = surface(self.id.clone(), cx)
             .debug_selector(|| "option-list".into())

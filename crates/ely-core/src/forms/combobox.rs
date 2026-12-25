@@ -63,10 +63,8 @@ struct Typing {
     given: Option<SharedString>,
     /// Focused and not dismissed: the list would show any rows.
     asked: bool,
-    /// The search last drawn.
-    query: String,
-    /// The row the arrow keys moved to in it, and its value.
-    moved: Option<(usize, SharedString)>,
+    /// The row the arrow keys moved to, and its place, until the text changes or the list shuts.
+    moved: Option<(usize, Choice)>,
     _blur: Subscription,
 }
 
@@ -200,7 +198,6 @@ impl RenderOnce for Combobox {
                     shown: None,
                     given: None,
                     asked: false,
-                    query: String::new(),
                     moved: None,
                     _blur: blur,
                 }
@@ -244,6 +241,7 @@ impl RenderOnce for Combobox {
             if typing.last != text {
                 typing.last = text.clone();
                 typing.dismissed = false;
+                typing.moved = None;
             }
         });
         // Its old label is no search either.
@@ -268,18 +266,20 @@ impl RenderOnce for Combobox {
         let open = asked && !rows.is_empty();
         let query = query.trim();
         let shown = picker.read(cx).open;
-        typing.update(cx, |typing, _| {
-            if !shown || typing.query != query {
-                typing.query = query.to_string();
-                typing.moved = None;
-            }
-        });
         let is = |row: &Choice, value: &SharedString| !row.disabled && row.value == *value;
         let at = |value: &SharedString| rows.iter().position(|row| is(row, value));
-        // Moved to, a row stays the one as others come.
-        let moved = typing.read(cx).moved.as_ref().and_then(|(ix, value)| {
-            let there = rows.get(*ix).is_some_and(|row| is(row, value));
-            if there { Some(*ix) } else { at(value) }
+        // Moved to, a row stays the one as others come: itself, else one of its value.
+        let moved = typing.read(cx).moved.as_ref().filter(|_| open);
+        let moved = moved.and_then(|(ix, to)| {
+            let same = rows
+                .iter()
+                .enumerate()
+                .filter(|(_, row)| is(row, &to.value));
+            same.min_by_key(|(at, row)| (row.label != to.label, at != ix))
+                .map(|(at, _)| at)
+        });
+        typing.update(cx, |typing, _| {
+            typing.moved = moved.map(|at| (at, rows[at].clone()));
         });
         let highlighted = moved
             .or_else(|| match query.is_empty() {
@@ -297,9 +297,9 @@ impl RenderOnce for Combobox {
             let (picker, rows, typing) = (picker.clone(), rows.clone(), typing.clone());
             Rc::new(move |by: isize, cx: &mut App| {
                 let at = step(&rows, highlighted, by);
-                typing.update(cx, |typing, _| {
-                    typing.moved = Some((at, rows[at].value.clone()));
-                });
+                if at != highlighted {
+                    typing.update(cx, |typing, _| typing.moved = Some((at, rows[at].clone())));
+                }
                 Picker::show(&picker, true, at, cx);
             })
         };
@@ -325,6 +325,7 @@ impl RenderOnce for Combobox {
                         typing.given = None;
                     }
                     typing.last = value.to_string();
+                    typing.moved = None;
                     typing.dismissed = true;
                     cx.notify();
                 });
@@ -354,6 +355,7 @@ impl RenderOnce for Combobox {
                     let again = selected.as_ref() == Some(&choice.value);
                     typing.given = again.then(|| choice.label.clone());
                     typing.last = choice.label.to_string();
+                    typing.moved = None;
                     typing.dismissed = true;
                     cx.notify();
                 });

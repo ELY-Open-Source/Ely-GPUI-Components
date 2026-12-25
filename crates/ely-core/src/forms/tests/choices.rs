@@ -393,18 +393,29 @@ struct Fonts {
     state: Entity<TextInput>,
     rows: Vec<Choice>,
     chosen: SharedString,
+    free: bool,
     picked: Option<SharedString>,
 }
 
 impl Render for Fonts {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let view = cx.entity();
-        Combobox::new("fonts", &self.state, self.rows.clone())
+        let combo = Combobox::new("fonts", &self.state, self.rows.clone())
             .selected(self.chosen.clone())
             .on_change(move |value, _, cx| {
                 view.update(cx, |view, _| view.picked = Some(value.clone()));
-            })
+            });
+        if self.free { combo.free() } else { combo }
     }
+}
+
+/// The row drawn highlighted.
+fn lit(view: &Entity<Fonts>, cx: &mut VisualTestContext) -> Option<Choice> {
+    let rows = view.read_with(cx, |view, _| view.rows.clone());
+    rows.into_iter().find(|row| {
+        let name = format!("lit-{}-{}", row.value, row.label);
+        cx.debug_bounds(Box::leak(name.into_boxed_str())).is_some()
+    })
 }
 
 /// The rows by their English names, or with their Chinese ones too.
@@ -422,7 +433,7 @@ fn fonts(named: bool) -> Vec<Choice> {
     .to_vec()
 }
 
-/// Types `text` over the field, does `then` and presses Enter.
+/// Types `text` over the field, does `then` and presses Enter, which picks the row drawn highlighted.
 fn searched(
     chosen: &'static str,
     rows: Vec<Choice>,
@@ -435,6 +446,7 @@ fn searched(
         state: cx.new(|cx| TextInput::new(window, cx)),
         rows,
         chosen: chosen.into(),
+        free: false,
         picked: None,
     });
     cx.update(|window, cx| window.focus_next(cx));
@@ -442,8 +454,16 @@ fn searched(
     cx.simulate_input(text);
     cx.run_until_parked();
     then(&view, cx);
+    let row = lit(&view, cx).expect("a row is highlighted");
     cx.simulate_keystrokes("enter");
-    view.read_with(cx, |view, _| view.picked.clone())
+    let (picked, text) = view.read_with(cx, |view, cx| {
+        (view.picked.clone(), view.state.read(cx).text().to_string())
+    });
+    assert_eq!(
+        (picked.as_ref(), text.as_str()),
+        (Some(&row.value), row.label.as_ref())
+    );
+    picked
 }
 
 #[gpui::test]
@@ -512,6 +532,167 @@ fn a_row_moved_to_stays_the_one_picked_as_rows_come(cx: &mut TestAppContext) {
     };
     let picked = searched("Arial", fonts(true), "simsun", moved, cx);
     assert_eq!(picked, Some("SimSun-ExtB".into()));
+}
+
+/// What happens to an open list between the search and Enter.
+enum Turn {
+    Keys(&'static str),
+    Paste(&'static str),
+    /// A click on the first row, which the owner takes.
+    Click,
+    Rows(Vec<Choice>),
+}
+
+#[gpui::test]
+fn the_highlight_is_the_users_only_once_they_move_it(cx: &mut TestAppContext) {
+    use Turn::{Click, Keys, Paste, Rows};
+    let all = || fonts(true);
+    let off = |name: &str| {
+        let rows = all().into_iter();
+        rows.map(|row| {
+            if row.value == name {
+                row.disabled()
+            } else {
+                row
+            }
+        })
+        .collect::<Vec<_>>()
+    };
+    let only = |rows: Vec<Choice>| rows[..1].to_vec();
+    let sized = |labels: &[&'static str]| -> Vec<Choice> {
+        let row =
+            |label: &&'static str| Choice::new(if *label == "A0" { "y" } else { "x" }, *label);
+        labels.iter().map(row).collect()
+    };
+    let cases = [
+        // The text changes.
+        (
+            "SimSun",
+            all(),
+            "宋",
+            vec![Keys("secondary-a backspace up up"), Paste("宋体")],
+            "宋体",
+        ),
+        (
+            "SimSun",
+            all(),
+            "simsun",
+            vec![Keys("down secondary-a backspace")],
+            "宋体",
+        ),
+        (
+            "Arial",
+            all(),
+            "simsun",
+            vec![Keys("down backspace")],
+            "新宋体",
+        ),
+        // The list shuts.
+        (
+            "Arial",
+            all(),
+            "simsun",
+            vec![Keys("down escape down")],
+            "宋体",
+        ),
+        (
+            "Arial",
+            all(),
+            "simsun",
+            vec![Keys("down"), Click, Keys("down")],
+            "新宋体",
+        ),
+        (
+            "Arial",
+            all(),
+            "simsun",
+            vec![Keys("down"), Rows(vec![]), Rows(all())],
+            "宋体",
+        ),
+        // The rows change under it.
+        (
+            "Arial",
+            fonts(false),
+            "simsun",
+            vec![Keys("up"), Rows(all())],
+            "新宋体",
+        ),
+        (
+            "Arial",
+            all(),
+            "simsun",
+            vec![Keys("down"), Rows(off("SimSun-ExtB")), Rows(all())],
+            "宋体",
+        ),
+        (
+            "",
+            sized(&["A1", "A2"]),
+            "A",
+            vec![Keys("down"), Rows(sized(&["A0", "A1", "A2"]))],
+            "A2",
+        ),
+        (
+            "",
+            sized(&["A1", "A2"]),
+            "A",
+            vec![Keys("down"), Rows(sized(&["A0", "A1"]))],
+            "A1",
+        ),
+        // The keys found no other row.
+        (
+            "Arial",
+            only(off("NSimSun")),
+            "宋体",
+            vec![Keys("down"), Rows(all())],
+            "宋体",
+        ),
+        (
+            "Arial",
+            only(all()),
+            "宋体",
+            vec![Keys("down"), Rows(all())],
+            "宋体",
+        ),
+    ];
+    for (case, (chosen, rows, text, turns, wanted)) in cases.into_iter().enumerate() {
+        for free in [false, true] {
+            let (rows, turns) = (rows.clone(), &turns);
+            let then = |view: &Entity<Fonts>, cx: &mut VisualTestContext| {
+                let set = |cx: &mut VisualTestContext, change: &dyn Fn(&mut Fonts)| {
+                    view.update(cx, |view, cx| {
+                        change(view);
+                        cx.notify();
+                    });
+                    cx.run_until_parked();
+                };
+                set(cx, &|view| view.free = free);
+                for turn in turns {
+                    match turn {
+                        Keys(keys) => cx.simulate_keystrokes(keys),
+                        Paste(text) => {
+                            cx.write_to_clipboard(gpui::ClipboardItem::new_string(
+                                text.to_string(),
+                            ));
+                            cx.simulate_keystrokes("secondary-v");
+                        }
+                        Click => {
+                            let list = cx.debug_bounds("option-list").expect("the list is open");
+                            let first = list.origin + point(px(20.0), px(16.0));
+                            cx.simulate_click(first, Modifiers::none());
+                            set(cx, &|view| {
+                                view.chosen = view.picked.clone().expect("a pick")
+                            });
+                        }
+                        Rows(rows) => set(cx, &|view| view.rows = rows.clone()),
+                    }
+                    cx.run_until_parked();
+                }
+                let label = lit(view, cx).map(|row| row.label);
+                assert_eq!(label, Some(wanted.into()), "case {case}, free {free}");
+            };
+            searched(chosen, rows, text, then, cx);
+        }
+    }
 }
 
 /// A combobox whose owner renames, drops and chooses rows.
