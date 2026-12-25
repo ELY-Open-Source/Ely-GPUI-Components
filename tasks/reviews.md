@@ -804,3 +804,4 @@ Issue #80 (scarletkc). Reviewed as the working tree over `d1f40b8b`, by the patc
 ## T142, the script, 2026-12-25
 
 - Round 1, `48d5db5e..fd9f3d20`: FAIL. `forked()` lost the exit code of a failed `cargo --version`. The pinned packages, the failure paths of apt, both downloads' hashes and T146's `debian:12` container on GitHub's machine are accepted.
+- Round 2, `fd9f3d20..6e51bfc2`: PASS, the same fix in T144's `scripts/machine-linux.sh` too. T142 itself is judged with the arm64 gate's result.
