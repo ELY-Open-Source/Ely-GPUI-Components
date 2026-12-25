@@ -39,7 +39,7 @@ inside() { # root or user, command
   ' inside "$root" "$PWD" "$(id -u)" "$1" /usr/bin/env -i LANG=C.UTF-8 HOME=/home/ely \
     PATH=/opt/rh/gcc-toolset-15/root/usr/bin:/opt/cargo/bin:/usr/sbin:/usr/bin:/sbin:/bin \
     RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo RUSTUP_TOOLCHAIN="$channel" \
-    CARGO_FORK_AUTO_UPDATE=0 CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-8}" "${@:2}"
+    CARGO_FORK_AUTO_UPDATE=0 CARGO_BUILD_JOBS=8 "${@:2}"
 }
 
 at image
@@ -75,7 +75,9 @@ machine = next(
 )
 for layer in json.loads(fetch("manifests", machine.removeprefix("sha256:")))["layers"]:
     data = fetch("blobs", layer["digest"].removeprefix("sha256:"))
-    subprocess.run(["tar", "--no-same-owner", "-xpzf", "-", "-C", root], input=data, check=True)
+    unpacked = subprocess.run(["tar", "--no-same-owner", "-xpzf", "-", "-C", root], input=data)
+    if unpacked.returncode:
+        sys.exit(unpacked.returncode)
 PY
   touch "$root/etc/resolv.conf" "$root/.image"
 fi
@@ -85,10 +87,13 @@ if [ ! -e "$root/.packages" ]; then
   # One group is mapped, so every group a package names is that one.
   inside root bash -euo pipefail -c '
     sed -i -E "s/^([^:]+:[^:]*):[0-9]+:/\1:0:/" /etc/group
-    grep -q ^ssh_keys: /etc/group || echo "ssh_keys:x:0:" >>/etc/group
-    dnf install -y --enablerepo=powertools gcc-toolset-15-gcc gcc-toolset-15-gcc-c++ gcc-toolset-15-binutils \
-      make perl perl-IPC-Cmd perl-Time-Piece perl-Digest-SHA pkgconf-pkg-config git python3.11 which findutils diffutils \
-      libxkbcommon-x11-devel fontconfig-devel xorg-x11-server-Xvfb xorg-x11-xauth mesa-dri-drivers mesa-libEGL mesa-libGL
+    echo "ssh_keys:x:0:" >>/etc/group
+    mapfile -t pins <scripts/machine-linux.rpms
+    dnf install -y --enablerepo=powertools "${pins[@]}"
+    rpm -qa --qf "%{NAME}-%{EPOCHNUM}:%{VERSION}-%{RELEASE}.%{ARCH}\n" >/tmp/installed
+    sed -i /^gpg-pubkey-/d /tmp/installed
+    LC_ALL=C sort -o /tmp/installed /tmp/installed
+    diff scripts/machine-linux.rpms /tmp/installed
     alternatives --set python3 /usr/bin/python3.11
     mkdir -p /home/ely
     echo "ely:x:$1:$1::/home/ely:/bin/bash" >>/etc/passwd
@@ -100,7 +105,7 @@ fi
 at rust
 inside user bash -euo pipefail -c '
   if ! command -v rustup >/dev/null; then
-    curl -fsSL --retry 3 -o /tmp/rustup-init https://static.rust-lang.org/rustup/archive/1.29.2/x86_64-unknown-linux-gnu/rustup-init
+    curl -fsSL -o /tmp/rustup-init https://static.rust-lang.org/rustup/archive/1.29.2/x86_64-unknown-linux-gnu/rustup-init
     echo "5be191e8c70a5007074254cb74d78dbfdd25cd5a61c27de7b8e5410122ec24f4  /tmp/rustup-init" | sha256sum -c -
     chmod +x /tmp/rustup-init
     /tmp/rustup-init -y --no-modify-path --profile minimal --default-toolchain none
