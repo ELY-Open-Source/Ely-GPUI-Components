@@ -1,5 +1,6 @@
 mod choices;
 mod colors;
+mod combobox;
 mod dates;
 mod focus;
 mod other;
