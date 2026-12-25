@@ -392,57 +392,108 @@ fn a_combobox_shows_the_value_its_owner_sets(cx: &mut TestAppContext) {
 struct Renamed {
     state: Entity<TextInput>,
     label: SharedString,
+    chosen: SharedString,
+    picked: Option<SharedString>,
+    opened: usize,
 }
 
 impl Render for Renamed {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let (view, opening) = (cx.entity(), cx.entity());
         let rows = [
             Choice::new("a", self.label.clone()),
             Choice::new("b", "Beta"),
         ];
-        Combobox::new("renamed", &self.state, rows).selected("a")
+        Combobox::new("renamed", &self.state, rows)
+            .selected(self.chosen.clone())
+            .on_change(move |value, _, cx| {
+                view.update(cx, |view, _| view.picked = Some(value.clone()));
+            })
+            .on_open(move |cx| opening.update(cx, |view, _| view.opened += 1))
     }
 }
 
-/// The field's text before and after the chosen row's rename.
-fn renamed(keys: Option<&str>, cx: &mut TestAppContext) -> [String; 2] {
+/// `Old` is chosen; focused when `keys` are given, then pressed.
+fn renamed<'a>(
+    keys: Option<&str>,
+    cx: &'a mut TestAppContext,
+) -> (Entity<Renamed>, &'a mut VisualTestContext) {
     setup(cx);
     let (view, cx) = cx.add_window_view(|window, cx| Renamed {
         state: cx.new(|cx| TextInput::new(window, cx)),
         label: "Old".into(),
+        chosen: "a".into(),
+        picked: None,
+        opened: 0,
     });
     cx.run_until_parked();
     if let Some(keys) = keys {
         cx.update(|window, cx| window.focus_next(cx));
         cx.simulate_keystrokes(keys);
     }
-    let text = |cx: &mut VisualTestContext| {
-        view.read_with(cx, |view, cx| view.state.read(cx).text().to_string())
-    };
-    let before = text(cx);
+    (view, cx)
+}
+
+fn set(view: &Entity<Renamed>, cx: &mut VisualTestContext, change: impl FnOnce(&mut Renamed)) {
     view.update(cx, |view, cx| {
-        view.label = "New".into();
+        change(view);
         cx.notify();
     });
     cx.run_until_parked();
-    [before, text(cx)]
+}
+
+fn text_of(view: &Entity<Renamed>, cx: &mut VisualTestContext) -> String {
+    view.read_with(cx, |view, cx| view.state.read(cx).text().to_string())
 }
 
 #[gpui::test]
 fn a_combobox_follows_its_chosen_rows_new_label(cx: &mut TestAppContext) {
-    assert_eq!(renamed(None, cx), ["Old", "New"]);
+    let (view, cx) = renamed(None, cx);
+    assert_eq!(text_of(&view, cx), "Old");
+    set(&view, cx, |view| view.label = "New".into());
+    assert_eq!(text_of(&view, cx), "New");
 }
 
 #[gpui::test]
-fn an_open_untouched_combobox_follows_the_new_label_too(cx: &mut TestAppContext) {
-    assert_eq!(renamed(Some(""), cx), ["Old", "New"]);
+fn a_rename_filters_no_open_list(cx: &mut TestAppContext) {
+    let (view, cx) = renamed(Some(""), cx);
+    set(&view, cx, |view| view.label = "New".into());
+    cx.simulate_keystrokes("down enter");
+    let picked = view.read_with(cx, |view, _| view.picked.clone());
+    assert_eq!(picked, Some("b".into()));
 }
 
 #[gpui::test]
-fn a_new_label_leaves_what_is_being_typed(cx: &mut TestAppContext) {
-    let [before, after] = renamed(Some("end z"), cx);
-    assert_ne!(before, "Old", "a letter is typed");
-    assert_eq!(after, before);
+fn a_focused_field_follows_the_new_label_on_blur(cx: &mut TestAppContext) {
+    let (view, cx) = renamed(Some(""), cx);
+    set(&view, cx, |view| view.label = "New".into());
+    cx.update(|window, cx| window.blur(cx));
+    cx.run_until_parked();
+    assert_eq!(text_of(&view, cx), "New");
+}
+
+#[gpui::test]
+fn a_new_label_keeps_the_text_selected_for_typing_over(cx: &mut TestAppContext) {
+    let (view, cx) = renamed(Some("secondary-a"), cx);
+    set(&view, cx, |view| view.label = "New".into());
+    cx.simulate_keystrokes("z");
+    assert_eq!(text_of(&view, cx), "z");
+}
+
+#[gpui::test]
+fn a_new_label_opens_no_list_escape_closed(cx: &mut TestAppContext) {
+    let (view, cx) = renamed(Some("escape"), cx);
+    let opened = view.read_with(cx, |view, _| view.opened);
+    set(&view, cx, |view| view.label = "New".into());
+    assert_eq!(view.read_with(cx, |view, _| view.opened), opened);
+    assert!(cx.debug_bounds("option-list").is_none(), "it stays closed");
+}
+
+#[gpui::test]
+fn another_choice_leaves_a_focused_fields_text(cx: &mut TestAppContext) {
+    let (view, cx) = renamed(Some(""), cx);
+    set(&view, cx, |view| view.chosen = "b".into());
+    assert_eq!(text_of(&view, cx), "Old");
 }
 
 struct Stars {

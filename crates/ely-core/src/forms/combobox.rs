@@ -42,7 +42,7 @@ struct Typing {
     dismissed: bool,
     last: String,
     shown: Option<Option<SharedString>>,
-    /// The chosen row's label as last drawn.
+    /// The chosen row's label the field was last given.
     label: Option<SharedString>,
     /// Focused and not dismissed: the list would show any rows.
     asked: bool,
@@ -191,7 +191,10 @@ impl RenderOnce for Combobox {
             .map(|choice| choice.label.clone());
         let focused = self.state.read(cx).focus().is_focused(window);
         if typing.read(cx).shown.as_ref() != Some(&self.selected) {
-            typing.update(cx, |typing, _| typing.shown = Some(self.selected.clone()));
+            typing.update(cx, |typing, _| {
+                typing.shown = Some(self.selected.clone());
+                typing.label = label.clone();
+            });
             let wanted = match (&label, self.free) {
                 (Some(label), _) => Some(label.clone()),
                 (None, false) => Some(SharedString::default()),
@@ -204,13 +207,14 @@ impl RenderOnce for Combobox {
                 crate::info!("combobox {:?}: shows its choice", self.id);
                 self.state.update(cx, |input, cx| input.set_text(label, cx));
             }
-        }
-        // Its row was renamed: a field nobody typed in follows.
-        if let Some(label) = label.clone()
-            && typing.read(cx).label.as_ref() != Some(&label)
-        {
-            let old = typing.update(cx, |typing, _| typing.label.replace(label.clone()));
-            if old.is_some_and(|old| self.state.read(cx).text() == old.as_ref()) {
+        } else if !focused && typing.read(cx).label != label {
+            // Renamed: focused, the text and its selection stay.
+            let old = typing.update(cx, |typing, _| {
+                std::mem::replace(&mut typing.label, label.clone())
+            });
+            if let (Some(old), Some(label)) = (old, label.clone())
+                && self.state.read(cx).text() == old.as_ref()
+            {
                 crate::info!("combobox {:?}: its choice has a new label", self.id);
                 self.state.update(cx, |input, cx| input.set_text(label, cx));
             }
@@ -224,7 +228,13 @@ impl RenderOnce for Combobox {
                 typing.dismissed = false;
             }
         });
-        let query = if label.as_ref().is_some_and(|label| label.as_ref() == text) {
+        // Its old label is no search either.
+        let given = typing.read(cx).label.clone();
+        let query = if [&label, &given]
+            .into_iter()
+            .flatten()
+            .any(|label| label.as_ref() == text)
+        {
             ""
         } else {
             text.as_str()
