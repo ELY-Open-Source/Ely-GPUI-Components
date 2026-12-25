@@ -810,3 +810,4 @@ Issue #80 (scarletkc). Reviewed as the working tree over `d1f40b8b`, by the patc
 ## T146, the arm64 trial's workflow, 2026-12-25
 
 - Round 1, `c90bd6cf..a8b71231`: FAIL. The step that always runs also hashed the shots, so an early failure failed twice. The record of T145 read as if all 281 denials were undone; 275 are.
+- Round 2, `a8b71231..f84d269c`: PASS, the workflow and the count.
