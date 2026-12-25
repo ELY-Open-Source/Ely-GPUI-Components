@@ -264,10 +264,11 @@ impl RenderOnce for Combobox {
         let (anchor, scroll) = (picker.read(cx).anchor, picker.read(cx).scroll.clone());
         let reveal = Picker::reveal(&picker, open, highlighted, cx);
         let stepping = self.steps.map(|next| {
-            let (id, state, typing, on_change) = (
+            let (id, state, typing, selected, on_change) = (
                 self.id.clone(),
                 self.state.clone(),
                 typing.clone(),
+                self.selected.clone(),
                 self.on_change.clone(),
             );
             Rc::new(move |by: i8, window: &mut Window, cx: &mut App| {
@@ -278,6 +279,9 @@ impl RenderOnce for Combobox {
                 crate::info!("combobox {:?}: stepped by {}", id, by);
                 state.update(cx, |input, cx| input.set_text(value.clone(), cx));
                 typing.update(cx, |typing, cx| {
+                    if selected.as_ref() != Some(&value) {
+                        typing.given = None;
+                    }
                     typing.last = value.to_string();
                     typing.dismissed = true;
                     cx.notify();
@@ -304,9 +308,9 @@ impl RenderOnce for Combobox {
                 crate::info!("combobox {:?}: picked row {} of {}", id, ix, rows.len());
                 state.update(cx, |input, cx| input.set_text(choice.label.clone(), cx));
                 typing.update(cx, |typing, cx| {
-                    if selected.as_ref() == Some(&choice.value) {
-                        typing.given = Some(choice.label.clone());
-                    }
+                    // Another row's text is the user's until the owner takes it.
+                    let again = selected.as_ref() == Some(&choice.value);
+                    typing.given = again.then(|| choice.label.clone());
                     typing.last = choice.label.to_string();
                     typing.dismissed = true;
                     cx.notify();

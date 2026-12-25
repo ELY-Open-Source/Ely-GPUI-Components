@@ -540,6 +540,12 @@ fn a_pick_its_owner_takes_late_or_never_is_not_undone(cx: &mut TestAppContext) {
     assert_eq!(text_of(&mut shown), "beta", "free, not taken yet");
     label(&mut shown, "new");
     assert_eq!(text_of(&mut shown), "beta", "free, not taken");
+    let mut shown = renamed(Some("beta"), true, cx);
+    focus(&mut shown, &["down", "enter"]);
+    assert_eq!(picked(&mut shown), Some("b".into()));
+    blur(&mut shown);
+    label(&mut shown, "new");
+    assert_eq!(text_of(&mut shown), "beta", "free, labelled alike");
     let mut shown = renamed(Some("old"), false, cx);
     focus(&mut shown, &["down", "enter"]);
     assert_eq!(text_of(&mut shown), "beta");
