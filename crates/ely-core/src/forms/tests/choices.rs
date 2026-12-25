@@ -455,6 +455,8 @@ fn searched(
     cx.run_until_parked();
     then(&view, cx);
     let row = lit(&view, cx).expect("a row is highlighted");
+    // An earlier pick is no proof of this one.
+    view.update(cx, |view, _| view.picked = None);
     cx.simulate_keystrokes("enter");
     let (picked, text) = view.read_with(cx, |view, cx| {
         (view.picked.clone(), view.state.read(cx).text().to_string())
