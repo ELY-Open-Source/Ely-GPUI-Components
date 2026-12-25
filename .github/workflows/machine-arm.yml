@@ -25,4 +25,5 @@ jobs:
             exec sudo -u builder -H scripts/machine-arm.sh
           ' machine "$(id -u)"
       - if: always()
-        run: cat target/machine-arm.tsv && sha256sum target/verify/run/buttons-light.png target/verify/run/buttons-dark.png
+        run: cat target/machine-arm.tsv
+      - run: sha256sum target/verify/run/buttons-light.png target/verify/run/buttons-dark.png

@@ -806,3 +806,7 @@ Issue #80 (scarletkc). Reviewed as the working tree over `d1f40b8b`, by the patc
 - Round 1, `48d5db5e..fd9f3d20`: FAIL. `forked()` lost the exit code of a failed `cargo --version`. The pinned packages, the failure paths of apt, both downloads' hashes and T146's `debian:12` container on GitHub's machine are accepted.
 - Round 2, `fd9f3d20..6e51bfc2`: PASS, the same fix in T144's `scripts/machine-linux.sh` too. T142 itself is judged with the arm64 gate's result.
 - Round 3, `6e51bfc2..b5de877d`, the records: T142 PASS, T144 and T146's Linux x86_64 part still PASS.
+
+## T146, the arm64 trial's workflow, 2026-12-25
+
+- Round 1, `c90bd6cf..a8b71231`: FAIL. The step that always runs also hashed the shots, so an early failure failed twice. The record of T145 read as if all 281 denials were undone; 275 are.
