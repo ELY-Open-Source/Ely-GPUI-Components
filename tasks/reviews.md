@@ -785,3 +785,10 @@ Issue #80 (scarletkc). Reviewed as the working tree over `d1f40b8b`, by the patc
 
 - Advisor (a): plan right; one switch for both strips, the mail list and the Markdown document keep their own, no gallery story. Taken: the rustdoc says a shown bar's strip takes presses with the gutter off; the thumb test keeps the bars shown.
 - Round 1, `2d493f79`: PASS.
+
+## T140, 2026-12-25
+
+- Reviewer: ElyOffice's session, its R30.107.
+- Round 1, `b9ea75c1..6f852d37`: FAIL. The timed test had been turned to counted steps, and `crates/ely-core/AGENTS.md` still listed it among the tests that read a clock.
+- Round 2, `6c2c32c4`: FAIL. The owner kept that test's 2 s ceiling on 2026-12-10 (T83), so a model may not replace it. The file split was found line for line the same.
+- Advisor: go back to `47efd74d`, the split alone; `6f852d37` and `6c2c32c4` were never pushed and are dropped; report the failure in `TASKS.md`.
