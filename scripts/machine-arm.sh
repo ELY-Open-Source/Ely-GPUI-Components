@@ -32,12 +32,12 @@ download() { # sha256, address, file
 at packages
 # Debian's archive as it stood that day: it is signed, and every version in it stays.
 sudo rm -rf target/apt
-mkdir -p target/apt/partial
+mkdir -p target/apt/lists/partial
 for suite in "debian/$snapshot bookworm" "debian-security/$snapshot bookworm-security"; do
   echo "deb [check-valid-until=no signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] http://snapshot.debian.org/archive/$suite main"
 done >target/apt/debian.list
 apt=(sudo DEBIAN_FRONTEND=noninteractive apt-get -q -o "Dir::Etc::SourceList=$PWD/target/apt/debian.list" -o Dir::Etc::SourceParts=/dev/null
-  -o "Dir::State::Lists=$PWD/target/apt")
+  -o "Dir::State::Lists=$PWD/target/apt/lists")
 "${apt[@]}" -o APT::Update::Error-Mode=any update
 "${apt[@]}" install -y build-essential=12.9 pkg-config=1.8.1-1 git=1:2.39.5-0+deb12u3 curl=7.88.1-10+deb12u15 \
   python3=3.11.2-1+b1 libxkbcommon-x11-dev=1.5.0-1 libfontconfig-dev=2.14.1-4 xvfb=2:21.1.7-3+deb12u13 \
