@@ -793,3 +793,10 @@ Issue #80 (scarletkc). Reviewed as the working tree over `d1f40b8b`, by the patc
 - Round 2, `6c2c32c4`: FAIL. The owner kept that test's 2 s ceiling on 2026-12-10 (T83), so a model may not replace it. The file split was found line for line the same.
 - Advisor: go back to `47efd74d`, the split alone; `6f852d37` and `6c2c32c4` were never pushed and are dropped; report the failure in `TASKS.md`.
 - Round 3, `b9ea75c1..dcdf2588`: FAIL, on the record alone. The rerun rule did not say where its count starts, and a passing test prints no time to write down. The split and the restored test were found right. Fixed in the commit after it, reviewed as ElyOffice's R30.108.
+
+## T143, T144, T146 (Linux x86_64), 2026-12-25
+
+- Round 1, `48d5db5e..e39f9810`: T143 PASS, T146's part PASS, T144 FAIL. System packages not pinned; tar's exit code lost; a `grep` error read as an absent group; a download retry; the item still asked for lavapipe.
+- Round 2, `e39f9810..e1fdbe4f`: T146's part PASS, T144 FAIL. The five are fixed; a rerun after a failed `dnf` appended the `ssh_keys` group again. Noted, not held against it: a finished root is not compared with the package list again.
+- Advisor: the marker that guards writes that cannot repeat falls last, so a root without `.packages` is dropped whole and built anew.
+- Round 3, `e1fdbe4f..be442b13`: T144 PASS, T146's part PASS, on a third empty machine with `dnf` killed midway.
