@@ -1,0 +1,28 @@
+name: Machine arm64
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  script:
+    # scripts/machine-arm.sh whole, from an empty Debian 12 on a fresh machine: the host's Rust and caches stay outside the container.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: |
+          docker run --rm --init -v "$PWD:/repo" -w /repo debian:12 bash -euo pipefail -c '
+            apt-get update -q
+            apt-get install -y -q --no-install-recommends sudo
+            useradd --create-home --uid "$1" builder
+            echo "builder ALL=(ALL) NOPASSWD: ALL" >/etc/sudoers.d/builder
+            if command -v cargo rustup git curl xvfb-run; then echo "the image is not empty" >&2; exit 1; fi
+            exec sudo -u builder -H scripts/machine-arm.sh
+          ' machine "$(id -u)"
+      - if: always()
+        run: cat target/machine-arm.tsv && sha256sum target/verify/run/buttons-light.png target/verify/run/buttons-dark.png
