@@ -388,6 +388,63 @@ fn a_combobox_shows_the_value_its_owner_sets(cx: &mut TestAppContext) {
     );
 }
 
+/// A combobox whose chosen row its owner renames.
+struct Renamed {
+    state: Entity<TextInput>,
+    label: SharedString,
+}
+
+impl Render for Renamed {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let rows = [
+            Choice::new("a", self.label.clone()),
+            Choice::new("b", "Beta"),
+        ];
+        Combobox::new("renamed", &self.state, rows).selected("a")
+    }
+}
+
+/// The field's text before and after the chosen row's rename.
+fn renamed(keys: Option<&str>, cx: &mut TestAppContext) -> [String; 2] {
+    setup(cx);
+    let (view, cx) = cx.add_window_view(|window, cx| Renamed {
+        state: cx.new(|cx| TextInput::new(window, cx)),
+        label: "Old".into(),
+    });
+    cx.run_until_parked();
+    if let Some(keys) = keys {
+        cx.update(|window, cx| window.focus_next(cx));
+        cx.simulate_keystrokes(keys);
+    }
+    let text = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |view, cx| view.state.read(cx).text().to_string())
+    };
+    let before = text(cx);
+    view.update(cx, |view, cx| {
+        view.label = "New".into();
+        cx.notify();
+    });
+    cx.run_until_parked();
+    [before, text(cx)]
+}
+
+#[gpui::test]
+fn a_combobox_follows_its_chosen_rows_new_label(cx: &mut TestAppContext) {
+    assert_eq!(renamed(None, cx), ["Old", "New"]);
+}
+
+#[gpui::test]
+fn an_open_untouched_combobox_follows_the_new_label_too(cx: &mut TestAppContext) {
+    assert_eq!(renamed(Some(""), cx), ["Old", "New"]);
+}
+
+#[gpui::test]
+fn a_new_label_leaves_what_is_being_typed(cx: &mut TestAppContext) {
+    let [before, after] = renamed(Some("end z"), cx);
+    assert_ne!(before, "Old", "a letter is typed");
+    assert_eq!(after, before);
+}
+
 struct Stars {
     value: u8,
     disabled: bool,

@@ -42,6 +42,8 @@ struct Typing {
     dismissed: bool,
     last: String,
     shown: Option<Option<SharedString>>,
+    /// The chosen row's label as last drawn.
+    label: Option<SharedString>,
     /// Focused and not dismissed: the list would show any rows.
     asked: bool,
     _blur: Subscription,
@@ -174,6 +176,7 @@ impl RenderOnce for Combobox {
                     dismissed: false,
                     last: String::new(),
                     shown: None,
+                    label: None,
                     asked: false,
                     _blur: blur,
                 }
@@ -199,6 +202,16 @@ impl RenderOnce for Combobox {
                 && self.state.read(cx).text() != label.as_ref()
             {
                 crate::info!("combobox {:?}: shows its choice", self.id);
+                self.state.update(cx, |input, cx| input.set_text(label, cx));
+            }
+        }
+        // Its row was renamed: a field nobody typed in follows.
+        if let Some(label) = label.clone()
+            && typing.read(cx).label.as_ref() != Some(&label)
+        {
+            let old = typing.update(cx, |typing, _| typing.label.replace(label.clone()));
+            if old.is_some_and(|old| self.state.read(cx).text() == old.as_ref()) {
+                crate::info!("combobox {:?}: its choice has a new label", self.id);
                 self.state.update(cx, |input, cx| input.set_text(label, cx));
             }
         }
