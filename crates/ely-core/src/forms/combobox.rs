@@ -27,6 +27,29 @@ pub(crate) fn matching(choices: &[Choice], query: &str) -> Vec<Choice> {
         .collect()
 }
 
+/// The enabled row `query` names best: exactly, then as a whole word, then the first.
+fn best(rows: &[Choice], query: &str) -> Option<usize> {
+    let query = query.trim().to_lowercase();
+    let worded = |text: &str| {
+        text.match_indices(&query).any(|(at, word)| {
+            let (before, after) = (&text[..at], &text[at + word.len()..]);
+            !before.ends_with(char::is_alphanumeric) && !after.starts_with(char::is_alphanumeric)
+        })
+    };
+    let rank = |row: &Choice| {
+        let names = [Some(&row.label), row.note.as_ref(), Some(&row.value)];
+        let names = names.into_iter().flatten().map(|name| name.to_lowercase());
+        let ranks = names.map(|name| match name == query {
+            true => 0,
+            false if worded(&name) => 1,
+            false => 2,
+        });
+        ranks.min()
+    };
+    let rows = rows.iter().enumerate().filter(|(_, row)| !row.disabled);
+    rows.min_by_key(|(_, row)| rank(row)).map(|(at, _)| at)
+}
+
 /// The value a step lands on from `text`, up for 1 and down for -1.
 type Stepping = Rc<dyn Fn(&str, i8) -> Option<SharedString>>;
 
@@ -46,6 +69,9 @@ struct Typing {
     given: Option<SharedString>,
     /// Focused and not dismissed: the list would show any rows.
     asked: bool,
+    /// The search last drawn, and its rows.
+    query: String,
+    rows: Rc<Vec<Choice>>,
     _blur: Subscription,
 }
 
@@ -179,6 +205,8 @@ impl RenderOnce for Combobox {
                     shown: None,
                     given: None,
                     asked: false,
+                    query: String::new(),
+                    rows: Rc::default(),
                     _blur: blur,
                 }
             },
@@ -243,24 +271,36 @@ impl RenderOnce for Combobox {
             }
         }
         let open = asked && !rows.is_empty();
-        if open != picker.read(cx).open {
-            let chosen = self.selected.as_ref().and_then(|value| {
-                rows.iter()
-                    .position(|row| !row.disabled && row.value == *value)
-            });
-            picker.update(cx, |picker, _| {
-                picker.open = open;
-                if let Some(at) = chosen.filter(|_| open) {
-                    picker.highlighted = at;
-                }
-            });
-        }
-        let kept = picker.read(cx).highlighted;
-        let highlighted = if rows.get(kept).is_some_and(|row| !row.disabled) {
+        let (shown, kept) = (picker.read(cx).open, picker.read(cx).highlighted);
+        // The same search stays on its row, wherever that is now.
+        let held = {
+            let typing = typing.read(cx);
+            let row = typing.rows.get(kept);
+            row.filter(|_| shown && typing.query == query)
+                .map(|row| row.value.clone())
+        };
+        let is = |row: &Choice, value: &Option<SharedString>| {
+            !row.disabled && Some(&row.value) == value.as_ref()
+        };
+        let at = |value| rows.iter().position(|row| is(row, value));
+        let highlighted = if rows.get(kept).is_some_and(|row| is(row, &held)) {
             kept
         } else {
-            step(&rows, rows.len().saturating_sub(1), 1)
+            at(&held)
+                .or_else(|| at(&self.selected).filter(|_| query.is_empty()))
+                .or_else(|| best(&rows, query))
+                .unwrap_or_default()
         };
+        if open != shown || kept != highlighted {
+            picker.update(cx, |picker, _| {
+                picker.open = open;
+                picker.highlighted = highlighted;
+            });
+        }
+        typing.update(cx, |typing, _| {
+            typing.query = query.to_string();
+            typing.rows = rows.clone();
+        });
         let (anchor, scroll) = (picker.read(cx).anchor, picker.read(cx).scroll.clone());
         let reveal = Picker::reveal(&picker, open, highlighted, cx);
         let stepping = self.steps.map(|next| {
@@ -438,7 +478,29 @@ fn stepper(id: &ElementId, stepping: &Step, cx: &App) -> gpui::AnyElement {
 
 #[cfg(test)]
 mod tests {
-    use super::{Choice, matching};
+    use super::{Choice, best, matching};
+
+    #[test]
+    fn the_best_row_is_the_one_named_then_the_one_worded() {
+        let rows = [
+            Choice::new("NSimSun", "NSimSun").note("新宋体 · ニュー"),
+            Choice::new("off", "宋体").disabled(),
+            Choice::new("SimSun-ExtB", "SimSun-ExtB"),
+            Choice::new("SimSun", "SimSun").note("宋体 · ソン"),
+        ];
+        for (query, wanted) in [
+            ("simsun", "SimSun"),
+            ("宋体", "SimSun"),
+            ("simsun-", "SimSun-ExtB"),
+            ("sun", "NSimSun"),
+            (" NSimSun ", "NSimSun"),
+        ] {
+            let rows = matching(&rows, query);
+            let at = best(&rows, query).expect("a row matches");
+            assert_eq!(rows[at].value, wanted, "{query}");
+        }
+        assert_eq!(best(&rows[1..2], "宋体"), None);
+    }
 
     #[test]
     fn matching_ignores_case_and_keeps_order() {

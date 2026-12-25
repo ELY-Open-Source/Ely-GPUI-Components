@@ -388,6 +388,108 @@ fn a_combobox_shows_the_value_its_owner_sets(cx: &mut TestAppContext) {
     );
 }
 
+/// A combobox of fonts named in two languages.
+struct Fonts {
+    state: Entity<TextInput>,
+    rows: Vec<Choice>,
+    chosen: SharedString,
+    picked: Option<SharedString>,
+}
+
+impl Render for Fonts {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let view = cx.entity();
+        Combobox::new("fonts", &self.state, self.rows.clone())
+            .selected(self.chosen.clone())
+            .on_change(move |value, _, cx| {
+                view.update(cx, |view, _| view.picked = Some(value.clone()));
+            })
+    }
+}
+
+/// The rows by their English names, or with their Chinese ones too.
+fn fonts(named: bool) -> Vec<Choice> {
+    [
+        ("NSimSun", "新宋体"),
+        ("Arial", ""),
+        ("SimSun", "宋体"),
+        ("SimSun-ExtB", ""),
+    ]
+    .map(|(name, chinese)| match named && !chinese.is_empty() {
+        true => Choice::new(name, chinese).note(name),
+        false => Choice::new(name, name),
+    })
+    .to_vec()
+}
+
+/// Types `text` over the field, does `then` and presses Enter.
+fn searched(
+    chosen: &'static str,
+    rows: Vec<Choice>,
+    text: &str,
+    then: impl FnOnce(&Entity<Fonts>, &mut VisualTestContext),
+    cx: &mut TestAppContext,
+) -> Option<SharedString> {
+    setup(cx);
+    let (view, cx) = cx.add_window_view(|window, cx| Fonts {
+        state: cx.new(|cx| TextInput::new(window, cx)),
+        rows,
+        chosen: chosen.into(),
+        picked: None,
+    });
+    cx.update(|window, cx| window.focus_next(cx));
+    cx.simulate_keystrokes("secondary-a");
+    cx.simulate_input(text);
+    cx.run_until_parked();
+    then(&view, cx);
+    cx.simulate_keystrokes("enter");
+    view.read_with(cx, |view, _| view.picked.clone())
+}
+
+#[gpui::test]
+fn a_search_picks_the_row_it_names_whatever_was_chosen(cx: &mut TestAppContext) {
+    for chosen in ["NSimSun", "Arial", "SimSun", "SimSun-ExtB"] {
+        for (text, wanted) in [
+            ("宋体", "SimSun"),
+            ("simsun", "SimSun"),
+            ("新宋体", "NSimSun"),
+            ("SimSun-", "SimSun-ExtB"),
+        ] {
+            let picked = searched(chosen, fonts(true), text, |_, _| {}, cx);
+            assert_eq!(picked, Some(wanted.into()), "{text} from {chosen}");
+        }
+    }
+}
+
+#[gpui::test]
+fn a_search_finds_its_row_once_the_names_come(cx: &mut TestAppContext) {
+    for chosen in ["NSimSun", "Arial"] {
+        let named = |view: &Entity<Fonts>, cx: &mut VisualTestContext| {
+            view.update(cx, |view, cx| {
+                view.rows = fonts(true);
+                cx.notify();
+            });
+            cx.run_until_parked();
+        };
+        let picked = searched(chosen, fonts(false), "宋体", named, cx);
+        assert_eq!(picked, Some("SimSun".into()), "from {chosen}");
+    }
+}
+
+#[gpui::test]
+fn a_row_moved_to_stays_the_one_picked_as_rows_come(cx: &mut TestAppContext) {
+    let moved = |view: &Entity<Fonts>, cx: &mut VisualTestContext| {
+        cx.simulate_keystrokes("down");
+        view.update(cx, |view, cx| {
+            view.rows.insert(0, Choice::new("SimSun-A", "SimSun-A"));
+            cx.notify();
+        });
+        cx.run_until_parked();
+    };
+    let picked = searched("Arial", fonts(true), "simsun", moved, cx);
+    assert_eq!(picked, Some("SimSun-ExtB".into()));
+}
+
 /// A combobox whose owner renames, drops and chooses rows.
 struct Renamed {
     state: Entity<TextInput>,
