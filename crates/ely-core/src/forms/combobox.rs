@@ -42,8 +42,8 @@ struct Typing {
     dismissed: bool,
     last: String,
     shown: Option<Option<SharedString>>,
-    /// The chosen row's label the field was last given.
-    label: Option<SharedString>,
+    /// What the chosen row put in the field, until someone types.
+    given: Option<SharedString>,
     /// Focused and not dismissed: the list would show any rows.
     asked: bool,
     _blur: Subscription,
@@ -164,11 +164,12 @@ impl RenderOnce for Combobox {
                         return;
                     }
                     typing.dismissed = false;
-                    if let Some(label) = typing.restore.clone()
-                        && input.read(cx).text() != label.as_ref()
-                    {
-                        crate::info!("combobox: kept its choice");
-                        input.update(cx, |input, cx| input.set_text(label, cx));
+                    if let Some(label) = typing.restore.clone() {
+                        typing.given = Some(label.clone());
+                        if input.read(cx).text() != label.as_ref() {
+                            crate::info!("combobox: kept its choice");
+                            input.update(cx, |input, cx| input.set_text(label, cx));
+                        }
                     }
                 });
                 Typing {
@@ -176,7 +177,7 @@ impl RenderOnce for Combobox {
                     dismissed: false,
                     last: String::new(),
                     shown: None,
-                    label: None,
+                    given: None,
                     asked: false,
                     _blur: blur,
                 }
@@ -190,35 +191,29 @@ impl RenderOnce for Combobox {
             .and_then(|value| self.choices.iter().find(|choice| choice.value == *value))
             .map(|choice| choice.label.clone());
         let focused = self.state.read(cx).focus().is_focused(window);
-        if typing.read(cx).shown.as_ref() != Some(&self.selected) {
-            typing.update(cx, |typing, _| {
-                typing.shown = Some(self.selected.clone());
-                typing.label = label.clone();
-            });
-            let wanted = match (&label, self.free) {
-                (Some(label), _) => Some(label.clone()),
-                (None, false) => Some(SharedString::default()),
-                (None, true) => None,
-            };
-            if let Some(label) = wanted
-                && !focused
-                && self.state.read(cx).text() != label.as_ref()
-            {
+        let wanted = match (&label, self.free) {
+            (Some(label), _) => Some(label.clone()),
+            (None, false) => Some(SharedString::default()),
+            (None, true) => None,
+        };
+        let anew = typing.read(cx).shown.as_ref() != Some(&self.selected);
+        let holds = |label: &SharedString| self.state.read(cx).text() == label.as_ref();
+        let mut given = typing.read(cx).given.clone().filter(holds);
+        // Focused, the text and its selection stay.
+        if !focused && (anew || given.is_some()) && given != wanted {
+            let fill = wanted.clone().filter(|label| !holds(label));
+            given = wanted;
+            if let Some(label) = fill {
                 crate::info!("combobox {:?}: shows its choice", self.id);
                 self.state.update(cx, |input, cx| input.set_text(label, cx));
             }
-        } else if !focused && typing.read(cx).label != label {
-            // Renamed: focused, the text and its selection stay.
-            let old = typing.update(cx, |typing, _| {
-                std::mem::replace(&mut typing.label, label.clone())
-            });
-            if let (Some(old), Some(label)) = (old, label.clone())
-                && self.state.read(cx).text() == old.as_ref()
-            {
-                crate::info!("combobox {:?}: its choice has a new label", self.id);
-                self.state.update(cx, |input, cx| input.set_text(label, cx));
-            }
+        } else if anew {
+            given = wanted.filter(holds);
         }
+        typing.update(cx, |typing, _| {
+            typing.shown = Some(self.selected.clone());
+            typing.given = given.clone();
+        });
         let text = self.state.read(cx).text().to_string();
         let restore = (!self.free).then(|| label.clone().unwrap_or_default());
         typing.update(cx, |typing, _| {
@@ -229,7 +224,6 @@ impl RenderOnce for Combobox {
             }
         });
         // Its old label is no search either.
-        let given = typing.read(cx).label.clone();
         let query = if [&label, &given]
             .into_iter()
             .flatten()
@@ -294,11 +288,12 @@ impl RenderOnce for Combobox {
             }) as Step
         });
         let pick: Pick = {
-            let (id, rows, state, typing, on_change) = (
+            let (id, rows, state, typing, selected, on_change) = (
                 self.id.clone(),
                 rows.clone(),
                 self.state.clone(),
                 typing.clone(),
+                self.selected.clone(),
                 self.on_change,
             );
             Rc::new(move |ix, window, cx| {
@@ -309,6 +304,9 @@ impl RenderOnce for Combobox {
                 crate::info!("combobox {:?}: picked row {} of {}", id, ix, rows.len());
                 state.update(cx, |input, cx| input.set_text(choice.label.clone(), cx));
                 typing.update(cx, |typing, cx| {
+                    if selected.as_ref() == Some(&choice.value) {
+                        typing.given = Some(choice.label.clone());
+                    }
                     typing.last = choice.label.to_string();
                     typing.dismissed = true;
                     cx.notify();

@@ -388,11 +388,13 @@ fn a_combobox_shows_the_value_its_owner_sets(cx: &mut TestAppContext) {
     );
 }
 
-/// A combobox whose chosen row its owner renames.
+/// A combobox whose owner renames, drops and chooses rows.
 struct Renamed {
     state: Entity<TextInput>,
-    label: SharedString,
+    /// Row `a`'s label; none drops the row.
+    label: Option<SharedString>,
     chosen: SharedString,
+    free: bool,
     picked: Option<SharedString>,
     opened: usize,
 }
@@ -400,100 +402,193 @@ struct Renamed {
 impl Render for Renamed {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let (view, opening) = (cx.entity(), cx.entity());
-        let rows = [
-            Choice::new("a", self.label.clone()),
-            Choice::new("b", "Beta"),
-        ];
-        Combobox::new("renamed", &self.state, rows)
+        let row = self.label.clone().map(|label| Choice::new("a", label));
+        let rows = row.into_iter().chain([Choice::new("b", "beta")]);
+        let combo = Combobox::new("renamed", &self.state, rows)
             .selected(self.chosen.clone())
             .on_change(move |value, _, cx| {
                 view.update(cx, |view, _| view.picked = Some(value.clone()));
             })
-            .on_open(move |cx| opening.update(cx, |view, _| view.opened += 1))
+            .on_open(move |cx| opening.update(cx, |view, _| view.opened += 1));
+        if self.free { combo.free() } else { combo }
     }
 }
 
-/// `Old` is chosen; focused when `keys` are given, then pressed.
-fn renamed<'a>(
-    keys: Option<&str>,
-    cx: &'a mut TestAppContext,
-) -> (Entity<Renamed>, &'a mut VisualTestContext) {
+type Shown<'a> = (Entity<Renamed>, &'a mut VisualTestContext);
+
+/// Row `a`, labelled `label`, is chosen and the field is not focused.
+fn renamed<'a>(label: Option<&'static str>, free: bool, cx: &'a mut TestAppContext) -> Shown<'a> {
     setup(cx);
-    let (view, cx) = cx.add_window_view(|window, cx| Renamed {
+    let shown = cx.add_window_view(|window, cx| Renamed {
         state: cx.new(|cx| TextInput::new(window, cx)),
-        label: "Old".into(),
+        label: label.map(Into::into),
         chosen: "a".into(),
+        free,
         picked: None,
         opened: 0,
     });
-    cx.run_until_parked();
-    if let Some(keys) = keys {
-        cx.update(|window, cx| window.focus_next(cx));
-        cx.simulate_keystrokes(keys);
-    }
-    (view, cx)
+    // Only an active window reports a blur.
+    shown.1.update(|window, _| window.activate_window());
+    shown.1.run_until_parked();
+    shown
 }
 
-fn set(view: &Entity<Renamed>, cx: &mut VisualTestContext, change: impl FnOnce(&mut Renamed)) {
-    view.update(cx, |view, cx| {
+fn set((view, cx): &mut Shown, change: impl FnOnce(&mut Renamed)) {
+    view.update(*cx, |view, cx| {
         change(view);
         cx.notify();
     });
     cx.run_until_parked();
 }
 
-fn text_of(view: &Entity<Renamed>, cx: &mut VisualTestContext) -> String {
-    view.read_with(cx, |view, cx| view.state.read(cx).text().to_string())
+fn label(shown: &mut Shown, label: &'static str) {
+    set(shown, |view| view.label = Some(label.into()));
+}
+
+/// Focuses the field, then draws a frame after each key.
+fn focus((_, cx): &mut Shown, keys: &[&str]) {
+    cx.update(|window, cx| window.focus_next(cx));
+    cx.run_until_parked();
+    for key in keys {
+        cx.simulate_keystrokes(key);
+        cx.run_until_parked();
+    }
+}
+
+fn blur((_, cx): &mut Shown) {
+    cx.update(|window, cx| window.blur(cx));
+    cx.run_until_parked();
+}
+
+fn text_of((view, cx): &mut Shown) -> String {
+    view.read_with(*cx, |view, cx| view.state.read(cx).text().to_string())
+}
+
+fn picked((view, cx): &mut Shown) -> Option<SharedString> {
+    view.read_with(*cx, |view, _| view.picked.clone())
 }
 
 #[gpui::test]
-fn a_combobox_follows_its_chosen_rows_new_label(cx: &mut TestAppContext) {
-    let (view, cx) = renamed(None, cx);
-    assert_eq!(text_of(&view, cx), "Old");
-    set(&view, cx, |view| view.label = "New".into());
-    assert_eq!(text_of(&view, cx), "New");
+fn an_untouched_field_follows_its_rows_new_label(cx: &mut TestAppContext) {
+    for free in [false, true] {
+        let mut shown = renamed(Some("old"), free, cx);
+        assert_eq!(text_of(&mut shown), "old");
+        label(&mut shown, "new");
+        assert_eq!(text_of(&mut shown), "new", "free {free}");
+        focus(&mut shown, &[]);
+        label(&mut shown, "last");
+        assert_eq!(text_of(&mut shown), "new", "focused, free {free}");
+        blur(&mut shown);
+        assert_eq!(text_of(&mut shown), "last", "blurred, free {free}");
+    }
 }
 
 #[gpui::test]
 fn a_rename_filters_no_open_list(cx: &mut TestAppContext) {
-    let (view, cx) = renamed(Some(""), cx);
-    set(&view, cx, |view| view.label = "New".into());
-    cx.simulate_keystrokes("down enter");
-    let picked = view.read_with(cx, |view, _| view.picked.clone());
-    assert_eq!(picked, Some("b".into()));
+    for free in [false, true] {
+        let mut shown = renamed(Some("old"), free, cx);
+        focus(&mut shown, &[]);
+        label(&mut shown, "new");
+        shown.1.simulate_keystrokes("down enter");
+        assert_eq!(picked(&mut shown), Some("b".into()), "free {free}");
+    }
 }
 
 #[gpui::test]
-fn a_focused_field_follows_the_new_label_on_blur(cx: &mut TestAppContext) {
-    let (view, cx) = renamed(Some(""), cx);
-    set(&view, cx, |view| view.label = "New".into());
-    cx.update(|window, cx| window.blur(cx));
-    cx.run_until_parked();
-    assert_eq!(text_of(&view, cx), "New");
+fn a_row_picked_again_and_renamed_again_is_still_followed(cx: &mut TestAppContext) {
+    for free in [false, true] {
+        let mut shown = renamed(Some("old"), free, cx);
+        focus(&mut shown, &[]);
+        label(&mut shown, "new");
+        shown.1.simulate_keystrokes("enter");
+        assert_eq!(picked(&mut shown), Some("a".into()));
+        assert_eq!(text_of(&mut shown), "new");
+        label(&mut shown, "last");
+        shown.1.simulate_keystrokes("down down enter");
+        assert_eq!(picked(&mut shown), Some("b".into()), "free {free}");
+        let mut shown = renamed(Some("old"), free, cx);
+        focus(&mut shown, &[]);
+        label(&mut shown, "new");
+        shown.1.simulate_keystrokes("enter");
+        label(&mut shown, "last");
+        blur(&mut shown);
+        assert_eq!(text_of(&mut shown), "last", "free {free}");
+    }
 }
 
 #[gpui::test]
-fn a_new_label_keeps_the_text_selected_for_typing_over(cx: &mut TestAppContext) {
-    let (view, cx) = renamed(Some("secondary-a"), cx);
-    set(&view, cx, |view| view.label = "New".into());
-    cx.simulate_keystrokes("z");
-    assert_eq!(text_of(&view, cx), "z");
+fn typed_text_outlives_renames_to_and_from_it(cx: &mut TestAppContext) {
+    for typed in [&["m", "i", "d"], &["o", "l", "d"]] {
+        let mut shown = renamed(Some("old"), true, cx);
+        focus(&mut shown, &["secondary-a"]);
+        for key in typed {
+            shown.1.simulate_keystrokes(key);
+            shown.1.run_until_parked();
+        }
+        blur(&mut shown);
+        label(&mut shown, "mid");
+        label(&mut shown, "last");
+        assert_eq!(text_of(&mut shown), typed.concat());
+    }
 }
 
 #[gpui::test]
-fn a_new_label_opens_no_list_escape_closed(cx: &mut TestAppContext) {
-    let (view, cx) = renamed(Some("escape"), cx);
-    let opened = view.read_with(cx, |view, _| view.opened);
-    set(&view, cx, |view| view.label = "New".into());
-    assert_eq!(view.read_with(cx, |view, _| view.opened), opened);
-    assert!(cx.debug_bounds("option-list").is_none(), "it stays closed");
+fn a_pick_its_owner_takes_late_or_never_is_not_undone(cx: &mut TestAppContext) {
+    let mut shown = renamed(Some("old"), true, cx);
+    focus(&mut shown, &["down", "enter"]);
+    blur(&mut shown);
+    assert_eq!(text_of(&mut shown), "beta", "free, not taken yet");
+    label(&mut shown, "new");
+    assert_eq!(text_of(&mut shown), "beta", "free, not taken");
+    let mut shown = renamed(Some("old"), false, cx);
+    focus(&mut shown, &["down", "enter"]);
+    assert_eq!(text_of(&mut shown), "beta");
+    blur(&mut shown);
+    assert_eq!(text_of(&mut shown), "old", "not taken");
+    set(&mut shown, |view| view.chosen = "b".into());
+    assert_eq!(text_of(&mut shown), "beta", "taken late");
+}
+
+#[gpui::test]
+fn a_row_that_comes_late_fills_only_a_field_that_is_not_free(cx: &mut TestAppContext) {
+    for (free, text) in [(false, "old"), (true, "")] {
+        let mut shown = renamed(None, free, cx);
+        assert_eq!(text_of(&mut shown), "");
+        label(&mut shown, "old");
+        assert_eq!(text_of(&mut shown), text, "free {free}");
+    }
 }
 
 #[gpui::test]
 fn another_choice_leaves_a_focused_fields_text(cx: &mut TestAppContext) {
-    let (view, cx) = renamed(Some(""), cx);
-    set(&view, cx, |view| view.chosen = "b".into());
-    assert_eq!(text_of(&view, cx), "Old");
+    for (free, text) in [(false, "beta"), (true, "old")] {
+        let mut shown = renamed(Some("old"), free, cx);
+        focus(&mut shown, &[]);
+        set(&mut shown, |view| view.chosen = "b".into());
+        assert_eq!(text_of(&mut shown), "old", "focused, free {free}");
+        blur(&mut shown);
+        assert_eq!(text_of(&mut shown), text, "blurred, free {free}");
+    }
+}
+
+#[gpui::test]
+fn a_new_label_keeps_the_text_selected_for_typing_over(cx: &mut TestAppContext) {
+    let mut shown = renamed(Some("old"), false, cx);
+    focus(&mut shown, &["secondary-a"]);
+    label(&mut shown, "new");
+    shown.1.simulate_keystrokes("z");
+    assert_eq!(text_of(&mut shown), "z");
+}
+
+#[gpui::test]
+fn a_new_label_opens_no_list_escape_closed(cx: &mut TestAppContext) {
+    let mut shown = renamed(Some("old"), false, cx);
+    focus(&mut shown, &["escape"]);
+    let opened = |(view, cx): &mut Shown| view.read_with(*cx, |view, _| view.opened);
+    let before = opened(&mut shown);
+    label(&mut shown, "new");
+    assert_eq!(opened(&mut shown), before);
+    assert!(shown.1.debug_bounds("option-list").is_none(), "still shut");
 }
 
 struct Stars {
