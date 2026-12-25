@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
-# A Debian or Ubuntu arm64 machine, from empty to a passed gate.
+# A Debian 12 arm64 machine, from empty to a passed gate.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-if [ "$(uname -s)-$(uname -m)" != Linux-aarch64 ] || ! command -v apt-get >/dev/null || ! sudo -n true; then
-  echo "machine-arm.sh: only for arm64 Debian or Ubuntu with passwordless sudo" >&2
+if [ "$(uname -s)-$(uname -m)" != Linux-aarch64 ] || ! grep -q "^VERSION_CODENAME=bookworm$" /etc/os-release || ! sudo -n true; then
+  echo "machine-arm.sh: only for arm64 Debian 12 with passwordless sudo" >&2
   exit 1
 fi
 channel=1.100.1
 fork=0.103.0-5
+snapshot=20261225T000000Z
 export PATH=$HOME/.cargo/bin:$PATH LANG=C.UTF-8 RUSTUP_TOOLCHAIN=$channel CARGO_FORK_AUTO_UPDATE=0
 # Sixteen links at once ran a 31 GB machine out of memory.
-export CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-8}
+export CARGO_BUILD_JOBS=8
 mkdir -p target
 times=target/machine-arm.tsv
 step='' started=''
@@ -24,14 +25,24 @@ at() {
 }
 trap 'record $?' EXIT
 download() { # sha256, address, file
-  curl -fsSL --retry 3 -o "$3" "$2"
+  curl -fsSL -o "$3" "$2"
   echo "$1  $3" | sha256sum -c -
 }
 
 at packages
-sudo apt-get update -q
-sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q build-essential pkg-config git curl python3 \
-  libxkbcommon-x11-dev libfontconfig-dev xvfb mesa-vulkan-drivers
+# Debian's archive as it stood that day: it is signed, and every version in it stays.
+sudo rm -rf target/apt
+mkdir -p target/apt/partial
+for suite in "debian/$snapshot bookworm" "debian-security/$snapshot bookworm-security"; do
+  echo "deb [check-valid-until=no signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] http://snapshot.debian.org/archive/$suite main"
+done >target/apt/debian.list
+apt=(sudo DEBIAN_FRONTEND=noninteractive apt-get -q -o "Dir::Etc::SourceList=$PWD/target/apt/debian.list" -o Dir::Etc::SourceParts=/dev/null
+  -o "Dir::State::Lists=$PWD/target/apt")
+"${apt[@]}" -o APT::Update::Error-Mode=any update
+"${apt[@]}" install -y build-essential=12.9 pkg-config=1.8.1-1 git=1:2.39.5-0+deb12u3 curl=7.88.1-10+deb12u15 \
+  python3=3.11.2-1+b1 libxkbcommon-x11-dev=1.5.0-1 libfontconfig-dev=2.14.1-4 xvfb=2:21.1.7-3+deb12u13 \
+  libegl1=1.6.0-1 libgl1-mesa-dri=22.3.6-1+deb12u2
+sudo rm -rf target/apt
 
 at rust
 if ! command -v rustup >/dev/null; then
@@ -54,6 +65,6 @@ fi
 
 at gate
 unset WAYLAND_DISPLAY
-VK_ICD_FILENAMES=$(compgen -G '/usr/share/vulkan/icd.d/lvp_icd*.json')
-export VK_ICD_FILENAMES
+# No Vulkan driver: Debian 12's lavapipe draws black, llvmpipe over OpenGL draws.
+export VK_ICD_FILENAMES=/nonexistent.json
 xvfb-run -a -s "-screen 0 1600x1200x24" cargo verify
