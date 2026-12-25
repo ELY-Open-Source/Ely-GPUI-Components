@@ -27,24 +27,18 @@ pub(crate) fn matching(choices: &[Choice], query: &str) -> Vec<Choice> {
         .collect()
 }
 
-/// The enabled row `query` names best: exactly, then as a whole word, then the first.
+/// The enabled row `query` names: its label or value, then a part of its note, then the first.
 fn best(rows: &[Choice], query: &str) -> Option<usize> {
-    let query = query.trim().to_lowercase();
-    let worded = |text: &str| {
-        text.match_indices(&query).any(|(at, word)| {
-            let (before, after) = (&text[..at], &text[at + word.len()..]);
-            !before.ends_with(char::is_alphanumeric) && !after.starts_with(char::is_alphanumeric)
-        })
-    };
+    let query = query.to_lowercase();
+    let is = |name: &str| name.to_lowercase() == query;
     let rank = |row: &Choice| {
-        let names = [Some(&row.label), row.note.as_ref(), Some(&row.value)];
-        let names = names.into_iter().flatten().map(|name| name.to_lowercase());
-        let ranks = names.map(|name| match name == query {
-            true => 0,
-            false if worded(&name) => 1,
-            false => 2,
-        });
-        ranks.min()
+        if is(&row.label) || is(&row.value) {
+            0
+        } else if row.note.iter().any(|note| note.split(" · ").any(is)) {
+            1
+        } else {
+            2
+        }
     };
     let rows = rows.iter().enumerate().filter(|(_, row)| !row.disabled);
     rows.min_by_key(|(_, row)| rank(row)).map(|(at, _)| at)
@@ -69,9 +63,10 @@ struct Typing {
     given: Option<SharedString>,
     /// Focused and not dismissed: the list would show any rows.
     asked: bool,
-    /// The search last drawn, and its rows.
+    /// The search last drawn.
     query: String,
-    rows: Rc<Vec<Choice>>,
+    /// The row the arrow keys moved to in it, and its value.
+    moved: Option<(usize, SharedString)>,
     _blur: Subscription,
 }
 
@@ -206,7 +201,7 @@ impl RenderOnce for Combobox {
                     given: None,
                     asked: false,
                     query: String::new(),
-                    rows: Rc::default(),
+                    moved: None,
                     _blur: blur,
                 }
             },
@@ -271,36 +266,43 @@ impl RenderOnce for Combobox {
             }
         }
         let open = asked && !rows.is_empty();
-        let (shown, kept) = (picker.read(cx).open, picker.read(cx).highlighted);
-        // The same search stays on its row, wherever that is now.
-        let held = {
-            let typing = typing.read(cx);
-            let row = typing.rows.get(kept);
-            row.filter(|_| shown && typing.query == query)
-                .map(|row| row.value.clone())
-        };
-        let is = |row: &Choice, value: &Option<SharedString>| {
-            !row.disabled && Some(&row.value) == value.as_ref()
-        };
-        let at = |value| rows.iter().position(|row| is(row, value));
-        let highlighted = if rows.get(kept).is_some_and(|row| is(row, &held)) {
-            kept
-        } else {
-            at(&held)
-                .or_else(|| at(&self.selected).filter(|_| query.is_empty()))
-                .or_else(|| best(&rows, query))
-                .unwrap_or_default()
-        };
-        if open != shown || kept != highlighted {
+        let query = query.trim();
+        let shown = picker.read(cx).open;
+        typing.update(cx, |typing, _| {
+            if !shown || typing.query != query {
+                typing.query = query.to_string();
+                typing.moved = None;
+            }
+        });
+        let is = |row: &Choice, value: &SharedString| !row.disabled && row.value == *value;
+        let at = |value: &SharedString| rows.iter().position(|row| is(row, value));
+        // Moved to, a row stays the one as others come.
+        let moved = typing.read(cx).moved.as_ref().and_then(|(ix, value)| {
+            let there = rows.get(*ix).is_some_and(|row| is(row, value));
+            if there { Some(*ix) } else { at(value) }
+        });
+        let highlighted = moved
+            .or_else(|| match query.is_empty() {
+                true => self.selected.as_ref().and_then(at),
+                false => best(&rows, query),
+            })
+            .unwrap_or_else(|| step(&rows, rows.len().saturating_sub(1), 1));
+        if open != shown || picker.read(cx).highlighted != highlighted {
             picker.update(cx, |picker, _| {
                 picker.open = open;
                 picker.highlighted = highlighted;
             });
         }
-        typing.update(cx, |typing, _| {
-            typing.query = query.to_string();
-            typing.rows = rows.clone();
-        });
+        let go = {
+            let (picker, rows, typing) = (picker.clone(), rows.clone(), typing.clone());
+            Rc::new(move |by: isize, cx: &mut App| {
+                let at = step(&rows, highlighted, by);
+                typing.update(cx, |typing, _| {
+                    typing.moved = Some((at, rows[at].value.clone()));
+                });
+                Picker::show(&picker, true, at, cx);
+            })
+        };
         let (anchor, scroll) = (picker.read(cx).anchor, picker.read(cx).scroll.clone());
         let reveal = Picker::reveal(&picker, open, highlighted, cx);
         let stepping = self.steps.map(|next| {
@@ -363,13 +365,8 @@ impl RenderOnce for Combobox {
         let chosen: Vec<SharedString> = self.selected.iter().cloned().collect();
         let subtle = cx.theme().colors.fg_subtle;
         let (up, down, enter, escape) = (
-            (picker.clone(), rows.clone(), stepping.clone()),
-            (
-                picker.clone(),
-                rows.clone(),
-                typing.clone(),
-                stepping.clone(),
-            ),
+            (go.clone(), stepping.clone()),
+            (go, typing.clone(), stepping.clone()),
             pick.clone(),
             typing.clone(),
         );
@@ -386,18 +383,17 @@ impl RenderOnce for Combobox {
             .capture_action(move |_: &Up, window, cx| {
                 if open {
                     cx.stop_propagation();
-                    let at = step(&up.1, highlighted, -1);
-                    Picker::show(&up.0, true, at, cx);
-                } else if let Some(stepping) = &up.2 {
+                    up.0(-1, cx);
+                } else if let Some(stepping) = &up.1 {
                     cx.stop_propagation();
                     stepping(1, window, cx);
                 }
             })
             .capture_action(move |_: &Down, window, cx| {
-                let (picker, rows, typing, stepping) = &down;
+                let (go, typing, stepping) = &down;
                 if open {
                     cx.stop_propagation();
-                    Picker::show(picker, true, step(rows, highlighted, 1), cx);
+                    go(1, cx);
                 } else if let Some(stepping) = stepping {
                     cx.stop_propagation();
                     stepping(-1, window, cx);
@@ -481,19 +477,19 @@ mod tests {
     use super::{Choice, best, matching};
 
     #[test]
-    fn the_best_row_is_the_one_named_then_the_one_worded() {
+    fn the_best_row_is_the_one_named_then_the_one_noted() {
         let rows = [
-            Choice::new("NSimSun", "NSimSun").note("新宋体 · ニュー"),
+            Choice::new("ExtB", "宋體-ExtB"),
             Choice::new("off", "宋体").disabled(),
-            Choice::new("SimSun-ExtB", "SimSun-ExtB"),
-            Choice::new("SimSun", "SimSun").note("宋体 · ソン"),
+            Choice::new("NSimSun", "新宋体").note("NSimSun"),
+            Choice::new("SimSun", "宋体").note("SimSun · 宋體"),
         ];
         for (query, wanted) in [
-            ("simsun", "SimSun"),
+            ("宋體", "SimSun"),
             ("宋体", "SimSun"),
-            ("simsun-", "SimSun-ExtB"),
+            ("simsun", "SimSun"),
             ("sun", "NSimSun"),
-            (" NSimSun ", "NSimSun"),
+            ("宋", "ExtB"),
         ] {
             let rows = matching(&rows, query);
             let at = best(&rows, query).expect("a row matches");

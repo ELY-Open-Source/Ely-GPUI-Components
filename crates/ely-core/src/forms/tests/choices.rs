@@ -477,6 +477,30 @@ fn a_search_finds_its_row_once_the_names_come(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_better_row_that_comes_later_is_the_one_picked(cx: &mut TestAppContext) {
+    let mut few = fonts(true);
+    few.remove(2);
+    let named = |view: &Entity<Fonts>, cx: &mut VisualTestContext| {
+        view.update(cx, |view, cx| {
+            view.rows = fonts(true);
+            cx.notify();
+        });
+        cx.run_until_parked();
+    };
+    let picked = searched("Arial", few, "宋体", named, cx);
+    assert_eq!(picked, Some("SimSun".into()));
+}
+
+#[gpui::test]
+fn no_search_and_no_choice_picks_the_first_row(cx: &mut TestAppContext) {
+    let rows = || vec![Choice::new("a", "Arial"), Choice::new("b", "B (Beta)")];
+    for text in ["", " "] {
+        let picked = searched("", rows(), text, |_, _| {}, cx);
+        assert_eq!(picked, Some("a".into()), "{text:?}");
+    }
+}
+
+#[gpui::test]
 fn a_row_moved_to_stays_the_one_picked_as_rows_come(cx: &mut TestAppContext) {
     let moved = |view: &Entity<Fonts>, cx: &mut VisualTestContext| {
         cx.simulate_keystrokes("down");
