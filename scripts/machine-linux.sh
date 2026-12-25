@@ -12,7 +12,7 @@ channel=1.100.1
 fork=15a936eac8345888d0b3c1ef3081a19fb04616ef
 image=8b469a3a78515e8a18ea8fc727e6a3679e1d0c5ba6f58d5b30be3d0d9b86cffe
 root=$PWD/target/alma8
-mkdir -p "$root"
+mkdir -p target
 times=target/machine-linux.tsv
 step='' started=''
 now() { date -u +%FT%TZ; }
@@ -43,7 +43,10 @@ inside() { # root or user, command
 }
 
 at image
-if [ ! -e "$root/.image" ]; then
+if [ ! -e "$root/.packages" ]; then
+  # A root whose packages did not finish is dropped whole, so a rerun starts as the first run did.
+  unshare --user --map-root-user rm -rf "$root"
+  mkdir "$root"
   python3 -I - "$image" "$root" <<'PY'
 import hashlib, json, subprocess, sys, urllib.request
 
@@ -79,7 +82,7 @@ for layer in json.loads(fetch("manifests", machine.removeprefix("sha256:")))["la
     if unpacked.returncode:
         sys.exit(unpacked.returncode)
 PY
-  touch "$root/etc/resolv.conf" "$root/.image"
+  touch "$root/etc/resolv.conf"
 fi
 
 at packages
@@ -121,11 +124,11 @@ inside user bash -euo pipefail -c '
     rustup toolchain install 1.100.0 --profile minimal --no-self-update
     CARGO_HOME=/tmp/fork-home rustup run 1.100.0 cargo install --locked --features all-static --root /tmp/fork \
       --git https://github.com/huacnlee/cargo --rev "$1" cargo
-    mv /tmp/fork/bin/cargo "$CARGO_HOME/bin/cargo"
     rustup toolchain uninstall 1.100.0
-    rm -rf /tmp/fork /tmp/fork-home
+    mv /tmp/fork/bin/cargo "$CARGO_HOME/bin/cargo"
     forked "$1"
   fi
+  rm -rf /tmp/fork /tmp/fork-home
 ' cargo "$fork"
 
 at gate
