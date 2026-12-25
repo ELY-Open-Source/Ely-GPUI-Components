@@ -800,3 +800,7 @@ Issue #80 (scarletkc). Reviewed as the working tree over `d1f40b8b`, by the patc
 - Round 2, `e39f9810..e1fdbe4f`: T146's part PASS, T144 FAIL. The five are fixed; a rerun after a failed `dnf` appended the `ssh_keys` group again. Noted, not held against it: a finished root is not compared with the package list again.
 - Advisor: the marker that guards writes that cannot repeat falls last, so a root without `.packages` is dropped whole and built anew.
 - Round 3, `e1fdbe4f..be442b13`: T144 PASS, T146's part PASS, on a third empty machine with `dnf` killed midway.
+
+## T142, the script, 2026-12-25
+
+- Round 1, `48d5db5e..fd9f3d20`: FAIL. `forked()` lost the exit code of a failed `cargo --version`. The pinned packages, the failure paths of apt, both downloads' hashes and T146's `debian:12` container on GitHub's machine are accepted.

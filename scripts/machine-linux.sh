@@ -118,15 +118,16 @@ inside user bash -euo pipefail -c '
 
 at cargo
 inside user bash -euo pipefail -c '
-  forked() { [[ $(cargo --version) == *"(${1:0:9} "*huacnlee/cargo* ]]; }
-  if ! forked "$1"; then
+  version=$(cargo --version)
+  if [[ $version != *"(${1:0:9} "*huacnlee/cargo* ]]; then
     rustup set auto-self-update disable
     rustup toolchain install 1.100.0 --profile minimal --no-self-update
     CARGO_HOME=/tmp/fork-home rustup run 1.100.0 cargo install --locked --features all-static --root /tmp/fork \
       --git https://github.com/huacnlee/cargo --rev "$1" cargo
     rustup toolchain uninstall 1.100.0
     mv /tmp/fork/bin/cargo "$CARGO_HOME/bin/cargo"
-    forked "$1"
+    version=$(cargo --version)
+    [[ $version == *"(${1:0:9} "*huacnlee/cargo* ]]
   fi
   rm -rf /tmp/fork /tmp/fork-home
 ' cargo "$fork"

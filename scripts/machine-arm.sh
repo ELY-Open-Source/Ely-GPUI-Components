@@ -54,13 +54,14 @@ fi
 rustup toolchain install "$channel" --profile minimal -c rustfmt,clippy -t wasm32-unknown-unknown --no-self-update
 
 at cargo
-forked() { [[ $(cargo --version) == *"huacnlee/cargo $fork,"* ]]; }
-if ! forked; then
+version=$(cargo --version)
+if [[ $version != *"huacnlee/cargo $fork,"* ]]; then
   download 28b6538bcccbd5bd2599fe255028a8d30695810066bf9af5e9a96af0c72c4e53 "https://github.com/huacnlee/cargo/releases/download/v$fork/cargo-$fork-aarch64-unknown-linux-gnu.tar.gz" target/cargo.tar.gz
   tar -xzf target/cargo.tar.gz -C target cargo
   rustup set auto-self-update disable
   mv target/cargo "$HOME/.cargo/bin/cargo"
-  forked
+  version=$(cargo --version)
+  [[ $version == *"huacnlee/cargo $fork,"* ]]
 fi
 
 at gate
