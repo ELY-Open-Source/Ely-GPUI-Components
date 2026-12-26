@@ -817,3 +817,7 @@ Issue #80 (scarletkc). Reviewed as the working tree over `d1f40b8b`, by the patc
 
 - Round 1, `7b26916d..0c1a7e7a`: T141 PASS. The records FAIL: T147 still asked for a job on `ely-linux-arm64`, which its new line says is not registered, and T148 depends on T147.
 - Round 2, `0c1a7e7a..5cb14459`: PASS. T147 asks for the two x86_64 runners alone, and T145, T147 and T148 no longer wait on each other in a loop.
+
+## Scan 2026-12-26T17:00Z
+
+- Round 1, `44f2b251..ec746e68`: FAIL. The line said the Mac's tunnel was up; a ping and an accepted TCP connection show its address alone answers. Every other fact holds.
