@@ -821,3 +821,4 @@ Issue #80 (scarletkc). Reviewed as the working tree over `d1f40b8b`, by the patc
 ## Scan 2026-12-26T17:00Z
 
 - Round 1, `44f2b251..ec746e68`: FAIL. The line said the Mac's tunnel was up; a ping and an accepted TCP connection show its address alone answers. Every other fact holds.
+- Round 2, `ec746e68..287ca3ee`: PASS.
