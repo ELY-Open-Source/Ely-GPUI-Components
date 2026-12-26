@@ -812,3 +812,7 @@ Issue #80 (scarletkc). Reviewed as the working tree over `d1f40b8b`, by the patc
 - Round 1, `c90bd6cf..a8b71231`: FAIL. The step that always runs also hashed the shots, so an early failure failed twice. The record of T145 read as if all 281 denials were undone; 275 are.
 - Round 2, `a8b71231..f84d269c`: PASS, the workflow and the count.
 - Round 3, `f84d269c..0f3424f3`: T146's arm64 part PASS, checked against the run's own log. T146 waits on Windows.
+
+## T141 and the records of 2026-12-26
+
+- Round 1, `7b26916d..0c1a7e7a`: T141 PASS. The records FAIL: T147 still asked for a job on `ely-linux-arm64`, which its new line says is not registered, and T148 depends on T147.
