@@ -842,3 +842,8 @@ Issue #80 (scarletkc). Reviewed as the working tree over `d1f40b8b`, by the patc
 - Round 1, `c0dafa0b..450401ca`: the log lines, their indices, the control flow and the two hidden functions PASS. FAIL: the task line gave 221 as the calls with an argument; it is every call, 178 with an argument and 43 fixed. Noted, older than the batch: two lines in `ely-generative` called bytes characters, and `filters.rs` gave the pattern's length as the glob's.
 - After it: the count is right, and the three lines say what they measure.
 - Round 2, `450401ca..9ca4ed08`: PASS. The macOS build of `ely-misc` and the full `cargo verify` are still to run.
+
+## T96e, 2026-12-27
+
+- Round 1, `d5a708de..76436f99`: the log lines, their indices, the behavior besides logs and the three `logged_enum!` lists PASS. FAIL: the task line said a list's line carries its id where it has one; the container list, the query history and the connection manager have an id and do not log it. Noted, older than the batch: the query history and the connection manager log a run or an open with no handler set.
+- After it: the task line says which lists log no id. The noted lines stay as they were.
