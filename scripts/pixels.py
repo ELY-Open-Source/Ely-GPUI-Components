@@ -40,6 +40,11 @@ def own_moving(shot):
     return mask.histogram()[255] / (size[0] * size[1])
 
 
+def one_colour(shot):
+    """Whether a shot holds a single colour, as a window that draws nothing leaves; two of them would compare as equal."""
+    return all(low == high for low, high in Image.open(shot).convert("RGB").getextrema())
+
+
 def changed(base, head):
     """The share of still pixels that changed, a mask of them or, for a new size, both sizes, and the share passed over as moving."""
     a, b = Image.open(base).convert("RGB"), Image.open(head).convert("RGB")
@@ -73,13 +78,14 @@ def main():
         if not shots(folder):
             sys.exit(f"pixels: no shots in {folder}")
     names = sorted(shots(base) | shots(head))
-    rows, failed, unusable = [], [], []
+    rows, failed, unusable, blank = [], [], [], []
     for name in names:
         # Each side's own mask first, so no size or presence difference hides a capture fault.
-        worst = max(own_moving(folder / name) for folder in (base, head) if (folder / name).is_file())
-        if worst > MOVING:
-            share, note = 1.0, f"{worst:.3%} moving, too little still to compare"
-            unusable.append(name)
+        taken = [folder / name for folder in (base, head) if (folder / name).is_file()]
+        worst, empty = max(map(own_moving, taken)), any(map(one_colour, taken))
+        if worst > MOVING or empty:
+            share, note = 1.0, "one colour, nothing drawn" if empty else f"{worst:.3%} moving, too little still to compare"
+            (blank if empty else unusable).append(name)
             for folder, kept in ((head, name), (base, name.replace(".png", ".base.png"))):
                 if (folder / name).is_file():
                     shutil.copyfile(folder / name, out / kept)
@@ -123,6 +129,8 @@ def main():
         with open(summary, "a", encoding="utf-8", newline="\n") as file:
             file.write(report)
     print(report)
+    if blank:
+        sys.exit(f"pixels: {len(blank)} shots hold one colour; the gallery drew nothing there, on one side or both")
     if unusable:
         sys.exit(f"pixels: {len(unusable)} shots kept moving over more than {MOVING:.0%} of the window; hold them still for the capture")
     if failed and accept:

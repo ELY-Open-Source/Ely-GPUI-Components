@@ -28,6 +28,11 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      # The Linux runner hands a job no ~/.cargo/bin; GITHUB_PATH reaches this job alone.
+      - if: runner.os == 'Linux'
+        run: |
+          ls -l "$HOME/.cargo/bin/cargo"
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - name: Rust
         run: |
           cargo --version
