@@ -163,3 +163,4 @@ gpui_platform_macos = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.g
 gpui_platform_linux = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "ade769f7d412d659060cad217ebc63d29b592494" }
 gpui_renderer_d3d11 = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "ade769f7d412d659060cad217ebc63d29b592494" }
 pulldown-cmark = { path = "vendor/pulldown-cmark" }
+zbus = { path = "vendor/zbus" }

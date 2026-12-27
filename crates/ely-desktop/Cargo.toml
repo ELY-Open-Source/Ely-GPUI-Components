@@ -53,5 +53,8 @@ image = { workspace = true, features = ["png"] }
 serde.workspace = true
 zbus = { version = "5", default-features = false, features = ["async-io"] }
 
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+zbus = { version = "5", default-features = false, features = ["async-io", "p2p"] }
+
 [lints]
 workspace = true
