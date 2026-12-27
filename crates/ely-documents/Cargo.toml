@@ -32,6 +32,7 @@ ratex-parser = "0.1.14"
 ratex-svg = { version = "0.1.14", features = ["embed-fonts"] }
 ratex-types = "0.1.14"
 regex.workspace = true
+serde_json.workspace = true
 similar = { version = "3.2", default-features = false, features = ["std", "text", "inline", "unicode"] }
 smallvec.workspace = true
 unicode-segmentation.workspace = true

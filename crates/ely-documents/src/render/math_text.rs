@@ -11,6 +11,7 @@ use gpui::{
 use super::{OnLink, Over, drawn_text};
 use crate::{
     MathError,
+    math::atoms,
     theme::ActiveTheme,
     {
         tree::{Inline, Style},
@@ -140,14 +141,48 @@ fn back(swaps: &[Swap], at: usize) -> usize {
 }
 
 /// `source` cut where TeX breaks inline math: after a top-level relation or binary sign.
+/// Whole when the pieces would not read as `source` does.
 fn pieces(source: &str) -> Vec<Range<usize>> {
     let cuts = cuts(source);
     let ends = cuts.iter().copied().chain([source.len()]);
-    std::iter::once(0)
+    let cut: Vec<Range<usize>> = std::iter::once(0)
         .chain(cuts.iter().copied())
         .zip(ends)
         .map(|(start, end)| start..end)
-        .collect()
+        .collect();
+    if cut.len() == 1 || rejoins(source, &cut).unwrap_or(false) {
+        return cut;
+    }
+    std::iter::once(0..source.len()).collect()
+}
+
+/// An empty atom, which keeps the space after a piece's last relation or sign.
+const END: &str = r"\mathord{}";
+
+/// The TeX that typesets each piece of `source`: all but the last closed by `END`.
+fn ended<'a>(source: &'a str, cut: &'a [Range<usize>]) -> impl Iterator<Item = String> + 'a {
+    cut.iter().enumerate().map(|(at, piece)| {
+        let end = if at + 1 < cut.len() { END } else { "" };
+        format!("{}{end}", &source[piece.clone()])
+    })
+}
+
+/// Whether the pieces' atoms, one after another, are `source`'s own, set in one row.
+fn rejoins(source: &str, cut: &[Range<usize>]) -> Result<bool, MathError> {
+    let whole = atoms(source)?;
+    if whole.iter().any(|atom| atom["type"] == "cr") {
+        return Ok(false);
+    }
+    let end = atoms(END)?;
+    let mut joined = Vec::new();
+    for (at, tex) in ended(source, cut).enumerate() {
+        joined.extend(atoms(&tex)?);
+        // An `END` read into the piece's last command is not the last atom.
+        if at + 1 < cut.len() && joined.pop().as_ref() != end.first() {
+            return Ok(false);
+        }
+    }
+    Ok(joined == whole)
 }
 
 /// Where `source` may break, none when a command or brace reaches across.
@@ -276,14 +311,17 @@ fn typeset_pieces(
         let key = (id.clone(), SharedString::from(key));
         typeset(key, (&SharedString::from(tex), false), font, window, cx)
     };
-    let cut = pieces(source);
+    let kept = window.use_keyed_state((id.clone(), format!("cut-{ix}")), cx, |_, _| {
+        (source.to_string(), pieces(source))
+    });
+    if kept.read(cx).0 != source {
+        let cut = pieces(source);
+        kept.update(cx, |kept, _| *kept = (source.to_string(), cut));
+    }
+    let cut = kept.read(cx).1.clone();
     if cut.len() > 1 {
-        let last = cut.len() - 1;
         let mut parts = Vec::new();
-        for (at, piece) in cut.iter().enumerate() {
-            // An empty atom keeps the space after a relation or sign; as an argument it fails the piece.
-            let after = if at < last { r"\mathord{}" } else { "" };
-            let tex = format!("{}{after}", &source[piece.clone()]);
+        for (at, tex) in ended(source, &cut).enumerate() {
             parts.push(set(format!("formula-{ix}-{at}"), tex, window, cx));
         }
         if parts.iter().all(|part| matches!(part, Some(Ok(_)))) {
@@ -599,6 +637,81 @@ mod tests {
         assert_eq!(cut(r"a \to^\alpha b"), [r"a \to^\alpha b"]);
     }
 
+    #[test]
+    fn a_formula_its_pieces_would_change_stays_whole() {
+        for source in [
+            "a \\to^x\u{307}_i b",
+            r"a = \frac-1 b",
+            r"a = \binom=1 b",
+            r"a = b \\ c = d",
+            r"a = \bfseries b = c",
+        ] {
+            assert_eq!(pieces(source).len(), 1, "{source}");
+        }
+    }
+
+    /// Every run of up to four tokens that breaks; the pieces must read as the whole does.
+    #[test]
+    fn pieces_read_as_the_whole_formula() {
+        const TOKENS: [&str; 23] = [
+            "a",
+            "=",
+            r"\to ",
+            "+",
+            "-",
+            "^",
+            "_",
+            "'",
+            "{",
+            "}",
+            r"\frac ",
+            r"\mathrm ",
+            r"\binom ",
+            r"\alpha ",
+            "x\u{307}",
+            "\u{1D62}",
+            "\u{B2}",
+            r"\limits ",
+            r"\left(",
+            r"\right)",
+            r"\displaystyle ",
+            r"\over ",
+            r"\\",
+        ];
+        let end = atoms(r"\mathord{}").expect("parses");
+        let (mut runs, mut broken, mut wrong) = (vec![String::new()], 0, Vec::new());
+        for _ in 0..4 {
+            runs = (runs.iter())
+                .flat_map(|run| TOKENS.map(|token| format!("{run}{token}")))
+                .collect();
+            for source in &runs {
+                let cut = pieces(source);
+                if cut.len() == 1 {
+                    continue;
+                }
+                let Ok(whole) = atoms(source) else {
+                    continue;
+                };
+                broken += 1;
+                let last = cut.len() - 1;
+                let read = cut.into_iter().enumerate().map(|(at, piece)| {
+                    let after = if at < last { r"\mathord{}" } else { "" };
+                    let mut atoms = atoms(&format!("{}{after}", &source[piece])).ok()?;
+                    let ended = at == last || atoms.pop().as_ref() == end.first();
+                    ended.then_some(atoms)
+                });
+                let read = read.collect::<Option<Vec<_>>>().map(|read| read.concat());
+                let rows = whole.iter().any(|atom| atom["type"] == "cr");
+                if rows || read.as_ref() != Some(&whole) {
+                    wrong.push(source.clone());
+                }
+            }
+        }
+        assert!(broken > 0, "no run breaks");
+        let some = &wrong[..wrong.len().min(40)];
+        assert!(wrong.is_empty(), "{} of {broken}: {some:?}", wrong.len());
+    }
+
     type Read = Box<dyn Fn(Point<Pixels>) -> (usize, usize)>;
     type Found = Rc<RefCell<Option<(Rc<RefCell<Option<Shown>>>, Read)>>>;
 
@@ -773,6 +886,33 @@ mod tests {
             let shown = shown.borrow();
             let shown = shown.as_ref().expect("laid out");
             assert_eq!(shown.pictures.len(), pieces, "{text}");
+        }
+    }
+
+    #[gpui::test]
+    fn an_edited_formula_is_cut_anew(cx: &mut gpui::TestAppContext) {
+        cx.update(crate::theme::Theme::init);
+        let found = Found::default();
+        let held = found.clone();
+        let (probe, cx) = cx.add_window_view(move |_, _| Probe {
+            text: "a = b",
+            math: 0..5,
+            width: 400.0,
+            found: held,
+        });
+        for (text, count) in [("a = b", 2), ("a = b + c", 3), ("abcde", 1)] {
+            probe.update(cx, |probe, cx| {
+                (probe.text, probe.math) = (text, 0..text.len());
+                cx.notify();
+            });
+            for _ in 0..4 {
+                cx.run_until_parked();
+                cx.update(|window, _| window.refresh());
+            }
+            let found = found.borrow();
+            let shown = found.as_ref().expect("drawn").0.borrow();
+            let shown = shown.as_ref().expect("laid out");
+            assert_eq!(shown.pictures.len(), count, "{text}");
         }
     }
 

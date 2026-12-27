@@ -1832,6 +1832,7 @@ dependencies = [
  "ratex-svg",
  "ratex-types",
  "regex",
+ "serde_json",
  "similar",
  "smallvec",
  "unicode-segmentation",

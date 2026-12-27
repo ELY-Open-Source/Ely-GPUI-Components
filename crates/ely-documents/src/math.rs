@@ -9,8 +9,10 @@ use gpui::{
     RenderImage, RenderOnce, SharedString, Size, Styled, Window, div, img, size,
 };
 use ratex_layout::{LayoutOptions, layout, to_display_list};
+use ratex_parser::ParseNode;
 use ratex_svg::{SvgOptions, render_to_svg};
 use ratex_types::{color::Color, math_style::MathStyle};
+use serde_json::Value;
 
 use crate::{
     primitives::hold,
@@ -45,11 +47,36 @@ impl MathError {
     }
 }
 
-fn parsed(source: &str) -> Result<Vec<ratex_parser::parse_node::ParseNode>, MathError> {
+fn parsed(source: &str) -> Result<Vec<ParseNode>, MathError> {
     ratex_parser::parse(source).map_err(|error| MathError {
         message: error.message.into(),
         at: error.loc.map(|loc| loc.start),
     })
+}
+
+/// What RaTeX reads `source` as, atom by atom, without where each stood.
+pub(crate) fn atoms(source: &str) -> Result<Vec<Value>, MathError> {
+    let read = |node: &ParseNode| {
+        let mut atom = serde_json::to_value(node).map_err(|error| {
+            log::error!("latex: a formula's atom did not serialize");
+            MathError::said(error.to_string())
+        })?;
+        unplaced(&mut atom);
+        Ok(atom)
+    };
+    parsed(source)?.iter().map(read).collect()
+}
+
+/// Drops every source location under `value`.
+fn unplaced(value: &mut Value) {
+    match value {
+        Value::Object(fields) => {
+            fields.remove("loc");
+            fields.values_mut().for_each(unplaced);
+        }
+        Value::Array(values) => values.iter_mut().for_each(unplaced),
+        _ => {}
+    }
 }
 
 /// TeX typeset by RaTeX; a failure shows why and source.
