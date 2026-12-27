@@ -858,3 +858,8 @@ Issue #80 (scarletkc). Reviewed as the working tree over `d1f40b8b`, by the patc
 ## T96, T151 and the scan of 2026-12-27T05:00Z
 
 - Round 1, `6948f9fa..ba399b4f`: PASS, both ticks and the scan record. The run on `ely-windows` was checked against ElyOffice's report, not against its log.
+
+## T147, the look at the two machines, 2026-12-27
+
+- Round 1, `7c9193aa..18021688`: the trigger, permissions, credentials and time limit, the Git Bash paths, T147's record and the black-shot line PASS. FAIL: `sudo -n true` refused does not show an account without sudo, since one that needs a password is refused too; the Pillow probe could write `__pycache__` beside it; a missing `free` would end the job, where a missing tool is only listed; T148 let a push and a start by hand alone onto the machines, yet kept the showcase's check, which a schedule starts, there.
+- After it: the job also fails on a group that gives root, and says what it cannot see; Python writes no bytecode; memory and processors come from `/proc`; T148 names the schedule, `main`'s own code, for the Linux machine.

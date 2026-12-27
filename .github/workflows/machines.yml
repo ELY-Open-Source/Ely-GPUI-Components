@@ -11,6 +11,7 @@ env:
   CARGO_FORK_AUTO_UPDATE: 0
   RUSTUP_AUTO_INSTALL: 0
   RUSTUP_TOOLCHAIN: 1.100.1
+  PYTHONDONTWRITEBYTECODE: 1
 
 jobs:
   look:
@@ -53,10 +54,14 @@ jobs:
           id
           df -h .
           if [ "$RUNNER_OS" = Linux ]; then
-            free -m
-            nproc
-            if sudo -n true 2>/dev/null; then echo "::error::the runner's account has sudo"; exit 1; fi
-            echo "no sudo"
+            grep -E '^(MemTotal|MemAvailable|SwapTotal):' /proc/meminfo
+            grep -c '^processor' /proc/cpuinfo
+            if sudo -n true 2>/dev/null; then echo "::error::the runner's account has sudo without a password"; exit 1; fi
+            for group in $(id -nG); do
+              case $group in root | sudo | wheel | admin | docker | lxd | disk) echo "::error::the runner's account is in $group"; exit 1 ;; esac
+            done
+            # A sudoers rule that names the account and asks a password does not show from here.
+            echo "no sudo without a password, and no group that gives root"
           fi
       - name: Linux libraries
         if: runner.os == 'Linux'
