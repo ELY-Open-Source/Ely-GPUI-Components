@@ -847,3 +847,4 @@ Issue #80 (scarletkc). Reviewed as the working tree over `d1f40b8b`, by the patc
 
 - Round 1, `d5a708de..76436f99`: the log lines, their indices, the behavior besides logs and the three `logged_enum!` lists PASS. FAIL: the task line said a list's line carries its id where it has one; the container list, the query history and the connection manager have an id and do not log it. Noted, older than the batch: the query history and the connection manager log a run or an open with no handler set.
 - After it: the task line says which lists log no id. The noted lines stay as they were.
+- Round 2, `76436f99..c486f6c3`: PASS.
