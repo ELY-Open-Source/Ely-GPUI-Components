@@ -303,6 +303,22 @@ impl MarkdownDocument {
         open.lent = Some(watch);
     }
 
+    /// Makes `edits` as the document's own change; false when the editor keeps its text.
+    pub(super) fn write(
+        &mut self,
+        edits: Vec<(Range<usize>, String)>,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let landed = self.editor.update(cx, |editor, cx| {
+            let before = editor.text().to_string();
+            editor.edit(edits, cx);
+            editor.text() != before
+        });
+        // The editor tells of a changed text alone.
+        self.writes += usize::from(landed);
+        landed
+    }
+
     /// Writes the open block as one step; the edit made.
     pub(super) fn commit(&mut self, cx: &mut Context<Self>) -> Option<(Range<usize>, usize)> {
         // A drag or aim ends with its field.
@@ -329,18 +345,9 @@ impl MarkdownDocument {
             log::info!("markdown document: block {:?} written back", open.range);
             (open.range.clone(), written.len())
         });
-        if edit.is_some() {
-            self.writes += 1;
-            let start = open.range.start;
-            let landed = self.editor.update(cx, |editor, cx| {
-                editor.edit([(open.range, written.clone())], cx);
-                editor.text().get(start..start + written.len()) == Some(written.as_str())
-            });
-            if !landed {
-                self.writes -= 1;
-                log::error!("markdown document: the editor refused a write-back");
-                return None;
-            }
+        if edit.is_some() && !self.write(vec![(open.range, written)], cx) {
+            log::error!("markdown document: the editor refused a write-back");
+            return None;
         }
         // The one caret follows the block's.
         self.editor
@@ -361,13 +368,7 @@ impl MarkdownDocument {
             true => joint(text).len(),
             false => 0,
         };
-        self.writes += 1;
-        let landed = self.editor.update(cx, |editor, cx| {
-            editor.edit([(range.clone(), written.clone())], cx);
-            editor.text().get(range.start..range.start + written.len()) == Some(written.as_str())
-        });
-        if !landed {
-            self.writes -= 1;
+        if !self.write(vec![(range.clone(), written.clone())], cx) {
             log::error!("markdown document: the editor refused a write-back");
             return None;
         }

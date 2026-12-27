@@ -822,3 +822,8 @@ Issue #80 (scarletkc). Reviewed as the working tree over `d1f40b8b`, by the patc
 
 - Round 1, `44f2b251..ec746e68`: FAIL. The line said the Mac's tunnel was up; a ping and an accepted TCP connection show its address alone answers. Every other fact holds.
 - Round 2, `ec746e68..287ca3ee`: PASS.
+
+## T87, T124, T125 (fourth round), T151, 2026-12-27
+
+- Round 1, `b83fac08..d920d253`: T151 PASS on code and record. FAIL: T87, a write-back the editor refuses still counted, since a prefix of the old text passed the check, so a later waiting block lapsed; T124, `a \to^\frac-1 b` was cut inside the fraction's arguments and the piece's added `{}` filled the empty one; T125, `CodeEditor::can_redo` had no CHANGELOG line.
+- After it: one `write` counts a change only when the editor's text changed, for write-backs and replacements, and a replacement while read only is refused before it moves the open block; a piece ends in `\mathord{}`, which TeX takes as no argument, so a cut inside one fails the piece and the formula stays whole. Each has a test that failed before it.

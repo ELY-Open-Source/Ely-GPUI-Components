@@ -695,3 +695,29 @@ fn a_press_that_waits_for_a_long_read_stays_held(cx: &mut TestAppContext) {
     let off = off_middle(&document, 4, cx);
     assert!(off < px(4.0), "{off:?} from the middle after the release");
 }
+
+#[gpui::test]
+fn a_refused_write_counts_no_change(cx: &mut TestAppContext) {
+    let (document, cx) = open(&long(), MarkdownMode::Visual, cx);
+    let to_come = |document: &gpui::Entity<super::MarkdownDocument>,
+                   cx: &mut gpui::VisualTestContext| {
+        cx.run_until_parked();
+        document.read_with(cx, |document, _| document.version() - document.edits)
+    };
+    document.update_in(cx, |document, window, cx| {
+        document.open(Some(8), Landing::End, true, window, cx);
+        let input = document.open.as_ref().expect("open").input.clone();
+        // What is left opens the text it stood for.
+        input.update(cx, |input, cx| input.set_text("Paragraph", cx));
+        document
+            .editor
+            .update(cx, |editor, cx| editor.set_read_only(true, cx));
+        assert!(document.commit(cx).is_none(), "refused");
+    });
+    assert_eq!(to_come(&document, cx), 0, "a refused write-back");
+    document.update(cx, |document, cx| {
+        document.replace(vec![(0..9, "Section".to_string())], cx)
+    });
+    assert_eq!(to_come(&document, cx), 0, "a refused replacement");
+    assert_eq!(super::text(&document, cx), long());
+}

@@ -123,6 +123,9 @@ impl MarkdownDocument {
 
     /// `edits` as one undo step, in any mode.
     pub(super) fn replaced(&mut self, edits: Vec<(Range<usize>, String)>, cx: &mut Context<Self>) {
+        if self.editor.read(cx).is_read_only() {
+            return log::warn!("markdown document: a replacement refused while read only");
+        }
         let edits = self.beside_open(edits, cx);
         let text = self.editor.read(cx).text();
         if edits
@@ -133,8 +136,7 @@ impl MarkdownDocument {
         }
         log::info!("markdown document: {} replaced", edits.len());
         // Its own change: an open block outlives it.
-        self.writes += 1;
-        self.editor.update(cx, |editor, cx| editor.edit(edits, cx));
+        self.write(edits, cx);
     }
 
     /// `edits` of the text as read, in the editor's bytes.

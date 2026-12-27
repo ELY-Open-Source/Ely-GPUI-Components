@@ -281,8 +281,8 @@ fn typeset_pieces(
         let last = cut.len() - 1;
         let mut parts = Vec::new();
         for (at, piece) in cut.iter().enumerate() {
-            // An empty group keeps the space TeX sets after a relation or sign.
-            let after = if at < last { "{}" } else { "" };
+            // An empty atom keeps the space after a relation or sign; as an argument it fails the piece.
+            let after = if at < last { r"\mathord{}" } else { "" };
             let tex = format!("{}{after}", &source[piece.clone()]);
             parts.push(set(format!("formula-{ix}-{at}"), tex, window, cx));
         }
@@ -746,6 +746,33 @@ mod tests {
                 let at = point(next.left(), next.top());
                 assert!(!over(picture, at, line), "piece {ix} clear of the next");
             }
+        }
+    }
+
+    #[test]
+    fn a_pieces_end_keeps_the_space_after_its_sign() {
+        let svg = |tex: &str| crate::formula_svg(tex, false).expect("typesets");
+        for piece in ["a =", "a +", r"a \to^{n}"] {
+            let ended = svg(&format!(r"{piece}\mathord{{}}"));
+            assert_eq!(ended, svg(&format!("{piece}{{}}")), "{piece}");
+            assert_ne!(ended, svg(piece), "{piece} alone sets no space after it");
+        }
+    }
+
+    #[gpui::test]
+    fn a_cut_inside_an_argument_keeps_the_formula_whole(cx: &mut gpui::TestAppContext) {
+        for (text, pieces) in [
+            (r"a \to^\frac-1 b", 1),
+            (r"a = \frac-1 b", 1),
+            (r"a = \binom=1 b", 1),
+            (r"a = \frac{-}{1} b", 2),
+        ] {
+            let found = laid(text, 0..text.len(), 400.0, cx);
+            let found = found.borrow();
+            let (shown, _) = found.as_ref().expect("drawn");
+            let shown = shown.borrow();
+            let shown = shown.as_ref().expect("laid out");
+            assert_eq!(shown.pictures.len(), pieces, "{text}");
         }
     }
 
