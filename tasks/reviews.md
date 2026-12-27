@@ -835,3 +835,4 @@ Issue #80 (scarletkc). Reviewed as the working tree over `d1f40b8b`, by the patc
 
 - Round 1, `2569e197..21f854a5`: the code, `logged_enum!`'s field, T124's corrected record and the ticks on T87, T124 and T125 PASS. FAIL: the task line said every refused site logs an index, a count or an enum, though some log a fixed event alone; the new `Logged` impl for `CellAt` took `OpenCell`'s doc comment.
 - After it: the line says so, and the comment is back on `OpenCell`.
+- Round 2, `21f854a5..5d273417`: PASS. The full `cargo verify` runs once, after T96's last batch.
