@@ -169,7 +169,7 @@ fn advance(
         cx.notify();
         *cycle
     });
-    log::info!(
+    crate::info!(
         "pomodoro: {} begins, round {}",
         next.phase.key(),
         next.round
@@ -254,7 +254,7 @@ impl RenderOnce for PomodoroTimer {
                         Some(since) => cycle.banked += now.duration_since(since),
                         None => cycle.since = Some(now),
                     }
-                    log::info!(
+                    crate::info!(
                         "pomodoro: {}",
                         if cycle.since.is_some() {
                             "running"
@@ -281,7 +281,7 @@ impl RenderOnce for PomodoroTimer {
             .size(ControlSize::Sm)
             .tooltip("Start over")
             .on_click(move |_, _, cx| {
-                log::info!("pomodoro: reset");
+                crate::info!("pomodoro: reset");
                 cycle.update(cx, |cycle, cx| {
                     *cycle = Cycle::START;
                     cx.notify();

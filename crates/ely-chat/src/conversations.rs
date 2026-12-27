@@ -215,12 +215,12 @@ impl RenderOnce for ConversationItem {
             })
             .when(self.active, |row| row.bg(colors.active))
             .when_some(select, |row, select| {
-                let key = key.clone();
+                let (key, id) = (key.clone(), self.id.clone());
                 row.cursor_pointer()
                     .when(!self.active, |row| row.hover(|row| row.bg(colors.hover)))
                     .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
                     .on_click(move |_, window, cx| {
-                        log::info!("conversations: open {key}");
+                        crate::info!("conversations: open {}", id);
                         select(&key, window, cx)
                     })
             })

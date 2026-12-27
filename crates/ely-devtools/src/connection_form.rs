@@ -170,7 +170,7 @@ impl RenderOnce for ConnectionForm {
             Fields::filled(&connection, window, cx)
         });
         if fields.read(cx).seed != connection.key {
-            log::info!("connection form: filled from {}", connection.key);
+            crate::info!("connection form {}: filled from another connection", id);
             let fresh = Fields::filled(&connection, window, cx);
             fields.update(cx, |fields, _| *fields = fresh);
         }
@@ -204,7 +204,7 @@ impl RenderOnce for ConnectionForm {
             let (fields, from) = (fields.clone(), connection.clone());
             move |_: &gpui::ClickEvent, window: &mut Window, cx: &mut App| {
                 let connection = fields.read(cx).read(&from, cx);
-                log::info!("connection form: {what} {}", connection.key);
+                crate::info!("connection form: {}", what);
                 if let Some(handler) = &handler {
                     handler(connection, window, cx);
                 }

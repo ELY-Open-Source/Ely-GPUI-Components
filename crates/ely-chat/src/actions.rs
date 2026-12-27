@@ -202,7 +202,7 @@ impl RenderOnce for MessageActions {
                 .size(ControlSize::Sm)
                 .on_toggle(move |now, window, cx| {
                     let next = now.then_some(good);
-                    log::info!("message actions: rated {next:?}");
+                    crate::info!("message actions: rated {:?}", next);
                     rate(next, window, cx)
                 })
             })
@@ -275,7 +275,7 @@ impl RenderOnce for MessageEditor {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let opened = window.use_keyed_state((self.id.clone(), "opened"), cx, |_, _| false);
         if !*opened.read(cx) {
-            log::info!("message editor: takes focus");
+            crate::info!("message editor: takes focus");
             window.focus(&self.field.focus_handle(cx), cx);
             opened.update(cx, |opened, _| *opened = true);
         }
@@ -294,14 +294,14 @@ impl RenderOnce for MessageEditor {
             .capture_action(move |_: &Submit, window, cx| {
                 cx.stop_propagation();
                 if changed {
-                    log::info!("message editor: saved");
+                    crate::info!("message editor: saved");
                     submit(window, cx);
                 }
             })
             .on_key_down(move |event, window, cx| {
                 if event.keystroke.key == "escape" {
                     cx.stop_propagation();
-                    log::info!("message editor: cancelled");
+                    crate::info!("message editor: cancelled");
                     escape(window, cx);
                 }
             })
@@ -324,7 +324,7 @@ impl RenderOnce for MessageEditor {
                             .shortcut("secondary-enter")
                             .disabled(!changed)
                             .on_click(move |_, window, cx| {
-                                log::info!("message editor: saved");
+                                crate::info!("message editor: saved");
                                 save(window, cx)
                             }),
                     ),
@@ -356,7 +356,11 @@ impl BranchNavigator {
         on_change: impl Fn(usize, &mut Window, &mut App) + 'static,
     ) -> Self {
         if current >= total {
-            log::error!("branch navigator: version {current} of {total}; none shown");
+            crate::error!(
+                "branch navigator: version {} of {}; none shown",
+                current,
+                total
+            );
         }
         Self {
             id: id.into(),
@@ -380,7 +384,7 @@ impl RenderOnce for BranchNavigator {
                 .disabled(to.is_none())
                 .when_some(to, |button, to| {
                     button.on_click(move |_, window, cx| {
-                        log::info!("branch navigator: version {to}");
+                        crate::info!("branch navigator: version {}", to);
                         change(to, window, cx)
                     })
                 })

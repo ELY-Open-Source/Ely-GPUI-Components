@@ -129,7 +129,7 @@ impl RenderOnce for AudioMessage {
                 .variant(ButtonVariant::Ghost)
                 .tooltip(if playing { "Pause" } else { "Play" })
                 .on_click(move |_, window, cx| {
-                    log::info!("audio message: playing {}", !playing);
+                    crate::info!("audio message: playing {}", !playing);
                     toggle(!playing, window, cx)
                 })
             }))
@@ -161,7 +161,7 @@ impl RenderOnce for AudioMessage {
                                 };
                                 cx.stop_propagation();
                                 let next = (share + step).clamp(0.0, 1.0);
-                                log::info!("audio message: seek to {next:.2}");
+                                crate::info!("audio message: seek to {:.2}", next);
                                 seek(next, window, cx)
                             })
                     })
@@ -278,7 +278,7 @@ impl RenderOnce for VideoMessage {
             .bg(colors.media_backdrop)
             .when_some(toggle, |video, toggle| {
                 video.cursor_pointer().on_click(move |_, window, cx| {
-                    log::info!("video message: playing {}", !playing);
+                    crate::info!("video message: playing {}", !playing);
                     toggle(!playing, window, cx)
                 })
             })

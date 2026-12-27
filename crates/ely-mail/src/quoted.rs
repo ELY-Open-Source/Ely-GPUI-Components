@@ -62,7 +62,11 @@ impl RenderOnce for QuotedText {
                             "Show quoted text"
                         })
                         .on_click(move |_, _, cx| {
-                            log::info!("quoted text {id}: {}", if shown { "hide" } else { "show" });
+                            crate::info!(
+                                "quoted text {}: {}",
+                                id,
+                                if shown { "hide" } else { "show" }
+                            );
                             open.update(cx, |open, cx| {
                                 *open = !*open;
                                 cx.notify();

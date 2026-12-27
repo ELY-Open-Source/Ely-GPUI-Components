@@ -133,7 +133,7 @@ impl RenderOnce for SourceCard {
                     .hover(|card| card.bg(colors.hover))
                     .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
                     .on_click(move |_, window, cx| {
-                        log::info!("source card: open");
+                        crate::info!("source card: open");
                         open(window, cx)
                     })
             })
@@ -203,7 +203,7 @@ impl RenderOnce for CitationBadge {
             .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
             .when_some(open, |pill, open| {
                 pill.on_click(move |_, window, cx| {
-                    log::info!("citation: open {number}");
+                    crate::info!("citation: open {}", number);
                     open(window, cx)
                 })
             })
@@ -288,7 +288,7 @@ impl RenderOnce for SourceList {
                     .on_click(move |_, _, cx| {
                         open.update(cx, |open, cx| {
                             *open = !*open;
-                            log::info!("source list: open {open}");
+                            crate::info!("source list: open {}", *open);
                             cx.notify();
                         })
                     })

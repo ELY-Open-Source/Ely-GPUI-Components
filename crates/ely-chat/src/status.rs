@@ -70,7 +70,7 @@ impl RenderOnce for ErrorMessage {
                     .size(ControlSize::Sm)
                     .icon(IconName::RefreshCw)
                     .on_click(move |_, window, cx| {
-                        log::info!("error message: retry");
+                        crate::info!("error message: retry");
                         retry(window, cx)
                     }),
             ),
@@ -268,7 +268,7 @@ impl RenderOnce for FeedbackForm {
                             .size(ControlSize::Sm)
                             .disabled(!ready)
                             .on_click(move |_, window, cx| {
-                                log::info!("feedback form: sent");
+                                crate::info!("feedback form: sent");
                                 send(window, cx)
                             }),
                     ),
@@ -431,7 +431,7 @@ impl RenderOnce for ThinkingBlock {
                     .on_click(move |_, _, cx| {
                         open.update(cx, |open, cx| {
                             *open = !*open;
-                            log::info!("thinking block: open {open}");
+                            crate::info!("thinking block: open {}", *open);
                             cx.notify();
                         })
                     })

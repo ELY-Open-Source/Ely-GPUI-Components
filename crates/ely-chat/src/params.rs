@@ -81,7 +81,7 @@ impl ParameterPanel {
         on_change: impl Fn(&SharedString, f64, &mut Window, &mut App) + 'static,
     ) -> Self {
         let mut parameters: Vec<Parameter> = parameters.into_iter().collect();
-        for parameter in &mut parameters {
+        for (ix, parameter) in parameters.iter_mut().enumerate() {
             assert!(
                 parameter.min < parameter.max
                     && parameter.step > 0.0
@@ -90,9 +90,9 @@ impl ParameterPanel {
                 parameter.key
             );
             if !(parameter.min..=parameter.max).contains(&parameter.value) {
-                log::error!(
-                    "parameters: {} at {} lies outside {}..={}; pegged",
-                    parameter.key,
+                crate::error!(
+                    "parameters: parameter {} at {} lies outside {}..={}; pegged",
+                    ix,
                     parameter.value,
                     parameter.min,
                     parameter.max
@@ -116,49 +116,59 @@ impl RenderOnce for ParameterPanel {
             .flex()
             .flex_col()
             .gap_4()
-            .children(self.parameters.into_iter().map(|parameter| {
-                let change = self.on_change.clone();
-                let key = parameter.key.clone();
-                let places = places(&parameter);
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_1()
-                    .child(
+            .children(
+                self.parameters
+                    .into_iter()
+                    .enumerate()
+                    .map(|(ix, parameter)| {
+                        let change = self.on_change.clone();
+                        let key = parameter.key.clone();
+                        let places = places(&parameter);
                         div()
                             .flex()
-                            .justify_between()
-                            .text_size(theme.text_size(TextSize::Sm))
-                            .gap_2()
+                            .flex_col()
+                            .gap_1()
                             .child(
                                 div()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .child(Ellipsis::new(parameter.label.clone())),
+                                    .flex()
+                                    .justify_between()
+                                    .text_size(theme.text_size(TextSize::Sm))
+                                    .gap_2()
+                                    .child(
+                                        div()
+                                            .flex_1()
+                                            .min_w_0()
+                                            .font_weight(FontWeight::MEDIUM)
+                                            .child(Ellipsis::new(parameter.label.clone())),
+                                    )
+                                    .child(
+                                        tabular(div().flex_none().text_color(colors.fg_muted))
+                                            .child(format!("{:.places$}", parameter.value)),
+                                    ),
                             )
                             .child(
-                                tabular(div().flex_none().text_color(colors.fg_muted))
-                                    .child(format!("{:.places$}", parameter.value)),
-                            ),
-                    )
-                    .child(
-                        Slider::new((self.id.clone(), format!("slider-{key}")), parameter.value)
-                            .range(parameter.min, parameter.max)
-                            .label(parameter.label)
-                            .step(parameter.step)
-                            .on_change(move |value, window, cx| {
-                                log::info!("parameters: {key} {value}");
-                                change(&key, value, window, cx)
-                            }),
-                    )
-                    .children(parameter.hint.map(|hint| {
-                        div()
-                            .text_size(theme.text_size(TextSize::Xs))
-                            .text_color(colors.fg_subtle)
-                            .child(hint)
-                    }))
-            }))
+                                Slider::new(
+                                    (self.id.clone(), format!("slider-{key}")),
+                                    parameter.value,
+                                )
+                                .range(parameter.min, parameter.max)
+                                .label(parameter.label)
+                                .step(parameter.step)
+                                .on_change(
+                                    move |value, window, cx| {
+                                        crate::info!("parameters: parameter {} to {}", ix, value);
+                                        change(&key, value, window, cx)
+                                    },
+                                ),
+                            )
+                            .children(parameter.hint.map(|hint| {
+                                div()
+                                    .text_size(theme.text_size(TextSize::Xs))
+                                    .text_color(colors.fg_subtle)
+                                    .child(hint)
+                            }))
+                    }),
+            )
     }
 }
 
@@ -348,7 +358,7 @@ impl RenderOnce for SystemPromptEditor {
                             .variant(ButtonVariant::Ghost)
                             .size(ControlSize::Sm)
                             .on_click(move |_, window, cx| {
-                                log::info!("system prompt: reset");
+                                crate::info!("system prompt: reset");
                                 reset(window, cx)
                             })
                     })),

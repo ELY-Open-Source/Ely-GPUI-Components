@@ -309,7 +309,7 @@ impl RenderOnce for ApiRequestBuilder {
             Draft::filled(&request, window, cx)
         });
         if draft.read(cx).seed != request.key {
-            log::info!("request builder: filled from {}", request.key);
+            crate::info!("request builder {}: filled from another request", id);
             let fresh = Draft::filled(&request, window, cx);
             draft.update(cx, |draft, _| *draft = fresh);
         }
@@ -440,10 +440,10 @@ impl RenderOnce for ApiRequestBuilder {
                         .disabled(!ready)
                         .on_click(move |_, window, cx| {
                             let request = sent.read(cx).read(&key, cx);
-                            log::info!(
-                                "request builder: send {} {}",
+                            crate::info!(
+                                "request builder: send {}, address of {} bytes",
                                 request.method.name(),
-                                request.address()
+                                request.address().len()
                             );
                             if let Some(on_send) = &on_send {
                                 on_send(request, window, cx);

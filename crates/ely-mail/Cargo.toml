@@ -19,7 +19,6 @@ ely-core.workspace = true
 ely-chat.workspace = true
 gpui.workspace = true
 jiff.workspace = true
-log.workspace = true
 smallvec.workspace = true
 
 [lints]

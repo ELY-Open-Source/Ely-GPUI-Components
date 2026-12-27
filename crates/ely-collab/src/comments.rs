@@ -94,7 +94,7 @@ impl RenderOnce for Reply {
             .capture_action(move |_: &Enter, window, cx| {
                 cx.stop_propagation();
                 if !empty {
-                    log::info!("reply: sent");
+                    crate::info!("reply: sent");
                     enter(window, cx);
                 }
             })
@@ -113,7 +113,7 @@ impl RenderOnce for Reply {
                 .size(ControlSize::Sm)
                 .disabled(empty)
                 .on_click(move |_, window, cx| {
-                    log::info!("reply: sent");
+                    crate::info!("reply: sent");
                     send(window, cx)
                 }),
             )
@@ -243,7 +243,7 @@ impl RenderOnce for CommentThread {
             })
             .on_click(move |_, window, cx| {
                 cx.stop_propagation();
-                log::info!("comment thread: resolved {}", !resolved);
+                crate::info!("comment thread: resolved {}", !resolved);
                 resolve(!resolved, window, cx)
             })
         });

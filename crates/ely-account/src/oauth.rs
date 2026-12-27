@@ -48,7 +48,10 @@ impl OAuthButtons {
     pub fn busy(mut self, key: impl Into<SharedString>) -> Self {
         let key = key.into();
         if !self.providers.iter().any(|(each, _)| *each == key) {
-            log::error!("oauth buttons: no provider {key}; none busy");
+            crate::error!(
+                "oauth buttons {}: the busy provider is not listed; none busy",
+                self.id
+            );
             self.busy = None;
             return self;
         }
@@ -66,21 +69,26 @@ impl RenderOnce for OAuthButtons {
             .flex()
             .flex_col()
             .gap_2()
-            .children(self.providers.into_iter().map(|(key, name)| {
-                let mine = busy.as_ref() == Some(&key);
-                let pick = on_pick.clone();
-                Button::new(
-                    (id.clone(), format!("provider-{key}")),
-                    format!("Continue with {name}"),
-                )
-                .variant(ButtonVariant::Outline)
-                .full_width()
-                .loading(mine)
-                .disabled(busy.is_some() && !mine)
-                .on_click(move |_, window, cx| {
-                    log::info!("oauth buttons: {key}");
-                    pick(&key, window, cx);
-                })
-            }))
+            .children(
+                self.providers
+                    .into_iter()
+                    .enumerate()
+                    .map(|(ix, (key, name))| {
+                        let mine = busy.as_ref() == Some(&key);
+                        let pick = on_pick.clone();
+                        Button::new(
+                            (id.clone(), format!("provider-{key}")),
+                            format!("Continue with {name}"),
+                        )
+                        .variant(ButtonVariant::Outline)
+                        .full_width()
+                        .loading(mine)
+                        .disabled(busy.is_some() && !mine)
+                        .on_click(move |_, window, cx| {
+                            crate::info!("oauth buttons: picked provider {}", ix);
+                            pick(&key, window, cx);
+                        })
+                    }),
+            )
     }
 }

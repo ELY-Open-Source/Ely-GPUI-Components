@@ -288,7 +288,7 @@ impl RenderOnce for ConnectionManager {
                 }
             })
             .on_activate(move |key, window, cx| {
-                log::info!("connection manager: open {key}");
+                crate::info!("connection manager: a connection opens");
                 if let Some(on_open) = &on_open {
                     on_open(key, window, cx);
                 }

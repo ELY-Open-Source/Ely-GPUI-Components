@@ -192,7 +192,7 @@ impl RenderOnce for CodeBlock {
                             .on_click(move |_, _, cx| {
                                 toggle.update(cx, |open, cx| {
                                     *open = !*open;
-                                    log::info!("code block: open {open}");
+                                    crate::info!("code block: open {}", *open);
                                     cx.notify();
                                 })
                             }),

@@ -76,16 +76,16 @@ impl RenderOnce for IncomingCallDialog {
         } else {
             ("Incoming voice call", IconName::Phone)
         };
-        let (id, caller) = (self.id.clone(), self.caller.clone());
+        let id = self.id.clone();
         let (decline, accept) = (self.on_decline, self.on_accept);
-        let told = caller.clone();
+        let (declined, accepted) = (id.clone(), id.clone());
         let (decline_id, accept_id) = (id.clone(), id.clone());
         // Every way out runs this close; only Accept answers first.
         let answered = Rc::new(Cell::new(false));
         let answer = answered.clone();
         Dialog::new(self.id, self.caller, move |window, cx| {
             if !answered.get() {
-                log::info!("incoming call {caller}: declined");
+                crate::info!("incoming call {}: declined", declined);
                 decline(window, cx)
             }
         })
@@ -110,7 +110,7 @@ impl RenderOnce for IncomingCallDialog {
                 .icon(icon)
                 .variant(ButtonVariant::Success)
                 .on_click(move |_, window, cx| {
-                    log::info!("incoming call {told}: accepted");
+                    crate::info!("incoming call {}: accepted", accepted);
                     answer.set(true);
                     close(window, cx);
                     accept(window, cx)

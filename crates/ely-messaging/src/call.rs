@@ -25,7 +25,7 @@ fn leave(id: &ElementId, owner: &'static str, run: Run) -> Button {
         .variant(ButtonVariant::Danger)
         .size(ControlSize::Sm)
         .on_click(move |_, window, cx| {
-            log::info!("{owner}: leave");
+            crate::info!("{}: leave", owner);
             run(window, cx)
         })
 }
@@ -345,7 +345,7 @@ impl RenderOnce for HuddleIndicator {
                     .focus_ring(cx)
                     .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
                     .on_click(move |_, window, cx| {
-                        log::info!("huddle {id}: join");
+                        crate::info!("huddle {}: join", id);
                         join(window, cx)
                     })
             })

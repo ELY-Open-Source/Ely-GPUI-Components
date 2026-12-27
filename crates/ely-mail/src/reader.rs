@@ -165,13 +165,13 @@ pub(super) fn open_letter(
     let key = message.key.clone();
     let act = |name: &'static str, icon, tip: &'static str, ask: Option<OnValue>| {
         ask.map(|ask| {
-            let key = key.clone();
+            let (key, letter) = (key.clone(), id.clone());
             IconButton::new((id.clone(), format!("{name}-{key}")), icon)
                 .variant(ButtonVariant::Ghost)
                 .size(ControlSize::Sm)
                 .tooltip(i18n::text(cx, tip, &[]))
                 .on_click(move |_, window, cx| {
-                    log::info!("mail {key}: {name}");
+                    crate::info!("mail {}: {}", letter, name);
                     ask(&key, window, cx)
                 })
         })
@@ -190,16 +190,16 @@ pub(super) fn open_letter(
             )),
         };
         if let Some(open) = asks.open_file.clone() {
-            let key = key.clone();
+            let (key, letter) = (key.clone(), id.clone());
             file = file.on_open(move |window, cx| {
-                log::info!("mail {key}: open file {ix}");
+                crate::info!("mail {}: open file {}", letter, ix);
                 open(&key, ix, window, cx)
             });
         }
         if let Some(download) = asks.download.clone() {
-            let key = key.clone();
+            let (key, letter) = (key.clone(), id.clone());
             file = file.on_download(move |window, cx| {
-                log::info!("mail {key}: download file {ix}");
+                crate::info!("mail {}: download file {}", letter, ix);
                 download(&key, ix, window, cx)
             });
         }

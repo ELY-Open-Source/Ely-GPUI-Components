@@ -120,7 +120,7 @@ impl RenderOnce for PresenceAvatars {
         if let Some(following) = &self.following
             && !self.peers.iter().any(|peer| &peer.key == following)
         {
-            log::error!("presence: {following} left; following none");
+            crate::error!("presence: the one followed left; following none");
         }
         let size = AvatarSize::Sm;
         let rest = self.peers.len().saturating_sub(self.max);
@@ -149,7 +149,7 @@ impl RenderOnce for PresenceAvatars {
                     .when_some(follow, |face, follow| {
                         let key = key.clone();
                         face.on_click(move |_, window, cx| {
-                            log::info!("presence: follow {key}");
+                            crate::info!("presence: follow {}", ix);
                             follow(&key, window, cx)
                         })
                     })
@@ -335,7 +335,7 @@ impl RenderOnce for FollowMode {
             .on_key_down(move |event, window, cx| {
                 if following && event.keystroke.key == "escape" {
                     cx.stop_propagation();
-                    log::info!("follow mode: stopped");
+                    crate::info!("follow mode: stopped");
                     hand_back(&held, window, cx);
                     escape(window, cx);
                 }
@@ -364,7 +364,7 @@ impl RenderOnce for FollowMode {
                             .size(ControlSize::Sm)
                             .shortcut("escape")
                             .on_click(move |_, window, cx| {
-                                log::info!("follow mode: stopped");
+                                crate::info!("follow mode: stopped");
                                 hand_back(&released, window, cx);
                                 stop(window, cx)
                             }),

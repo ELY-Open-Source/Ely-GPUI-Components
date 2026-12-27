@@ -105,7 +105,7 @@ impl RenderOnce for SessionList {
                         .variant(ButtonVariant::Ghost)
                         .size(ControlSize::Sm)
                         .on_click(move |_, window, cx| {
-                            log::info!("session list: sign out {key}");
+                            crate::info!("session list: sign out session {}", ix);
                             out(&key, window, cx);
                         })
                         .into_any_element()
@@ -154,7 +154,7 @@ impl RenderOnce for SessionList {
                     ConfirmMode::Twice,
                 )
                 .on_confirm(move |window, cx| {
-                    log::info!("session list: sign out of the others");
+                    crate::info!("session list: sign out of the others");
                     run(window, cx);
                 }),
             )

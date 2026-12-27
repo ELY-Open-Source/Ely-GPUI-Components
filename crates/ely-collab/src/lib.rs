@@ -4,6 +4,7 @@
 use ely_core::{
     buttons, data_display, feedback, forms, i18n, menus, overlays, primitives, theme, typography,
 };
+pub(crate) use ely_core::{error, info, logged_enum};
 use ely_documents as documents;
 
 mod annotate;

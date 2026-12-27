@@ -103,15 +103,16 @@ impl RenderOnce for RemoteCursor {
                     bottom_right: radius,
                     bottom_left: gpui::Pixels::ZERO,
                 }));
-                if let Err(error) = line.paint(
+                let painted = line.paint(
                     point(flag.left() + pad, flag.top()),
                     height,
                     TextAlign::Left,
                     None,
                     window,
                     cx,
-                ) {
-                    log::error!("remote cursor: name did not paint: {error:#}");
+                );
+                if painted.is_err() {
+                    crate::error!("remote cursor: name did not paint");
                 }
             },
         )

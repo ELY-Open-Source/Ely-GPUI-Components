@@ -113,7 +113,7 @@ impl RenderOnce for StickerPicker {
         let first = self.packs[0].name.clone();
         let chosen = window.use_keyed_state((self.id.clone(), "pack"), cx, |_, _| first.clone());
         if !self.packs.iter().any(|pack| pack.name == *chosen.read(cx)) {
-            log::info!("sticker picker {}: pack gone, showing {first}", self.id);
+            crate::info!("sticker picker {}: pack gone, showing the first", self.id);
             chosen.update(cx, |chosen, _| *chosen = first);
         }
         let pack = chosen.read(cx).clone();
@@ -129,7 +129,7 @@ impl RenderOnce for StickerPicker {
                 )
                 .size(ControlSize::Sm)
                 .on_change(move |name, _, cx| {
-                    log::info!("sticker picker {id}: pack {name}");
+                    crate::info!("sticker picker {}: another pack shows", id);
                     choose.update(cx, |chosen, cx| {
                         *chosen = name.clone();
                         cx.notify();
@@ -169,7 +169,12 @@ impl RenderOnce for StickerPicker {
                 }),
                 pick: Rc::new(move |ix, window, cx| {
                     let key = &picked[ix].key;
-                    log::info!("sticker picker {id}: {key}");
+                    crate::info!(
+                        "sticker picker {}: picked {} of {} shown",
+                        id,
+                        ix,
+                        picked.len()
+                    );
                     if let Some(on_pick) = &on_pick {
                         on_pick(key, window, cx);
                     }

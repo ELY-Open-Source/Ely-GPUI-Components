@@ -109,7 +109,7 @@ impl RenderOnce for TwoFactorInput {
                     .label(i18n::text(cx, "factor.code", &[]))
                     .attempt(self.failed)
                     .on_complete(move |code, window, cx| {
-                        log::info!("two-factor input: code entered");
+                        crate::info!("two-factor input: code entered");
                         on_code(&SharedString::from(code.to_string()), window, cx);
                     }),
             )

@@ -264,8 +264,9 @@ impl DocumentChunkPreview {
             .filter(|range| {
                 let inside = text.get(range.clone()).is_some();
                 if !inside {
-                    log::error!(
-                        "document chunk: match {range:?} lies outside the passage; left out"
+                    crate::error!(
+                        "document chunk: match {:?} lies outside the passage; left out",
+                        range
                     );
                 }
                 inside

@@ -287,7 +287,7 @@ impl RenderOnce for ScreenShareView {
         let theme = cx.theme();
         let colors = &theme.colors;
         let round = theme.radius(Radius::Lg);
-        let presenter = self.presenter.clone();
+        let share = self.id.clone();
         let (bar, waiting) = match self.on_stop {
             Some(_) => (
                 "You are presenting".to_string(),
@@ -304,7 +304,7 @@ impl RenderOnce for ScreenShareView {
                 .variant(ButtonVariant::Danger)
                 .size(ControlSize::Sm)
                 .on_click(move |_, window, cx| {
-                    log::info!("screen share {presenter}: stop");
+                    crate::info!("screen share {}: stop", share);
                     run(window, cx)
                 })
         });

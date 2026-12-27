@@ -222,13 +222,16 @@ impl RenderOnce for MailboxList {
                 .flat_map(|(_, boxes, _)| boxes)
                 .any(|mailbox| mailbox.key == *open);
             if !listed {
-                log::error!("mailbox list: no mailbox {open}; none open");
+                crate::error!(
+                    "mailbox list {}: the open mailbox is not listed; none open",
+                    self.id
+                );
             }
         }
         let open: OnValue = {
             let (id, on_open) = (self.id.clone(), self.on_open.clone());
             Rc::new(move |key, window, cx| {
-                log::info!("mailbox list {id}: open {key}");
+                crate::info!("mailbox list {}: a mailbox opens", id);
                 if let Some(on_open) = &on_open {
                     on_open(key, window, cx);
                 }

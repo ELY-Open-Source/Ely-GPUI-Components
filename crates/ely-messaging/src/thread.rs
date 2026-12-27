@@ -94,7 +94,7 @@ impl RenderOnce for MessageThread {
                     .focus_ring(cx)
                     .hover(|style| style.bg(colors.surface))
                     .on_click(move |_, window, cx| {
-                        log::info!("message thread {id}: open");
+                        crate::info!("message thread {}: open", id);
                         open(window, cx)
                     })
             })
@@ -193,7 +193,7 @@ impl RenderOnce for ThreadPanel {
                 .size(ControlSize::Sm)
                 .tooltip("Close thread")
                 .on_click(move |_, window, cx| {
-                    log::info!("thread panel {id}: close");
+                    crate::info!("thread panel {}: close", id);
                     close(window, cx)
                 })
         });

@@ -72,7 +72,7 @@ impl TaskItem {
         let task = self.task;
         let lead: AnyElement = match self.on_toggle {
             Some(on_toggle) => {
-                let (key, named) = (task.key.clone(), task.key.clone());
+                let (row, named) = (self.id.clone(), task.key.clone());
                 div()
                     .debug_selector(move || format!("task-box {named}"))
                     .flex_none()
@@ -88,7 +88,11 @@ impl TaskItem {
                         Checkbox::new((self.id.clone(), "done"), task.status == Status::Done)
                             .name(task.title.clone())
                             .on_change(move |done, window, cx| {
-                                log::info!("task {key}: {}", if done { "done" } else { "open" });
+                                crate::info!(
+                                    "task {}: {}",
+                                    row,
+                                    if done { "done" } else { "open" }
+                                );
                                 on_toggle(done, window, cx)
                             }),
                     )
@@ -259,7 +263,7 @@ impl RenderOnce for TaskList {
         div()
             .debug_selector(|| "task-list".into())
             .child(list.on_activate(move |key, window, cx| {
-                log::info!("task list {id:?}: open {key}");
+                crate::info!("task list {}: a task opens", id);
                 if let Some(on_open) = &on_open {
                     on_open(key, window, cx);
                 }

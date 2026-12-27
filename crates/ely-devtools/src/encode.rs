@@ -232,7 +232,7 @@ impl RenderOnce for Encoder {
                         IconButton::new((self.id.clone(), "copy"), IconName::Copy)
                             .tooltip("Copy the result")
                             .on_click(move |_, _, cx| {
-                                log::info!("encoder: copied");
+                                crate::info!("encoder: copied");
                                 cx.write_to_clipboard(ClipboardItem::new_string(copied.clone()))
                             }),
                     )

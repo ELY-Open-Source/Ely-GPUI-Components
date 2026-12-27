@@ -30,10 +30,10 @@ pub struct Role {
 }
 
 /// The role of `key`; none, logged for `owner`, when the roles lost it.
-fn role_named<'a>(roles: &'a [Role], key: &SharedString, owner: &str) -> Option<&'a Role> {
+fn role_named<'a>(roles: &'a [Role], key: &SharedString, owner: &'static str) -> Option<&'a Role> {
     let role = roles.iter().find(|role| role.key == *key);
     if role.is_none() {
-        log::error!("{owner}: no role {key}; none shown");
+        crate::error!("{}: a role is not listed; none shown", owner);
     }
     role
 }
@@ -87,7 +87,7 @@ impl RoleSelector {
 
 impl RenderOnce for RoleSelector {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let id = self.id;
+        let (id, selector) = (self.id.clone(), self.id);
         let on_change = self.on_change;
         let choices = self
             .roles
@@ -99,7 +99,7 @@ impl RenderOnce for RoleSelector {
             .disabled(self.disabled)
             .size(ControlSize::Sm)
             .on_change(move |key, window, cx| {
-                log::info!("role selector: {key}");
+                crate::info!("role selector {}: another role is picked", selector);
                 on_change(key, window, cx);
             })
     }
@@ -210,7 +210,7 @@ impl RenderOnce for TeamMemberTable {
                     )
                     .size(ControlSize::Sm)
                     .on_confirm(move |window, cx| {
-                        log::info!("team member table: remove {removed}");
+                        crate::info!("team member table: remove member {}", ix);
                         drop(&removed, window, cx);
                     });
                     (select.into_any_element(), Some(button))
@@ -351,14 +351,17 @@ impl RenderOnce for InvitationList {
         let ready = is_email(&address) && offered;
         let clear = email.clone();
         let invite = Rc::new(move |window: &mut Window, cx: &mut App| {
-            log::info!("invitation list: invite as {chosen}");
+            crate::info!(
+                "invitation list: invite, address of {} bytes",
+                address.len()
+            );
             on_invite(&address, &chosen, window, cx);
             clear.update(cx, |field, cx| field.set_text("", cx));
         });
         let enter = invite.clone();
         let theme = cx.theme();
         let rows =
-            self.invitations.iter().map(|invitation| {
+            self.invitations.iter().enumerate().map(|(ix, invitation)| {
                 let named = role_named(&self.roles, &invitation.role, "invitation list")
                     .map_or_else(|| SharedString::from("No role"), |role| role.name.clone());
                 let [again, gone] = [(); 2].map(|_| invitation.key.clone());
@@ -408,7 +411,7 @@ impl RenderOnce for InvitationList {
                                 .variant(ButtonVariant::Ghost)
                                 .size(ControlSize::Sm)
                                 .on_click(move |_, window, cx| {
-                                    log::info!("invitation list: resend {again}");
+                                    crate::info!("invitation list: resend invitation {}", ix);
                                     resend(&again, window, cx);
                                 }),
                             )
@@ -420,7 +423,7 @@ impl RenderOnce for InvitationList {
                                 .variant(ButtonVariant::Ghost)
                                 .size(ControlSize::Sm)
                                 .on_click(move |_, window, cx| {
-                                    log::info!("invitation list: revoke {gone}");
+                                    crate::info!("invitation list: revoke invitation {}", ix);
                                     revoke(&gone, window, cx);
                                 }),
                             ),

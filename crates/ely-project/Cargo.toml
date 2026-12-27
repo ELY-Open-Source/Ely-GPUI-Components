@@ -21,7 +21,6 @@ ely-calendar.workspace = true
 ely-documents.workspace = true
 gpui.workspace = true
 jiff.workspace = true
-log.workspace = true
 web-time.workspace = true
 
 [lints]

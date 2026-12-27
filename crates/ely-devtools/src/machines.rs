@@ -161,9 +161,9 @@ impl RenderOnce for ContainerList {
         let id = self.id;
         let theme = cx.theme();
         let muted = theme.colors.fg_muted;
-        let list = self.containers.iter().fold(
+        let list = self.containers.iter().enumerate().fold(
             SelectableList::new((id.clone(), "list")),
-            |list, container| {
+            |list, (ix, container)| {
                 let key = container.key.clone();
                 let running = container.state == ContainerState::Running;
                 let (tone, words) = container.state.badge();
@@ -174,7 +174,7 @@ impl RenderOnce for ContainerList {
                             IconButton::new((id.clone(), format!("{tip}-{key}")), icon)
                                 .tooltip(tip)
                                 .on_click(move |_, window, cx| {
-                                    log::info!("container list: {tip} {key}");
+                                    crate::info!("container list: {} container {}", tip, ix);
                                     handler(&key, window, cx);
                                 }),
                         )
@@ -208,7 +208,7 @@ impl RenderOnce for ContainerList {
         );
         match self.on_open {
             Some(on_open) => list.on_activate(move |key, window, cx| {
-                log::info!("container list: open {key}");
+                crate::info!("container list: a container opens");
                 on_open(key, window, cx)
             }),
             None => list,

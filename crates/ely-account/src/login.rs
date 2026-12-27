@@ -143,7 +143,7 @@ impl RenderOnce for LoginForm {
         let ready = is_email(&login.email) && !login.password.is_empty() && !self.busy;
         let on_submit = self.on_submit;
         let submit: Run = Rc::new(move |window, cx| {
-            log::info!("login form: sign in");
+            crate::info!("login form: sign in");
             on_submit(&login, window, cx);
         });
         let enter = submit.clone();

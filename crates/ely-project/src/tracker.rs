@@ -136,11 +136,11 @@ impl RenderOnce for TimeTracker {
             Rc::new(move |window, cx| {
                 let task = SharedString::from(field.read(cx).text().trim().to_string());
                 if task.is_empty() {
-                    log::info!("time tracker {id:?}: nothing named to time");
+                    crate::info!("time tracker {:?}: nothing named to time", id);
                     return;
                 }
                 let now = cx.background_executor().now();
-                log::info!("time tracker {id:?}: start {task}");
+                crate::info!("time tracker {}: start, task of {} bytes", id, task.len());
                 field.update(cx, |input, cx| input.set_text(String::new(), cx));
                 window.focus(&action, cx);
                 if let Some(on_start) = &on_start {
@@ -156,7 +156,7 @@ impl RenderOnce for TimeTracker {
             );
             Rc::new(move |window, cx| {
                 let now = cx.background_executor().now();
-                log::info!("time tracker {id:?}: stop");
+                crate::info!("time tracker {:?}: stop", id);
                 window.focus(&typing, cx);
                 if let Some(on_stop) = &on_stop {
                     on_stop(now, window, cx);

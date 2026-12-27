@@ -360,7 +360,7 @@ impl RenderOnce for IndexManager {
             method: "btree".into(),
         });
         let theme = cx.theme();
-        let rows = self.indexes.iter().map(|index| {
+        let rows = self.indexes.iter().enumerate().map(|(ix, index)| {
             let (name, on_drop) = (index.name.clone(), on_drop.clone());
             div()
                 .flex()
@@ -406,7 +406,7 @@ impl RenderOnce for IndexManager {
                             )
                             .tooltip("Drop the index")
                             .on_click(move |_, window, cx| {
-                                log::info!("index manager: drop {name}");
+                                crate::info!("index manager: drop index {}", ix);
                                 on_drop(&name, window, cx);
                             }),
                         ),
@@ -499,7 +499,10 @@ impl RenderOnce for IndexManager {
                                     cx.notify();
                                     index
                                 });
-                                log::info!("index manager: create {}", index.name);
+                                crate::info!(
+                                    "index manager: create an index on {} fields",
+                                    index.fields.len()
+                                );
                                 on_create(index, window, cx);
                             }),
                     ),

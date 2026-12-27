@@ -5,6 +5,7 @@ use ely_core::{
     buttons, data_display, feedback, forms, i18n, layout, menus, motion, overlays, primitives,
     theme, typography,
 };
+pub(crate) use ely_core::{error, info};
 use ely_documents as documents;
 use ely_editor as editor;
 

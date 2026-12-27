@@ -122,7 +122,11 @@ impl MilestoneProgress {
         );
         assert!(total > 0, "{done} of no issues done");
         if done > total {
-            log::error!("milestone: {done} of {total} issues done; all count as done");
+            crate::error!(
+                "milestone: {} of {} issues done; all count as done",
+                done,
+                total
+            );
         }
         Self {
             id: id.into(),

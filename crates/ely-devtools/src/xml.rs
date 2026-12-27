@@ -316,7 +316,7 @@ impl RenderOnce for XmlViewer {
                         )
                         .open(open)
                         .on_activate(move |path, _, cx| {
-                            log::info!("xml viewer: copied {path}");
+                            crate::info!("xml viewer: copied a path of {} bytes", path.len());
                             cx.write_to_clipboard(ClipboardItem::new_string(path.to_string()));
                             copy.update(cx, |copied, cx| {
                                 copied.0 = Some(path.clone());

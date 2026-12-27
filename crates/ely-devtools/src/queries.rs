@@ -141,7 +141,7 @@ impl RenderOnce for QueryHistory {
             .gap_2()
             .child(Input::new(&self.search).prefix(Icon::new(IconName::Search).size(IconSize::Sm)))
             .child(list.on_activate(move |key, window, cx| {
-                log::info!("query history: run {key} again");
+                crate::info!("query history: a query runs again");
                 if let Some(on_run) = &on_run {
                     on_run(key, window, cx);
                 }

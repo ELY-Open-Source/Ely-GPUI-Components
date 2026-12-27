@@ -20,7 +20,6 @@ ely-documents.workspace = true
 ely-editor.workspace = true
 gpui.workspace = true
 jiff.workspace = true
-log.workspace = true
 smallvec.workspace = true
 unicode-segmentation.workspace = true
 web-time.workspace = true

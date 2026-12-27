@@ -186,7 +186,7 @@ impl RenderOnce for StatusSetter {
             draft
         });
         if draft.read(cx).seed != self.status {
-            log::info!("status setter {}: started over", self.id);
+            crate::info!("status setter {}: started over", self.id);
             let status = self.status.clone();
             draft.update(cx, |draft, cx| {
                 draft.fill(status.as_ref(), cx);
@@ -217,7 +217,7 @@ impl RenderOnce for StatusSetter {
                     .when_some(shown, |picker, emoji| picker.selected(emoji))
                     .on_change(move |glyph, window, cx| {
                         let glyph = SharedString::from(glyph.to_string());
-                        log::info!("status setter: emoji {glyph}");
+                        crate::info!("status setter: an emoji is picked");
                         picked.update(cx, |draft, cx| {
                             draft.emoji = Some(glyph);
                             cx.notify();
@@ -290,7 +290,7 @@ impl RenderOnce for StatusSetter {
                     let ix: usize = key["suggestion-".len()..]
                         .parse()
                         .expect("a suggestion's key holds its place");
-                    log::info!("status setter: suggestion {ix}");
+                    crate::info!("status setter: suggestion {}", ix);
                     let suggestion = all[ix].clone();
                     filled.update(cx, |draft, cx| draft.fill(Some(&suggestion), cx));
                 }))
@@ -304,7 +304,7 @@ impl RenderOnce for StatusSetter {
         .selected(now.clear.key())
         .on_change(move |value, _, cx| {
             let clear = ClearAfter::of(value);
-            log::info!("status setter: clear after {}", clear.key());
+            crate::info!("status setter: clear after {}", clear.key());
             clearing.update(cx, |draft, cx| {
                 draft.clear = clear;
                 cx.notify();
@@ -315,7 +315,7 @@ impl RenderOnce for StatusSetter {
             Button::new((self.id.clone(), "remove"), "Clear status")
                 .variant(ButtonVariant::Ghost)
                 .on_click(move |_, window, cx| {
-                    log::info!("status setter: clear");
+                    crate::info!("status setter: clear");
                     run(window, cx)
                 })
         });
@@ -326,7 +326,11 @@ impl RenderOnce for StatusSetter {
                 .disabled(blank)
                 .on_click(move |_, window, cx| {
                     let status = saving.read(cx).status(cx);
-                    log::info!("status setter: save {:?} {}", status.emoji, status.text);
+                    crate::info!(
+                        "status setter: save, emoji {}, text of {} bytes",
+                        status.emoji.is_some(),
+                        status.text.len()
+                    );
                     save(&status, window, cx)
                 })
         });

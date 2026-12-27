@@ -99,9 +99,9 @@ impl RenderOnce for PinnedMessages {
         let colors = &theme.colors;
         let now = ely_core::typography::format::now();
         let count = self.messages.len();
-        let rows = self.messages.iter().fold(
+        let rows = self.messages.iter().enumerate().fold(
             SelectableList::new((self.id.clone(), "pins")),
-            |list, message| {
+            |list, (ix, message)| {
                 let unpin = self.on_unpin.clone().map(|unpin| {
                     let key = message.key.clone();
                     let named = key.clone();
@@ -125,7 +125,7 @@ impl RenderOnce for PinnedMessages {
                             .size(ControlSize::Sm)
                             .tooltip("Unpin")
                             .on_click(move |_, window, cx| {
-                                log::info!("pinned messages: unpin {key}");
+                                crate::info!("pinned messages: unpin {}", ix);
                                 unpin(&key, window, cx)
                             }),
                         )
@@ -153,7 +153,7 @@ impl RenderOnce for PinnedMessages {
         let open: OnValue = {
             let (id, on_open) = (self.id.clone(), self.on_open);
             Rc::new(move |key, window, cx| {
-                log::info!("pinned messages {id:?}: open {key}");
+                crate::info!("pinned messages {}: a message opens", id);
                 if let Some(on_open) = &on_open {
                     on_open(key, window, cx);
                 }

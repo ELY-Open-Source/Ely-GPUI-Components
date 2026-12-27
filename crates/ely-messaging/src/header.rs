@@ -95,7 +95,7 @@ impl RenderOnce for ChannelHeader {
                         .variant(ButtonVariant::Ghost)
                         .size(ControlSize::Sm)
                         .on_click(move |_, window, cx| {
-                            log::info!("channel header: {tip}");
+                            crate::info!("channel header: {}", tip);
                             run(window, cx)
                         })
                 })
@@ -106,7 +106,7 @@ impl RenderOnce for ChannelHeader {
                 .size(ControlSize::Sm)
                 .tooltip("Start a call")
                 .on_click(move |_, window, cx| {
-                    log::info!("channel header: call");
+                    crate::info!("channel header: call");
                     run(window, cx)
                 })
         });

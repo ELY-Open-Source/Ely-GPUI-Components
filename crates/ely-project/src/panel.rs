@@ -143,7 +143,7 @@ impl RenderOnce for TaskDetailPanel {
             Rc::new(move |apply, window, cx| {
                 let mut next = task.clone();
                 apply(&mut next);
-                log::info!("task panel {id:?}: {} changed", next.key);
+                crate::info!("task panel {}: the task changed", id);
                 if let Some(on_change) = &on_change {
                     on_change(&next, window, cx);
                 }
@@ -182,7 +182,7 @@ impl RenderOnce for TaskDetailPanel {
                 .on_commit(move |title, window, cx| {
                     let title = SharedString::from(title.trim().to_string());
                     if title.is_empty() {
-                        log::info!("task panel: a blank title is not taken");
+                        crate::info!("task panel: a blank title is not taken");
                         return;
                     }
                     edit(&move |task| task.title = title.clone(), window, cx)

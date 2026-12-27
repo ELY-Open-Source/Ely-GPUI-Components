@@ -59,7 +59,7 @@ impl AnnotatedText {
             .filter(|(_, annotation)| {
                 let inside = text.get(annotation.range.clone()).is_some();
                 if !inside {
-                    log::error!(
+                    crate::error!(
                         "annotated text: {:?} lies outside the text; left out",
                         annotation.range
                     );
@@ -105,7 +105,10 @@ impl AnnotatedText {
 impl RenderOnce for AnnotatedText {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         if let Some(picked) = self.picked.filter(|picked| !self.kept.contains(picked)) {
-            log::error!("annotated text: annotation {picked} is not shown; none picked");
+            crate::error!(
+                "annotated text: annotation {} is not shown; none picked",
+                picked
+            );
         }
         let thickness = cx.theme().underline_thickness();
         let highlights: Vec<(Range<usize>, HighlightStyle)> = self
@@ -153,7 +156,7 @@ impl RenderOnce for AnnotatedText {
         match self.on_pick {
             Some(pick) => text.on_click(ranges, move |ix, window, cx| {
                 let ix = self.kept[ix];
-                log::info!("annotated text: picked {ix}");
+                crate::info!("annotated text: picked {}", ix);
                 pick(ix, window, cx)
             }),
             None => text,

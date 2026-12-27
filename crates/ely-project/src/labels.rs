@@ -152,7 +152,7 @@ impl RenderOnce for LabelManager {
                         .child(FormError::new((id.clone(), format!("refused-{key}")), *why))
                 })
         };
-        let rows = labels.iter().map(|label| {
+        let rows = labels.iter().enumerate().map(|(ix, label)| {
             let key = label.key.clone();
             let hue = theme
                 .colors
@@ -174,7 +174,7 @@ impl RenderOnce for LabelManager {
                                 .iter()
                                 .position(|each| *each == color)
                                 .expect("a hue of the chart");
-                            log::info!("label manager: {key} to hue {hue}");
+                            crate::info!("label manager: label {} to hue {}", ix, hue);
                             if let Some(on_recolor) = &on_recolor {
                                 on_recolor(&key, hue, window, cx);
                             }
@@ -212,13 +212,17 @@ impl RenderOnce for LabelManager {
                     .on_commit(
                         move |name, window, cx| match refusal(name, &labels, Some(&key)) {
                             Some(why) => {
-                                log::info!("label manager: {key} not renamed: {why}");
+                                crate::info!("label manager: label {} not renamed: {}", ix, why);
                                 refuse(Some((key.clone(), why)), cx);
                             }
                             None => {
                                 refuse(None, cx);
                                 let name = SharedString::from(name.trim().to_string());
-                                log::info!("label manager: {key} renamed {name}");
+                                crate::info!(
+                                    "label manager: label {} renamed, {} bytes",
+                                    ix,
+                                    name.len()
+                                );
                                 if let Some(on_rename) = &on_rename {
                                     on_rename(&key, &name, window, cx);
                                 }
@@ -233,7 +237,7 @@ impl RenderOnce for LabelManager {
                     .size(ControlSize::Sm)
                     .tooltip("Delete label")
                     .on_click(move |_, window, cx| {
-                        log::info!("label manager: delete {key}");
+                        crate::info!("label manager: delete label {}", ix);
                         if let Some(on_delete) = &on_delete {
                             on_delete(&key, window, cx);
                         }
@@ -262,14 +266,14 @@ impl RenderOnce for LabelManager {
                 let words = field.read(cx).text().to_string();
                 cx.stop_propagation();
                 if let Some(why) = refusal(&words, &labels, None) {
-                    log::info!("label manager: not made: {why}");
+                    crate::info!("label manager: not made: {}", why);
                     refuse(Some(("+new".into(), why)), cx);
                     return;
                 }
                 refuse(None, cx);
                 field.update(cx, |input, cx| input.set_text(String::new(), cx));
                 let name = SharedString::from(words.trim().to_string());
-                log::info!("label manager: make {name}");
+                crate::info!("label manager: make a label of {} bytes", name.len());
                 if let Some(on_create) = &on_create {
                     on_create(&name, window, cx);
                 }

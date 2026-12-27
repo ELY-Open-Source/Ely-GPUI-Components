@@ -156,7 +156,7 @@ impl RenderOnce for SubscriptionCard {
             false => self.on_cancel.map(|run| {
                 ConfirmButton::new((id.clone(), "cancel"), "Cancel plan", ConfirmMode::Twice)
                     .on_confirm(move |window, cx| {
-                        log::info!("subscription card: cancel");
+                        crate::info!("subscription card: cancel");
                         run(window, cx);
                     })
                     .into_any_element()
@@ -405,7 +405,7 @@ impl RenderOnce for BillingHistory {
                     .size(ControlSize::Sm)
                     .tooltip("Download")
                     .on_click(move |_, window, cx| {
-                        log::info!("billing history: download {key}");
+                        crate::info!("billing history: download invoice {}", ix);
                         run(&key, window, cx);
                     }),
                 )

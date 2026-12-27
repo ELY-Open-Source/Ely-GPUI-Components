@@ -116,7 +116,7 @@ impl RenderOnce for SendButton {
                 .size(ControlSize::Sm)
                 .tooltip("Stop")
                 .on_click(move |_, window, cx| {
-                    log::info!("send button: stop");
+                    crate::info!("send button: stop");
                     stop(window, cx)
                 }),
             None => {
@@ -127,7 +127,7 @@ impl RenderOnce for SendButton {
                     .tooltip("Send")
                     .disabled(!self.ready)
                     .on_click(move |_, window, cx| {
-                        log::info!("send button: send");
+                        crate::info!("send button: send");
                         send(window, cx)
                     })
             }
@@ -197,10 +197,10 @@ impl RenderOnce for DragDropOverlay {
             .on_drop(
                 move |paths: &ExternalPaths, window, cx| match dropped(paths.paths(), true) {
                     Ok(paths) => {
-                        log::info!("drag drop overlay: {} files dropped", paths.len());
+                        crate::info!("drag drop overlay: {} files dropped", paths.len());
                         take(paths, window, cx)
                     }
-                    Err(reason) => log::info!("drag drop overlay: refused a drop: {reason}"),
+                    Err(reason) => crate::info!("drag drop overlay: refused a drop: {}", reason),
                 },
             )
             .flex()
@@ -268,7 +268,7 @@ fn offers(
             field.read(cx).cursor(),
         );
         replace_trigger(&field, at, caret, "", cx);
-        log::info!("composer: picked {}", found[ix].value);
+        crate::info!("composer: picked choice {}", ix);
         if let Some(run) = &run {
             run(&found[ix].value, window, cx);
         }
@@ -420,7 +420,7 @@ impl RenderOnce for PromptInput {
                         .capture_action(move |_: &Enter, window, cx| {
                             cx.stop_propagation();
                             if ready && !busy {
-                                log::info!("composer: sent with Enter");
+                                crate::info!("composer: sent with Enter");
                                 enter(window, cx);
                             }
                         })

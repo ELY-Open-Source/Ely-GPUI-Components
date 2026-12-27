@@ -159,7 +159,7 @@ impl RenderOnce for AttachmentChip {
                     .size(ControlSize::Sm)
                     .tooltip(text(cx, "attachment.remove", &[]))
                     .on_click(move |_, window, cx| {
-                        log::info!("attachment: removed");
+                        crate::info!("attachment: removed");
                         remove(window, cx)
                     })
             }))
@@ -219,7 +219,7 @@ impl RenderOnce for ContextChips {
                             Tag::new((self.id.clone(), format!("context-{ix}")), label).icon(icon);
                         match self.on_remove.clone() {
                             Some(remove) => tag.on_remove(move |window, cx| {
-                                log::info!("context chips: removed {ix}");
+                                crate::info!("context chips: removed {}", ix);
                                 remove(ix, window, cx)
                             }),
                             None => tag,

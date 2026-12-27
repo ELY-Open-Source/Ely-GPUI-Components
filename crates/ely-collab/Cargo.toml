@@ -19,7 +19,6 @@ ely-core.workspace = true
 ely-documents.workspace = true
 gpui.workspace = true
 jiff.workspace = true
-log.workspace = true
 similar = { version = "3.2", default-features = false, features = ["std", "text", "inline", "unicode"] }
 smallvec.workspace = true
 

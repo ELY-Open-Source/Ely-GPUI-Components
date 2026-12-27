@@ -311,7 +311,7 @@ impl RenderOnce for MailComposer {
         let on_change = self.on_change.clone();
         state.update(cx, |composing, _| composing.on_change = on_change);
         if state.read(cx).seed != seed {
-            log::info!("mail composer {}: started over", self.id);
+            crate::info!("mail composer {}: started over", self.id);
             state.update(cx, |composing, cx| {
                 composing.seed = seed.clone();
                 composing.fill(seed, cx);
@@ -368,7 +368,7 @@ impl RenderOnce for MailComposer {
                                 })
                             })
                             .on_change(move |next, window, cx| {
-                                log::info!("mail composer: {label} holds {}", next.len());
+                                crate::info!("mail composer: {} holds {}", label, next.len());
                                 owner.update(cx, |composing, cx| {
                                     match field {
                                         Field::To => composing.to = next,
@@ -390,14 +390,14 @@ impl RenderOnce for MailComposer {
             .variant(ButtonVariant::Ghost)
             .size(ControlSize::Sm)
             .on_click(move |_, _, cx| {
-                log::info!("mail composer: shows Cc and Bcc");
+                crate::info!("mail composer: shows Cc and Bcc");
                 showing.update(cx, |composing, cx| {
                     composing.copies = true;
                     cx.notify();
                 })
             })
         });
-        let files = self.files.iter().map(|file| {
+        let files = self.files.iter().enumerate().map(|(ix, file)| {
             let chip = AttachmentChip::new(
                 (self.id.clone(), format!("file-{}", file.key)),
                 file.clone(),
@@ -406,7 +406,7 @@ impl RenderOnce for MailComposer {
                 Some(remove) => {
                     let key = file.key.clone();
                     chip.on_remove(move |window, cx| {
-                        log::info!("mail composer: takes off {key}");
+                        crate::info!("mail composer: takes off file {}", ix);
                         remove(&key, window, cx)
                     })
                     .into_any_element()
@@ -421,7 +421,7 @@ impl RenderOnce for MailComposer {
             .when_some(self.on_send.clone(), |send, on_send| {
                 send.on_send(move |window, cx| {
                     let draft = sending.read(cx).draft(cx);
-                    log::info!("mail composer: sends to {}", draft.to.len());
+                    crate::info!("mail composer: sends to {}", draft.to.len());
                     on_send(&draft, window, cx)
                 })
             });
@@ -429,7 +429,7 @@ impl RenderOnce for MailComposer {
         let send = match self.on_schedule.clone() {
             Some(on_schedule) => send.on_schedule(move |at, window, cx| {
                 let draft = scheduling.read(cx).draft(cx);
-                log::info!("mail composer: sends at {at}");
+                crate::info!("mail composer: sends at {}", at);
                 on_schedule(&draft, at, window, cx)
             }),
             None => send,
@@ -439,7 +439,7 @@ impl RenderOnce for MailComposer {
                 .variant(ButtonVariant::Ghost)
                 .tooltip(text(cx, "mail.compose.attach", &[]))
                 .on_click(move |_, window, cx| {
-                    log::info!("mail composer: attach");
+                    crate::info!("mail composer: attach");
                     attach(window, cx)
                 })
         });
@@ -448,7 +448,7 @@ impl RenderOnce for MailComposer {
                 .variant(ButtonVariant::Ghost)
                 .tooltip(text(cx, "mail.compose.discard", &[]))
                 .on_click(move |_, window, cx| {
-                    log::info!("mail composer: discard");
+                    crate::info!("mail composer: discard");
                     discard(window, cx)
                 })
         });

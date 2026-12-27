@@ -64,7 +64,7 @@ impl RenderOnce for VoiceInputButton {
             "Dictate"
         })
         .on_click(move |_, window, cx| {
-            log::info!("voice input: recording {}", !recording);
+            crate::info!("voice input: recording {}", !recording);
             toggle(!recording, window, cx)
         })
     }

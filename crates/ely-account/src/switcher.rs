@@ -165,11 +165,11 @@ impl RenderOnce for AccountSwitcher {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let id = self.id;
         let on_select = self.on_select;
-        let items = self.accounts.iter().map(|account| {
+        let items = self.accounts.iter().enumerate().map(|(ix, account)| {
             let (key, pick) = (account.key.clone(), on_select.clone());
             MenuItem::radio(account.email.clone(), account.key == self.current).on_click(
                 move |window, cx| {
-                    log::info!("account switcher: {key}");
+                    crate::info!("account switcher: picked account {}", ix);
                     pick(&key, window, cx);
                 },
             )
@@ -188,9 +188,9 @@ impl RenderOnce for AccountSwitcher {
             .into_iter()
             .find(|account| account.key == self.current);
         if now.is_none() {
-            log::error!(
-                "account switcher {id:?}: no account {}; none current",
-                self.current
+            crate::error!(
+                "account switcher {}: the current account is not listed; none current",
+                id
             );
         }
         let name = now.as_ref().map_or_else(
@@ -263,11 +263,12 @@ impl RenderOnce for WorkspaceSwitcher {
         let items: Vec<_> = self
             .workspaces
             .iter()
-            .map(|each| {
+            .enumerate()
+            .map(|(ix, each)| {
                 let (key, pick) = (each.key.clone(), on_select.clone());
                 MenuItem::radio(each.name.clone(), each.key == self.current).on_click(
                     move |window, cx| {
-                        log::info!("workspace switcher: {key}");
+                        crate::info!("workspace switcher: picked workspace {}", ix);
                         pick(&key, window, cx);
                     },
                 )
@@ -287,9 +288,9 @@ impl RenderOnce for WorkspaceSwitcher {
             .into_iter()
             .find(|each| each.key == self.current);
         if now.is_none() {
-            log::error!(
-                "workspace switcher {id:?}: no workspace {}; none current",
-                self.current
+            crate::error!(
+                "workspace switcher {}: the current workspace is not listed; none current",
+                id
             );
         }
         let name = now.as_ref().map_or_else(
@@ -377,7 +378,7 @@ impl RenderOnce for UserMenu {
             MenuItem::new(sign_out_label)
                 .icon(IconName::LogOut)
                 .on_click(move |window, cx| {
-                    log::info!("user menu: sign out");
+                    crate::info!("user menu: sign out");
                     sign_out(window, cx);
                 }),
         );

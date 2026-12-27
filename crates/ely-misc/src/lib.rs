@@ -2,12 +2,12 @@
 #![deny(missing_docs)]
 
 use ely_canvas as canvas;
+#[cfg(target_os = "macos")]
+pub(crate) use ely_core::debug;
 use ely_core::{
     buttons, feedback, forms, i18n, layout, lists, motion, overlays, primitives, tables, theme,
     typography,
 };
-#[cfg(target_os = "macos")]
-pub(crate) use ely_core::debug;
 pub(crate) use ely_core::{error, info, logged_enum, warn};
 use ely_media as media;
 

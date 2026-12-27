@@ -121,9 +121,10 @@ impl CommentSidebar {
         self
     }
 
-    /// The right-click menu of thread `key`; none without actions.
+    /// The right-click menu of thread `key`, `ix` among all; none without actions.
     fn thread_menu(
         &self,
+        ix: usize,
         key: &SharedString,
         resolved: bool,
         active: bool,
@@ -137,7 +138,7 @@ impl CommentSidebar {
                 MenuItem::new(i18n::text(cx, "comments.reply", &[]))
                     .icon(IconName::Reply)
                     .on_click(move |window, cx| {
-                        log::info!("comment sidebar: reply to {key}");
+                        crate::info!("comment sidebar: reply to thread {}", ix);
                         if let Some(pick) = pick.as_ref().filter(|_| !active) {
                             pick(&key, window, cx);
                         }
@@ -156,7 +157,7 @@ impl CommentSidebar {
                 MenuItem::new(i18n::text(cx, label, &[]))
                     .icon(icon)
                     .on_click(move |window, cx| {
-                        log::info!("comment sidebar: resolved {key} {}", !resolved);
+                        crate::info!("comment sidebar: thread {} resolved {}", ix, !resolved);
                         resolve(&key, !resolved, window, cx)
                     }),
             );
@@ -171,7 +172,7 @@ impl CommentSidebar {
                 MenuItem::new(i18n::text(cx, "comments.delete_thread", &[]))
                     .icon(IconName::Trash2)
                     .on_click(move |window, cx| {
-                        log::info!("comment sidebar: delete thread {key}");
+                        crate::info!("comment sidebar: delete thread {}", ix);
                         delete(&key, 0, window, cx)
                     }),
             );
@@ -218,11 +219,12 @@ impl RenderOnce for CommentSidebar {
         if let Some(active) = &self.active
             && !self.threads.iter().any(|thread| &thread.key == active)
         {
-            log::error!("comment sidebar: thread {active} is gone; none active");
+            crate::error!("comment sidebar: the active thread is gone; none active");
         }
-        let shown: Vec<Thread> = std::mem::take(&mut self.threads)
+        let shown: Vec<(usize, Thread)> = std::mem::take(&mut self.threads)
             .into_iter()
-            .filter(|thread| !resolving || thread.resolved == resolved)
+            .enumerate()
+            .filter(|(_, thread)| !resolving || thread.resolved == resolved)
             .collect();
         let none = match (resolving, resolved) {
             (false, _) => "comments.none",
@@ -239,7 +241,7 @@ impl RenderOnce for CommentSidebar {
         let count = shown.len();
         let theme = cx.theme();
         let (ring, radius) = (theme.colors.focus, theme.radius(Radius::Md));
-        let threads = shown.into_iter().enumerate().map(|(at, thread)| {
+        let threads = shown.into_iter().enumerate().map(|(at, (ix, thread))| {
             let name: SharedString = match (thread.comments.first(), &thread.quote) {
                 (Some(first), _) => format!("{}: {}", first.author.name, first.body).into(),
                 (None, Some(quote)) => quote.clone(),
@@ -247,7 +249,7 @@ impl RenderOnce for CommentSidebar {
             };
             let key = thread.key.clone();
             let active = self.active.as_ref() == Some(&key);
-            let menu = self.thread_menu(&key, thread.resolved, active, cx);
+            let menu = self.thread_menu(ix, &key, thread.resolved, active, cx);
             let mut item = CommentThread::new((self.id.clone(), format!("thread-{key}")), thread)
                 .active(active);
             if active && let Some((field, send)) = &self.reply {
@@ -290,7 +292,7 @@ impl RenderOnce for CommentSidebar {
                 .when_some(select, |row, select| {
                     let (click, press, pressed) = (select.clone(), key.clone(), key.clone());
                     row.on_click(move |_, window, cx| {
-                        log::info!("comment sidebar: {press}");
+                        crate::info!("comment sidebar: pick thread {}", ix);
                         click(&press, window, cx)
                     })
                     .on_key_down(move |event, window, cx| {
@@ -298,7 +300,7 @@ impl RenderOnce for CommentSidebar {
                         if matches!(key, "enter" | "space") && !event.keystroke.modifiers.modified()
                         {
                             cx.stop_propagation();
-                            log::info!("comment sidebar: {pressed}");
+                            crate::info!("comment sidebar: pick thread {}", ix);
                             select(&pressed, window, cx)
                         }
                     })

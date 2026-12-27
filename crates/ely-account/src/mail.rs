@@ -55,7 +55,7 @@ fn email_step(step: Step, window: &mut Window, cx: &mut App) -> AnyElement {
     let send: Run = {
         let address = address.clone();
         Rc::new(move |window, cx| {
-            log::info!("email step: send");
+            crate::info!("email step: send");
             on_send(&address, window, cx);
         })
     };

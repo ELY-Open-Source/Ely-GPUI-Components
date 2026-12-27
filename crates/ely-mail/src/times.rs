@@ -44,8 +44,8 @@ pub(super) fn named(name: &str, at: Timestamp, zone: &TimeZone) -> (String, Time
 pub(super) fn ahead(chosen: DateTime, zone: &TimeZone, now: Timestamp) -> Option<Timestamp> {
     let at = match chosen.to_zoned(zone.clone()) {
         Ok(at) => at.timestamp(),
-        Err(error) => {
-            log::error!("time dialog: {chosen} has no moment in its zone: {error}");
+        Err(_) => {
+            crate::error!("time dialog: {} has no moment in its zone", chosen);
             return None;
         }
     };
@@ -82,7 +82,7 @@ pub(super) fn pick_item(owner: &'static str, picking: &Entity<Picking>) -> MenuI
     MenuItem::new("Pick a time…")
         .icon(IconName::Calendar)
         .on_click(move |_, cx| {
-            log::info!("{owner}: pick a time");
+            crate::info!("{}: pick a time", owner);
             picking.update(cx, |picking, cx| {
                 picking.open = true;
                 cx.notify();
@@ -158,7 +158,7 @@ pub(super) fn time_dialog(
             .disabled(ahead.is_none())
             .on_click(move |_, window, cx| {
                 let at = ahead.expect("the action waits for a time ahead");
-                log::info!("time dialog {id:?}: {at}");
+                crate::info!("time dialog {:?}: {}", id, at);
                 close(window, cx);
                 if let Some(on_time) = &on_time {
                     on_time(at, window, cx);

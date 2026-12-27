@@ -236,7 +236,7 @@ impl RenderOnce for PaymentMethodForm {
         let ready = card.is_some() && !self.busy;
         let submit: Run = Rc::new(move |window, cx| {
             let card = card.as_ref().expect("Save rests until the card reads");
-            log::info!("payment method form: save {}", card.brand.name());
+            crate::info!("payment method form: save");
             on_submit(card, window, cx);
         });
         let enter = submit.clone();

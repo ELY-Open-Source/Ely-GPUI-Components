@@ -163,12 +163,16 @@ impl RenderOnce for MailList {
         }
         if cursor.read(cx).seen.as_ref() != Some(&self.selected) {
             cursor.update(cx, |cursor, _| {
-                for key in self
+                for (ix, _) in self
                     .selected
                     .iter()
-                    .filter(|key| !cursor.listed.contains(*key))
+                    .enumerate()
+                    .filter(|(_, key)| !cursor.listed.contains(*key))
                 {
-                    log::error!("mail list: no mail {key}; it is not selected");
+                    crate::error!(
+                        "mail list: selected mail {} is not listed; it is not selected",
+                        ix
+                    );
                 }
                 let echo = cursor.sent.take().as_ref() == Some(&self.selected);
                 if let Some(first) = self.selected.first().filter(|_| !echo) {
@@ -212,7 +216,7 @@ impl RenderOnce for MailList {
                     cursor.sent = Some(next.clone());
                     cx.notify();
                 });
-                log::info!("mail list {id:?}: {} selected", next.len());
+                crate::info!("mail list {:?}: {} selected", id, next.len());
                 if let Some(on_select) = &on_select {
                     on_select(&next, window, cx);
                 }

@@ -5,6 +5,7 @@ use ely_core::{
     buttons, data_display, feedback, forms, i18n, layout, lists, motion, overlays, primitives,
     theme, typography,
 };
+pub(crate) use ely_core::{error, info};
 use ely_media as media;
 
 mod call;

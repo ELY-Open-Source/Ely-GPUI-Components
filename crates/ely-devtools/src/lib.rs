@@ -7,6 +7,7 @@ use ely_core::{
     buttons, data_display, feedback, forms, i18n, layout, lists, navigation, primitives, tables,
     theme, typography,
 };
+pub(crate) use ely_core::{error, info};
 use ely_editor as editor;
 
 mod audit;

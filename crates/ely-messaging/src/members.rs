@@ -149,7 +149,10 @@ impl RenderOnce for MemberList {
         if let Some(selected) = &self.selected {
             let listed = self.members.iter().any(|member| member.key == *selected);
             if !listed {
-                log::error!("member list: no member {selected}; none selected");
+                crate::error!(
+                    "member list {}: the selected member is not listed; none selected",
+                    self.id
+                );
             }
         }
         let theme = cx.theme();
@@ -196,13 +199,13 @@ impl RenderOnce for MemberList {
             );
             (
                 Rc::new(move |key, window, cx| {
-                    log::info!("member list {id}: select {key}");
+                    crate::info!("member list {}: a member is selected", id);
                     if let Some(on_select) = &on_select {
                         on_select(key, window, cx);
                     }
                 }),
                 Rc::new(move |key, window, cx| {
-                    log::info!("member list {acted}: activate {key}");
+                    crate::info!("member list {}: a member is activated", acted);
                     if let Some(on_activate) = &on_activate {
                         on_activate(key, window, cx);
                     }

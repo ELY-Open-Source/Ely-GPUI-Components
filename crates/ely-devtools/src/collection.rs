@@ -94,8 +94,11 @@ fn placed(items: &mut Vec<Saved>, item: Saved, target: &str, at: DropAt) -> Resu
             (DropAt::Before, _) => items.insert(ix, item),
             (DropAt::After, _) => items.insert(ix + 1, item),
             (DropAt::Inside, Saved::Folder { items, .. }) => items.push(item),
-            (DropAt::Inside, Saved::Request { key, .. }) => {
-                log::error!("collection: {key} is a request, and nothing goes inside it");
+            (DropAt::Inside, Saved::Request { .. }) => {
+                crate::error!(
+                    "collection: item {} is a request, and nothing goes inside it",
+                    ix
+                );
                 return Err(item);
             }
         }
@@ -117,14 +120,17 @@ fn placed(items: &mut Vec<Saved>, item: Saved, target: &str, at: DropAt) -> Resu
 pub fn moved(items: &[Saved], key: &str, target: &str, at: DropAt) -> Option<Vec<Saved>> {
     let mut items = items.to_vec();
     let Some(item) = taken(&mut items, key) else {
-        log::error!("collection: no {key} to move");
+        crate::error!("collection: the item to move left the items");
         return None;
     };
-    if let Err(item) = placed(&mut items, item, target, at) {
-        log::error!("collection: no {target} to move {} beside", item.key());
+    if placed(&mut items, item, target, at).is_err() {
+        crate::error!(
+            "collection: no place {:?} the drop's target; nothing moves",
+            at
+        );
         return None;
     }
-    log::info!("collection: moved {key} {at:?} {target}");
+    crate::info!("collection: moved an item {:?} another", at);
     Some(items)
 }
 
@@ -213,7 +219,7 @@ impl RenderOnce for CollectionTree {
             .size_full();
         if let Some(on_open) = self.on_open {
             tree = tree.on_activate(move |key, window, cx| {
-                log::info!("collection tree: open {key}");
+                crate::info!("collection tree: a request opens");
                 on_open(key, window, cx)
             });
         }

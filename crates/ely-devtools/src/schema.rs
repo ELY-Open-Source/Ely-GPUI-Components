@@ -287,9 +287,10 @@ pub(crate) fn diagram(
 ) -> (Vec<Node>, Vec<Edge>) {
     let nodes = tables
         .iter()
-        .filter_map(|table| {
+        .enumerate()
+        .filter_map(|(ix, table)| {
             let Some((_, at)) = places.iter().find(|(name, _)| *name == table.name) else {
-                log::error!("ER diagram: no place for {}; left out", table.name);
+                crate::error!("ER diagram: no place for table {}; left out", ix);
                 return None;
             };
             let at = *at;

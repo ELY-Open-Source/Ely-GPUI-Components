@@ -148,7 +148,7 @@ impl RenderOnce for GraphQLExplorer {
         let mut schema = Tree::new((id.clone(), "schema"), nodes).size_full();
         if let Some(on_pick) = self.on_pick {
             schema = schema.on_activate(move |path, window, cx| {
-                log::info!("graphql explorer: pick {path}");
+                crate::info!("graphql explorer: picked a path of {} bytes", path.len());
                 on_pick(path, window, cx);
             });
         }
@@ -230,7 +230,7 @@ impl RenderOnce for GraphQLExplorer {
                                                 query.read(cx).text().to_string(),
                                                 variables.read(cx).text().to_string(),
                                             );
-                                            log::info!(
+                                            crate::info!(
                                                 "graphql explorer: run {} bytes",
                                                 query.len()
                                             );

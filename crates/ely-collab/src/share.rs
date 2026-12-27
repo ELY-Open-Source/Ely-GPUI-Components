@@ -27,6 +27,12 @@ pub enum Role {
     Edit,
 }
 
+crate::logged_enum!(Role {
+    View,
+    Comment,
+    Edit
+});
+
 const ROLES: [(Role, &str, &str); 3] = [
     (Role::View, "view", "Can view"),
     (Role::Comment, "comment", "Can comment"),
@@ -91,7 +97,7 @@ impl RenderOnce for PermissionSelect {
                 .into_iter()
                 .find(|(_, named, _)| *named == value.as_ref())
                 .expect("a listed role");
-            log::info!("permission: {role:?}");
+            crate::info!("permission: {:?}", role);
             on_change(role, window, cx)
         })
     }
@@ -208,7 +214,7 @@ impl RenderOnce for AccessList {
                                 .size(ControlSize::Sm)
                                 .tooltip("Remove access")
                                 .on_click(move |_, window, cx| {
-                                    log::info!("access list: remove {ix}");
+                                    crate::info!("access list: remove {}", ix);
                                     on_remove(ix, window, cx)
                                 })
                         }))
@@ -328,7 +334,7 @@ impl RenderOnce for InviteInput {
                             .icon(IconName::UserPlus)
                             .disabled(!ready(&self.emails))
                             .on_click(move |_, window, cx| {
-                                log::info!("invite: {count} people");
+                                crate::info!("invite: {} people", count);
                                 invite(window, cx)
                             }),
                     ),
@@ -422,7 +428,7 @@ impl RenderOnce for LinkAccess {
                         .on_change(move |value, window, cx| {
                             let next =
                                 (value.as_ref() == ANYONE).then_some(anyone.unwrap_or(Role::View));
-                            log::info!("link access: {next:?}");
+                            crate::info!("link access: {:?}", next);
                             open(next, window, cx)
                         }),
                     )

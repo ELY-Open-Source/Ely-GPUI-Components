@@ -97,9 +97,9 @@ impl RenderOnce for EnvironmentSelector {
             .find(|environment| environment.key == self.selected)
             .cloned();
         if chosen.is_none() {
-            log::error!(
-                "environment selector {id:?}: no environment {}; none chosen",
-                self.selected
+            crate::error!(
+                "environment selector {}: the environment is not listed; none chosen",
+                id
             );
         }
         let shown = window.use_keyed_state((id.clone(), "shown"), cx, |_, _| Vec::<Secret>::new());
@@ -175,7 +175,7 @@ impl RenderOnce for EnvironmentSelector {
                 .label(i18n::text(cx, "devtools.environment", &[]))
                 .selected(self.selected.clone())
                 .on_change(move |key, window, cx| {
-                    log::info!("environment selector: {key}");
+                    crate::info!("environment selector: another environment is picked");
                     on_change(key, window, cx);
                 }),
             )

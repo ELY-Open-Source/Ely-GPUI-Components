@@ -160,7 +160,7 @@ impl RenderOnce for SuggestionChips {
                         .variant(ButtonVariant::Secondary)
                         .icon(icon)
                         .on_click(move |_, window, cx| {
-                            log::info!("starters: picked {ix}");
+                            crate::info!("starters: picked {}", ix);
                             pick(ix, window, cx)
                         })
                 }),
@@ -232,7 +232,7 @@ impl RenderOnce for FollowUpSuggestions {
                                 window.prevent_default()
                             })
                             .on_click(move |_, window, cx| {
-                                log::info!("follow-ups: picked {ix}");
+                                crate::info!("follow-ups: picked {}", ix);
                                 pick(ix, window, cx)
                             })
                             .child(
@@ -310,7 +310,7 @@ impl RenderOnce for CapabilityCards {
                                 window.prevent_default()
                             })
                             .on_click(move |_, window, cx| {
-                                log::info!("capabilities: picked {ix}");
+                                crate::info!("capabilities: picked {}", ix);
                                 pick(ix, window, cx)
                             })
                             .child(

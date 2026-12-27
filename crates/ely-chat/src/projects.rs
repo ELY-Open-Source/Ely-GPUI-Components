@@ -77,7 +77,7 @@ impl RenderOnce for ProjectList {
             .flex()
             .flex_col()
             .gap_0p5()
-            .children(self.projects.into_iter().map(|project| {
+            .children(self.projects.into_iter().enumerate().map(|(ix, project)| {
                 let active = self.active.as_ref() == Some(&project.key);
                 let select = self.on_select.clone();
                 let key = project.key.clone();
@@ -105,7 +105,7 @@ impl RenderOnce for ProjectList {
                                 window.prevent_default()
                             })
                             .on_click(move |_, window, cx| {
-                                log::info!("projects: open {key}");
+                                crate::info!("projects: open {}", ix);
                                 select(&key, window, cx)
                             })
                     })
@@ -255,7 +255,7 @@ impl RenderOnce for ProjectKnowledgePanel {
                                         .tooltip("Remove")
                                         .on_click(
                                             move |_, window, cx| {
-                                                log::info!("project knowledge: remove {ix}");
+                                                crate::info!("project knowledge: remove {}", ix);
                                                 remove(ix, window, cx)
                                             },
                                         )
@@ -351,6 +351,11 @@ impl RenderOnce for SharedConversationView {
 
 const FORMATS: [(&str, &str); 3] = [("markdown", "Markdown"), ("pdf", "PDF"), ("json", "JSON")];
 
+/// Where `format` stands among [`FORMATS`].
+fn place(format: &str) -> Option<usize> {
+    FORMATS.iter().position(|(value, _)| *value == format)
+}
+
 /// Saves a conversation to a file: the format, whether its thinking goes with it, then export or cancel. Render it while open.
 ///
 /// ```
@@ -423,7 +428,7 @@ impl RenderOnce for ConversationExport {
                     )
                     .selected(self.format)
                     .on_change(move |next, window, cx| {
-                        log::info!("export: format {next}");
+                        crate::info!("export: format {:?}", place(next));
                         pick(next, window, cx)
                     }),
                 )
@@ -442,7 +447,7 @@ impl RenderOnce for ConversationExport {
             Button::new(done, "Export")
                 .variant(ButtonVariant::Primary)
                 .on_click(move |_, window, cx| {
-                    log::info!("export: {format}");
+                    crate::info!("export: format {:?} asked", place(&format));
                     export(window, cx);
                     close(window, cx)
                 })

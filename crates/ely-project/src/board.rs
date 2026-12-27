@@ -199,7 +199,7 @@ impl RenderOnce for KanbanBoard {
             .as_ref()
             .is_some_and(|held| !cx.has_active_drag() || !places.contains_key(&held.key));
         if stale {
-            log::debug!("board {id:?}: the held card let go");
+            crate::debug!("board {:?}: the held card let go", id);
             hold.update(cx, |hold, _| *hold = None);
         }
         let held = hold.read(cx).clone();
@@ -297,7 +297,7 @@ impl RenderOnce for KanbanBoard {
                     .focus_ring(cx)
                     .cursor_grab()
                     .on_click(move |_, window, cx| {
-                        log::info!("board: open {open_key}");
+                        crate::info!("board: open card {} of column {}", from.1, from.0);
                         if let Some(opens) = &opens {
                             opens(&open_key, window, cx);
                         }
@@ -313,7 +313,13 @@ impl RenderOnce for KanbanBoard {
                             return;
                         };
                         cx.stop_propagation();
-                        log::info!("board: {row_key} to {} at {index}", keys[column]);
+                        crate::info!(
+                            "board: card {} of column {} to column {} at {}",
+                            from.1,
+                            from.0,
+                            column,
+                            index
+                        );
                         if let Some(moves) = &moves {
                             moves(&row_key, &keys[column], index, window, cx);
                         }
@@ -325,7 +331,7 @@ impl RenderOnce for KanbanBoard {
                         },
                         move |drag_card, offset, _, cx| {
                             let origin = grab_measures.read(cx).cards[&drag_card.key].origin;
-                            log::info!("board: {} lifted", drag_card.key);
+                            crate::info!("board: card {} of column {} lifted", from.1, from.0);
                             drag.update(cx, |hold, cx| {
                                 *hold = Some(Hold {
                                     key: drag_card.key.clone(),
@@ -485,32 +491,32 @@ impl RenderOnce for KanbanBoard {
                 .get(&held.column)
                 .map(|order| order.iter().filter(|key| **key != held.key).count());
             let (Some(origin), Some(room)) = (origins.get(&held.key), room) else {
-                log::error!(
-                    "board: {} or column {} left the board; the drop is dropped",
-                    held.key,
-                    held.column
+                crate::error!(
+                    "board: the held card or its column left the board; the drop is dropped"
                 );
                 return;
             };
             if held.index > room {
-                log::error!(
-                    "board: {} at {} past {} in {}; the drop is dropped",
-                    held.key,
+                crate::error!(
+                    "board: a drop at {} past {} in its column; it is dropped",
                     held.index,
-                    room,
-                    held.column
+                    room
                 );
                 return;
             }
             if *origin == (held.column.clone(), held.index) {
-                log::info!("board: {} dropped where it was", held.key);
+                crate::info!("board: card {} dropped where it was", held.index);
                 return;
             }
-            log::info!(
-                "board: {} dropped in {} at {}",
-                held.key,
-                held.column,
-                held.index
+            crate::info!(
+                "board: card {} dropped at {} of {} column",
+                origin.1,
+                held.index,
+                if origin.0 == held.column {
+                    "its"
+                } else {
+                    "another"
+                }
             );
             if let Some(on_move) = &on_move {
                 on_move(&held.key, &held.column, held.index, window, cx);

@@ -30,6 +30,12 @@ pub enum EditMode {
     Viewing,
 }
 
+crate::logged_enum!(EditMode {
+    Editing,
+    Suggesting,
+    Viewing
+});
+
 const MODES: [(EditMode, &str, &str, IconName); 3] = [
     (EditMode::Editing, "editing", "Editing", IconName::Pencil),
     (
@@ -90,7 +96,7 @@ impl RenderOnce for SuggestionMode {
                     .into_iter()
                     .find(|(_, named, ..)| *named == value.as_ref())
                     .expect("a listed mode");
-                log::info!("suggestion mode: {mode:?}");
+                crate::info!("suggestion mode: {:?}", mode);
                 on_change(mode, window, cx)
             })
     }
@@ -119,6 +125,8 @@ pub enum Decision {
     /// Drop every suggestion.
     RejectAll,
 }
+
+crate::logged_enum!(Decision { Accept(ix), Reject(ix), AcceptAll, RejectAll });
 
 /// The text with every suggestion shown in place: what each removes kept and marked, what it adds after it, by suggestion.
 pub(crate) fn tracked(
@@ -182,11 +190,15 @@ pub fn accept(
     ix: usize,
 ) -> Option<(String, Vec<Suggestion>)> {
     let Some(taken) = suggestions.get(ix) else {
-        log::error!("track changes: no suggestion {ix} of {}", suggestions.len());
+        crate::error!(
+            "track changes: no suggestion {} of {}",
+            ix,
+            suggestions.len()
+        );
         return None;
     };
     if base.get(taken.range.clone()).is_none() {
-        log::error!(
+        crate::error!(
             "track changes: suggestion {:?} lies outside the text",
             taken.range
         );
@@ -264,7 +276,7 @@ impl TrackChanges {
             .filter(|(_, suggestion)| {
                 let inside = base.get(suggestion.range.clone()).is_some();
                 if !inside {
-                    log::error!(
+                    crate::error!(
                         "track changes: {:?} lies outside the text; left out",
                         suggestion.range
                     );
@@ -339,7 +351,7 @@ impl RenderOnce for TrackChanges {
         let decide = |decision: Decision| {
             let on_decide = self.on_decide.clone();
             move |_: &gpui::ClickEvent, window: &mut Window, cx: &mut App| {
-                log::info!("track changes: {decision:?}");
+                crate::info!("track changes: {:?}", decision);
                 if let Some(on_decide) = &on_decide {
                     on_decide(decision, window, cx);
                 }

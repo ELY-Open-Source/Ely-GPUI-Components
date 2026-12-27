@@ -174,7 +174,7 @@ impl RenderOnce for StatusSelect {
             .size(self.size)
             .on_change(move |key: &SharedString, window, cx| {
                 let status = Status::of_key(key);
-                log::info!("status select {id:?}: {}", status.key());
+                crate::info!("status select {:?}: {}", id, status.key());
                 if let Some(on_change) = &on_change {
                     on_change(status, window, cx);
                 }
@@ -244,8 +244,8 @@ impl RenderOnce for AssigneePicker {
         if let Some(key) = &self.assignee {
             let known = self.people.iter().any(|person| person.key == *key);
             if !known {
-                log::error!(
-                    "assignee picker {:?}: no person {key}; nobody shown",
+                crate::error!(
+                    "assignee picker {}: the assignee is not listed; nobody shown",
                     self.id
                 );
             }
@@ -262,11 +262,9 @@ impl RenderOnce for AssigneePicker {
             .selected(self.assignee.unwrap_or_default())
             .size(self.size)
             .on_change(move |key: &SharedString, window, cx| {
-                let person = people.iter().find(|person| person.key == *key);
-                log::info!(
-                    "assignee picker {id:?}: {}",
-                    person.map_or("no one", |person| person.name.as_ref())
-                );
+                let at = people.iter().position(|person| person.key == *key);
+                crate::info!("assignee picker {}: person {:?}", id, at);
+                let person = at.map(|ix| &people[ix]);
                 if let Some(on_change) = &on_change {
                     on_change(person, window, cx);
                 }

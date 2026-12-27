@@ -282,13 +282,16 @@ impl RenderOnce for ChannelList {
                 .flat_map(|(_, rows)| rows)
                 .any(|(key, _)| key == open);
             if !listed {
-                log::error!("channel list: no chat {open}; none open");
+                crate::error!(
+                    "channel list {}: the open chat is not listed; none open",
+                    self.id
+                );
             }
         }
         let open: OnValue = {
             let (id, on_open) = (self.id.clone(), self.on_open.clone());
             Rc::new(move |key, window, cx| {
-                log::info!("channel list {id:?}: open {key}");
+                crate::info!("channel list {}: a chat opens", id);
                 if let Some(on_open) = &on_open {
                     on_open(key, window, cx);
                 }

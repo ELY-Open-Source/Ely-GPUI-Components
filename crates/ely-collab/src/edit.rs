@@ -44,7 +44,7 @@ pub(crate) fn menu(
         MenuItem::new(i18n::text(cx, "comments.copy", &[]))
             .icon(IconName::Copy)
             .on_click(move |_, cx| {
-                log::info!("comment: copied {ix}");
+                crate::info!("comment: copied {}", ix);
                 cx.write_to_clipboard(ClipboardItem::new_string(copied.to_string()));
             }),
     );
@@ -58,7 +58,7 @@ pub(crate) fn menu(
             MenuItem::new(i18n::text(cx, label, &[]))
                 .icon(IconName::Trash2)
                 .on_click(move |window, cx| {
-                    log::info!("comment: delete {ix}");
+                    crate::info!("comment: delete {}", ix);
                     delete(ix, window, cx)
                 }),
         );
@@ -76,7 +76,7 @@ fn begin(open: &Entity<Open>, ix: usize, body: &SharedString, window: &mut Windo
     let all = field.read(cx).text().len();
     field.update(cx, |input, cx| input.select(0..all, cx));
     window.focus(&field.read(cx).focus().clone(), cx);
-    log::info!("comment: editing {ix}");
+    crate::info!("comment: editing {}", ix);
     open.update(cx, |open, cx| {
         *open = Some((ix, field));
         cx.notify();
@@ -110,7 +110,7 @@ pub(crate) fn field(
         .on_key_down(move |event, _, cx| {
             if event.keystroke.key == "escape" {
                 cx.stop_propagation();
-                log::info!("comment: edit cancelled");
+                crate::info!("comment: edit cancelled");
                 close(&escape, cx);
             }
         })
@@ -126,7 +126,7 @@ pub(crate) fn field(
                         .size(ControlSize::Sm)
                         .on_click(move |_, _, cx| {
                             cx.stop_propagation();
-                            log::info!("comment: edit cancelled");
+                            crate::info!("comment: edit cancelled");
                             close(&cancel, cx);
                         }),
                 )
@@ -143,9 +143,9 @@ pub(crate) fn field(
                                     let text = SharedString::from(kept.read(cx).text().to_string());
                                     close(&save, cx);
                                     if text == body {
-                                        log::info!("comment: edit unchanged");
+                                        crate::info!("comment: edit unchanged");
                                     } else {
-                                        log::info!("comment: edited {ix}");
+                                        crate::info!("comment: edited {}", ix);
                                         on_edit(ix, &text, window, cx);
                                     }
                                 }),

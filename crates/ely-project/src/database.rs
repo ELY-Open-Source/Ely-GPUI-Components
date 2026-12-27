@@ -182,7 +182,7 @@ impl RenderOnce for DatabaseView {
                 let (id, layout) = (id.clone(), layout.clone());
                 move |key: &SharedString, _, cx| {
                     let next = DatabaseLayout::of_key(key);
-                    log::info!("database view {id:?}: {}", next.key());
+                    crate::info!("database view {:?}: {}", id, next.key());
                     layout.update(cx, |layout, cx| {
                         layout.value = next;
                         cx.notify();
@@ -270,17 +270,17 @@ impl RenderOnce for DatabaseView {
                 }))
                 .into_any_element(),
             DatabaseLayout::Calendar => {
-                let shown = |task: &&Task| match task.due {
+                let shown = |(ix, task): &(usize, &Task)| match task.due {
                     Some(due) if !within(due) => {
-                        log::error!(
-                            "database view: {} is due past the calendar's days",
-                            task.key
-                        );
+                        crate::error!("database view: task {} is due past the calendar's days", ix);
                         false
                     }
                     due => due.is_some(),
                 };
-                let due: Vec<&Task> = self.tasks.iter().filter(shown).collect();
+                let due: Vec<&Task> = (self.tasks.iter().enumerate())
+                    .filter(shown)
+                    .map(|(_, task)| task)
+                    .collect();
                 let month = due
                     .iter()
                     .filter_map(|task| task.due)
@@ -310,8 +310,9 @@ impl RenderOnce for DatabaseView {
                     .collect();
                 let backward = both.len() - dated.len();
                 if backward > 0 {
-                    log::error!(
-                        "database view: {backward} tasks are due before they start; left out"
+                    crate::error!(
+                        "database view: {} tasks are due before they start; left out",
+                        backward
                     );
                 }
                 let first = dated

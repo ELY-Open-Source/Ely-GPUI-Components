@@ -171,7 +171,10 @@ impl RenderOnce for ResponseViewer {
         )
         .panel(panel)
         .on_change(move |next, _, cx| {
-            log::info!("response viewer: {next}");
+            crate::info!(
+                "response viewer: shows headers {}",
+                next.as_ref() == "headers"
+            );
             tab.update(cx, |tab, cx| {
                 *tab = next.clone();
                 cx.notify();

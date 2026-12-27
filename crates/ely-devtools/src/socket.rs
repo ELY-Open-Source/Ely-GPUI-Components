@@ -178,7 +178,7 @@ impl RenderOnce for WebSocketConsole {
         let ready = open && !draft.read(cx).text().trim().is_empty();
         let send = Rc::new(move |window: &mut Window, cx: &mut App| {
             let text = draft.read(cx).text().trim().to_string();
-            log::info!("websocket console: send {} bytes", text.len());
+            crate::info!("websocket console: send {} bytes", text.len());
             draft.update(cx, |draft, cx| draft.set_text(String::new(), cx));
             on_send(text.into(), window, cx);
         });
@@ -220,7 +220,7 @@ impl RenderOnce for WebSocketConsole {
                         .variant(ButtonVariant::Secondary)
                         .disabled(self.state == SocketState::Opening)
                         .on_click(move |_, window, cx| {
-                            log::info!("websocket console: connect or disconnect");
+                            crate::info!("websocket console: connect or disconnect");
                             on_toggle(window, cx);
                         })
                     })),

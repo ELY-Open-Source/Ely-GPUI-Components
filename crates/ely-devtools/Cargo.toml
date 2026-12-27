@@ -21,7 +21,6 @@ ely-editor.workspace = true
 ely-chat.workspace = true
 gpui.workspace = true
 jiff.workspace = true
-log.workspace = true
 regex.workspace = true
 serde_json.workspace = true
 

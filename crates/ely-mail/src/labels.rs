@@ -131,12 +131,13 @@ impl LabelPicker {
 
 impl RenderOnce for LabelPicker {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        for key in &self.selected {
+        for (ix, key) in self.selected.iter().enumerate() {
             let known = self.labels.iter().any(|label| label.key == *key);
             if !known {
-                log::error!(
-                    "label picker {:?}: no label {key}; it is not ticked",
-                    self.id
+                crate::error!(
+                    "label picker {}: selected label {} is not listed; it is not ticked",
+                    self.id,
+                    ix
                 );
             }
         }
@@ -187,7 +188,11 @@ impl RenderOnce for LabelPicker {
             let name = SharedString::from(query.clone());
             Rc::new(move |ix, window, cx| {
                 let Some(key) = keys.get(ix) else {
-                    log::info!("label picker {id:?}: create {name}");
+                    crate::info!(
+                        "label picker {}: create a label of {} bytes",
+                        id,
+                        name.len()
+                    );
                     search.update(cx, |input, cx| input.set_text(String::new(), cx));
                     if let Some(on_create) = &on_create {
                         on_create(&name, window, cx);
@@ -195,8 +200,11 @@ impl RenderOnce for LabelPicker {
                     return;
                 };
                 let on = selected.contains(key);
-                log::info!(
-                    "label picker {id:?}: {key} {}",
+                crate::info!(
+                    "label picker {}: {} of {} shown goes {}",
+                    id,
+                    ix,
+                    keys.len(),
                     if on { "off" } else { "on" }
                 );
                 let next: Vec<SharedString> = all

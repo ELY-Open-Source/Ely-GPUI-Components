@@ -73,15 +73,16 @@ impl RenderOnce for MessageList {
                 let owner = cx.entity().downgrade();
                 list.set_scroll_handler(move |event, _, cx| {
                     let away = event.is_scrolled;
-                    if let Err(error) = owner.update(cx, |feed, cx| {
+                    let told = owner.update(cx, |feed, cx| {
                         if feed.away != away {
-                            log::info!("message list: away {away}");
+                            crate::info!("message list: away {}", away);
                             feed.away = away;
                             feed.fresh = 0;
                             cx.notify();
                         }
-                    }) {
-                        log::error!("message list: its place is gone: {error:#}");
+                    });
+                    if told.is_err() {
+                        crate::error!("message list: its place is gone");
                     }
                 });
                 Feed {
@@ -128,7 +129,7 @@ impl RenderOnce for MessageList {
                         let feed = settled.read(cx);
                         let held = feed.list.logical_scroll_top().item_ix >= feed.list.item_count();
                         if feed.away && held {
-                            log::info!("message list: back at the newest");
+                            crate::info!("message list: back at the newest");
                             settled.update(cx, |feed, cx| {
                                 feed.away = false;
                                 feed.fresh = 0;
@@ -158,7 +159,7 @@ impl RenderOnce for MessageList {
                             fresh,
                             move |_, cx| {
                                 down.update(cx, |feed, cx| {
-                                    log::info!("message list: back to the newest");
+                                    crate::info!("message list: back to the newest");
                                     let end = feed.list.item_count();
                                     feed.list.scroll_to(ListOffset {
                                         item_ix: end,

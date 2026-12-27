@@ -4,6 +4,7 @@
 use ely_core::{
     buttons, data_display, feedback, forms, i18n, layout, menus, primitives, theme, typography,
 };
+pub(crate) use ely_core::{error, info};
 
 mod billing;
 mod factor;

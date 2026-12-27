@@ -38,7 +38,10 @@ pub fn toggled(reactions: &[Reaction], emoji: &str) -> Vec<Reaction> {
     {
         Some(ix) if next[ix].mine => {
             if next[ix].count == 0 {
-                log::error!("reactions: {emoji} counts none yet is yours; it comes off");
+                crate::error!(
+                    "reactions: reaction {} counts none yet is yours; it comes off",
+                    ix
+                );
             }
             next[ix].count = next[ix].count.saturating_sub(1);
             next[ix].mine = false;
@@ -174,7 +177,7 @@ impl RenderOnce for Reactions {
             .flex_wrap()
             .items_center()
             .gap_1()
-            .children(self.reactions.iter().map(|reaction| {
+            .children(self.reactions.iter().enumerate().map(|(ix, reaction)| {
                 let toggle = self.on_toggle.clone();
                 let emoji = reaction.emoji.clone();
                 div()
@@ -202,7 +205,7 @@ impl RenderOnce for Reactions {
                     .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
                     .when_some(toggle, |chip, toggle| {
                         chip.on_click(move |_, window, cx| {
-                            log::info!("reactions: toggle {emoji}");
+                            crate::info!("reactions: toggle {}", ix);
                             toggle(&emoji, window, cx)
                         })
                     })

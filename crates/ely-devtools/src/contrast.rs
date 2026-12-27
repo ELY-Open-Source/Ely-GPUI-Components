@@ -83,7 +83,7 @@ impl RenderOnce for ColorContrastChecker {
                         "Text",
                         text,
                         Rc::new(move |color, window, cx| {
-                            log::info!("color contrast checker: text");
+                            crate::info!("color contrast checker: text");
                             fore(color, background, window, cx);
                         }),
                     ))
@@ -91,7 +91,7 @@ impl RenderOnce for ColorContrastChecker {
                         "Background",
                         background,
                         Rc::new(move |color, window, cx| {
-                            log::info!("color contrast checker: background");
+                            crate::info!("color contrast checker: background");
                             back(text, color, window, cx);
                         }),
                     )),

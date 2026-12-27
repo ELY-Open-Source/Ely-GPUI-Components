@@ -166,15 +166,15 @@ impl RenderOnce for UserProfileCard {
                 )
                 .child(line(format!("{time} local time").into()))
         });
-        let name = self.name.clone();
+        let card = self.id.clone();
         let message = self.on_message.map(|run| {
-            let name = name.clone();
+            let card = card.clone();
             Button::new((self.id.clone(), "message"), "Message")
                 .icon(IconName::MessageSquare)
                 .variant(ButtonVariant::Primary)
                 .size(ControlSize::Sm)
                 .on_click(move |_, window, cx| {
-                    log::info!("profile card {name}: message");
+                    crate::info!("profile card {}: message", card);
                     run(window, cx)
                 })
         });
@@ -184,7 +184,7 @@ impl RenderOnce for UserProfileCard {
                 .size(ControlSize::Sm)
                 .tooltip("Call")
                 .on_click(move |_, window, cx| {
-                    log::info!("profile card {name}: call");
+                    crate::info!("profile card {}: call", card);
                     run(window, cx)
                 })
         });

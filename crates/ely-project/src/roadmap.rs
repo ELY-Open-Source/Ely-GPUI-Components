@@ -123,11 +123,8 @@ impl RenderOnce for Roadmap {
                     .expect("days of the roadmap")
                     .get_days(),
             ),
-            Err(error) => {
-                log::error!(
-                    "roadmap {:?}: its months run past jiff's last day: {error}",
-                    self.id
-                );
+            Err(_) => {
+                crate::error!("roadmap {}: its months run past jiff's last day", self.id);
                 let days = Date::MAX.since(self.first).expect("days of the roadmap");
                 (Date::MAX, days.get_days() + 1)
             }

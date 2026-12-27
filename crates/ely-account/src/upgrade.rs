@@ -80,7 +80,7 @@ impl RenderOnce for UpgradePrompt {
                 Button::new((id.clone(), "upgrade"), "Upgrade")
                     .variant(ButtonVariant::Primary)
                     .on_click(move |_, window, cx| {
-                        log::info!("upgrade prompt: upgrade");
+                        crate::info!("upgrade prompt: upgrade");
                         upgrade(window, cx);
                     }),
             )

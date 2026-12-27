@@ -1649,7 +1649,6 @@ dependencies = [
  "ely-core",
  "gpui",
  "jiff",
- "log",
 ]
 
 [[package]]
@@ -1705,7 +1704,6 @@ dependencies = [
  "ely-editor",
  "gpui",
  "jiff",
- "log",
  "smallvec",
  "unicode-segmentation",
  "web-time",
@@ -1719,7 +1717,6 @@ dependencies = [
  "ely-documents",
  "gpui",
  "jiff",
- "log",
  "similar",
  "smallvec",
 ]
@@ -1805,7 +1802,6 @@ dependencies = [
  "ely-editor",
  "gpui",
  "jiff",
- "log",
  "regex",
  "serde_json",
 ]
@@ -1987,7 +1983,6 @@ dependencies = [
  "ely-core",
  "gpui",
  "jiff",
- "log",
  "smallvec",
 ]
 
@@ -2025,7 +2020,6 @@ dependencies = [
  "ely-media",
  "gpui",
  "jiff",
- "log",
  "smallvec",
  "web-time",
 ]
@@ -2068,7 +2062,6 @@ dependencies = [
  "ely-mail",
  "gpui",
  "jiff",
- "log",
  "web-time",
 ]
 

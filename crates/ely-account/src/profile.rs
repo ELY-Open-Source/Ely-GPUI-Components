@@ -270,7 +270,7 @@ impl RenderOnce for ProfileEditor {
             Fields::filled(&profile, window, cx)
         });
         if fields.read(cx).seed != profile {
-            log::info!("profile editor: filled from the owner's profile");
+            crate::info!("profile editor: filled from the owner's profile");
             let fresh = Fields::filled(&profile, window, cx);
             fields.update(cx, |fields, _| *fields = fresh);
         }
@@ -298,7 +298,7 @@ impl RenderOnce for ProfileEditor {
             .gap_5()
             .child(
                 AvatarUpload::new((id.clone(), "picture"), avatar).on_change(move |path, _, cx| {
-                    log::info!("profile editor: a new picture");
+                    crate::info!("profile editor: a new picture");
                     pictured.update(cx, |fields, cx| {
                         fields.picture = Some(path);
                         cx.notify();
@@ -354,7 +354,7 @@ impl RenderOnce for ProfileEditor {
                             .variant(ButtonVariant::Ghost)
                             .disabled(!changed)
                             .on_click(move |_, window, cx| {
-                                log::info!("profile editor: discard");
+                                crate::info!("profile editor: discard");
                                 let fresh = Fields::filled(&seed, window, cx);
                                 discarded.update(cx, |fields, cx| {
                                     *fields = fresh;
@@ -367,7 +367,7 @@ impl RenderOnce for ProfileEditor {
                             .variant(ButtonVariant::Primary)
                             .disabled(!ready)
                             .on_click(move |_, window, cx| {
-                                log::info!("profile editor: save");
+                                crate::info!("profile editor: save");
                                 on_save(&edited, window, cx);
                             }),
                     ),

@@ -148,7 +148,7 @@ impl RenderOnce for GifPicker {
                             return;
                         }
                         search.words = query.clone();
-                        log::info!("gif picker: search {query:?}");
+                        crate::info!("gif picker: search of {} bytes", query.len());
                         if let Some(on_query) = search.on_query.clone() {
                             on_query(&query, window, cx);
                         }
@@ -194,7 +194,7 @@ impl RenderOnce for GifPicker {
                 .flex()
                 .flex_wrap()
                 .gap_1()
-                .children(self.categories.iter().map(|category| {
+                .children(self.categories.iter().enumerate().map(|(ix, category)| {
                     let (field, words) = (input.clone(), category.clone());
                     Button::new(
                         (self.id.clone(), format!("category-{category}")),
@@ -203,7 +203,7 @@ impl RenderOnce for GifPicker {
                     .variant(ButtonVariant::Subtle)
                     .size(ControlSize::Sm)
                     .on_click(move |_, _, cx| {
-                        log::info!("gif picker: category {words}");
+                        crate::info!("gif picker: category {}", ix);
                         let words = words.clone();
                         field.update(cx, |input, cx| input.set_text(words.to_string(), cx));
                     })
@@ -225,7 +225,8 @@ impl RenderOnce for GifPicker {
             Gifs::Found(found) => found
                 .into_iter()
                 .zip(focuses)
-                .map(|(gif, focus)| {
+                .enumerate()
+                .map(|(ix, (gif, focus))| {
                     let (key, on_pick, owner) =
                         (gif.key.clone(), self.on_pick.clone(), self.id.clone());
                     let (shown, revealed, scroll) =
@@ -240,7 +241,7 @@ impl RenderOnce for GifPicker {
                                     revealed
                                         .update(cx, |revealed, _| *revealed = Some(shown.clone()));
                                     if bring_into_view(&scroll, bounds, Axis::Vertical) {
-                                        log::info!("gif picker: {shown} scrolled into view");
+                                        crate::info!("gif picker: gif {} scrolled into view", ix);
                                         window.request_animation_frame();
                                     }
                                 } else if !focused && held {
@@ -271,7 +272,7 @@ impl RenderOnce for GifPicker {
                         .tooltip(Tooltip::text(gif.title.clone()))
                         .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
                         .on_click(move |_, window, cx| {
-                            log::info!("gif picker {owner}: {key}");
+                            crate::info!("gif picker {}: picked gif {}", owner, ix);
                             if let Some(on_pick) = &on_pick {
                                 on_pick(&key, window, cx);
                             }

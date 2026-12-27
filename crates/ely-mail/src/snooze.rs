@@ -85,7 +85,7 @@ impl RenderOnce for SnoozePicker {
             .fold(Menu::new(), |menu, (name, at)| {
                 let on_snooze = self.on_snooze.clone();
                 menu.item(MenuItem::new(name).on_click(move |window, cx| {
-                    log::info!("snooze picker: until {at}");
+                    crate::info!("snooze picker: until {}", at);
                     if let Some(on_snooze) = &on_snooze {
                         on_snooze(at, window, cx);
                     }

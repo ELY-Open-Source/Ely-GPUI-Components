@@ -96,7 +96,7 @@ impl RenderOnce for SignatureEditor {
                         if words == signed.seed {
                             return;
                         }
-                        log::info!("signature editor: {} characters", words.len());
+                        crate::info!("signature editor: {} bytes", words.len());
                         signed.sent = Some(words.clone());
                         if let Some(on_change) = signed.on_change.clone() {
                             on_change(&words, window, cx);
@@ -122,7 +122,7 @@ impl RenderOnce for SignatureEditor {
             if signed.sent.as_ref() == Some(&given) {
                 return;
             }
-            log::info!("signature editor: started over");
+            crate::info!("signature editor: started over");
             signed
                 .input
                 .update(cx, |input, cx| input.set_text(given.to_string(), cx));

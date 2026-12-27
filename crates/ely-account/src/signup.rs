@@ -122,7 +122,7 @@ impl RenderOnce for SignupForm {
             && !self.busy;
         let on_submit = self.on_submit;
         let submit: Run = Rc::new(move |window, cx| {
-            log::info!("sign-up form: create account");
+            crate::info!("sign-up form: create account");
             on_submit(&signup, window, cx);
         });
         let enter = submit.clone();

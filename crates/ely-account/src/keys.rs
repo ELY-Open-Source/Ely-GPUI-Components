@@ -99,7 +99,10 @@ impl RenderOnce for ApiKeyManager {
         let ready = !named.is_empty();
         let clear = name.clone();
         let create: Run = Rc::new(move |window, cx| {
-            log::info!("api key manager: create {named}");
+            crate::info!(
+                "api key manager: create a key, name of {} bytes",
+                named.len()
+            );
             on_create(&named, window, cx);
             clear.update(cx, |field, cx| field.set_text("", cx));
         });
@@ -188,7 +191,7 @@ impl RenderOnce for ApiKeyManager {
                         )
                         .size(ControlSize::Sm)
                         .on_confirm(move |window, cx| {
-                            log::info!("api key manager: revoke {key}");
+                            crate::info!("api key manager: revoke key {}", ix);
                             revoke(&key, window, cx);
                         }),
                     ),
