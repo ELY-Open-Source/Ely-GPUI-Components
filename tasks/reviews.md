@@ -848,3 +848,8 @@ Issue #80 (scarletkc). Reviewed as the working tree over `d1f40b8b`, by the patc
 - Round 1, `d5a708de..76436f99`: the log lines, their indices, the behavior besides logs and the three `logged_enum!` lists PASS. FAIL: the task line said a list's line carries its id where it has one; the container list, the query history and the connection manager have an id and do not log it. Noted, older than the batch: the query history and the connection manager log a run or an open with no handler set.
 - After it: the task line says which lists log no id. The noted lines stay as they were.
 - Round 2, `76436f99..c486f6c3`: PASS.
+
+## T96f, 2026-12-27
+
+- Round 1, `7d771cd4..a97b9587`: the indices, the behavior besides logs and the nine `logged_enum!` lists PASS. FAIL: `SyntaxThemePicker` logged the name of a theme the host gives, a `&'static str` in a public field; `ely-desktop` and `ely-terminal` import `debug` where wasm leaves no use of it, which the web lint refuses; `ely-gpui-component` had no ban, though the task line said every library crate holds it. Noted, older than the batch: the order entry logs an order with no `on_submit` set.
+- After it: the picker logs the theme's index; the two imports are off wasm, and the gate's web lint, which failed on them, passes; the root has the ban, a call to `emit` from `src/lib.rs` was refused by it, and the gallery has a `clippy.toml` of its own with no ban. The noted line stays as it was.

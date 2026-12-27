@@ -1,7 +1,9 @@
 //! Desktop: the tray icon, the Dock badge and Omarchy's theme.
 #![deny(missing_docs)]
 
-pub(crate) use ely_core::{debug, error, info, warn};
+#[cfg(not(target_family = "wasm"))]
+pub(crate) use ely_core::debug;
+pub(crate) use ely_core::{error, info, warn};
 use ely_core::{forms, theme};
 use ely_devtools as devtools;
 
