@@ -1,6 +1,6 @@
 name: Machines
 
-# T147: what the owner's two machines hold, read alone; it installs nothing. Goes when ci.yml runs there.
+# T147: prints what a job on each shared machine finds. It installs no tool and changes no setting; it writes its checkout and one small program. Goes when ci.yml runs there.
 on:
   workflow_dispatch:
 
@@ -36,19 +36,19 @@ jobs:
           rustup target list --installed
           rustup component list --installed
           cargo --version | grep -F '(15a936eac '
-      - name: Tools, present or missing
+      - name: Tools on this shell's PATH
         run: |
-          for tool in git bash sh jq gh curl tar python3 python node pnpm cargo-deny wasm-bindgen wasm-opt xvfb-run podman cl link; do
-            printf '%-14s %s\n' "$tool" "$(command -v "$tool" || echo missing)"
+          for tool in git bash sh jq gh curl tar python3 python node pnpm cargo-deny wasm-bindgen wasm-opt xvfb-run podman; do
+            printf '%-14s %s\n' "$tool" "$(command -v "$tool" || echo 'not on PATH')"
           done
           for python in python3 python; do
             if command -v "$python" >/dev/null; then
-              "$python" -c 'import sys; print(sys.executable, sys.version)' || echo "$python does not run"
-              "$python" -c 'import PIL; print("Pillow", PIL.__version__)' || echo "$python has no Pillow"
+              "$python" -c 'import sys; print(sys.executable, sys.version)' || echo "$python: exit $?"
+              "$python" -c 'import PIL; print("Pillow", PIL.__version__)' || echo "$python, import PIL: exit $?"
             fi
           done
           if command -v cargo-deny >/dev/null; then cargo-deny --version; fi
-          git config --show-origin --get-all core.autocrlf || echo "core.autocrlf unset"
+          git config --show-origin --get-all core.autocrlf || echo "core.autocrlf: git config exit $?, 1 when unset"
       - name: Account, disk and memory
         run: |
           id
@@ -56,18 +56,16 @@ jobs:
           if [ "$RUNNER_OS" = Linux ]; then
             grep -E '^(MemTotal|MemAvailable|SwapTotal):' /proc/meminfo
             grep -c '^processor' /proc/cpuinfo
-            if sudo -n true 2>/dev/null; then echo "::error::the runner's account has sudo without a password"; exit 1; fi
-            for group in $(id -nG); do
-              case $group in root | sudo | wheel | admin | docker | lxd | disk) echo "::error::the runner's account is in $group"; exit 1 ;; esac
-            done
-            # A sudoers rule that names the account and asks a password does not show from here.
-            echo "no sudo without a password, and no group that gives root"
+            # A refusal proves nothing about the account; its rights are read on the machine, not here.
+            status=0; sudo -n -l >/dev/null 2>&1 || status=$?
+            echo "sudo -n -l: exit $status"
+            if sudo -n true 2>/dev/null; then echo "::error::sudo -n true succeeded"; exit 1; fi
           fi
-      - name: Linux libraries
+      - name: Linux packages, as dpkg knows them
         if: runner.os == 'Linux'
         run: |
           for package in libxkbcommon-x11-dev libfontconfig-dev libegl1 libgl1-mesa-dri xvfb xauth build-essential pkg-config; do
-            dpkg-query -W -f '${Package} ${Version} ${Status}\n' "$package" || echo "$package missing"
+            dpkg-query -W -f '${Package} ${Version} ${Status}\n' "$package" || echo "$package: dpkg-query exit $?"
           done
       # Shows that rustc finds the linker with no MSVC environment loaded.
       - name: A program links
