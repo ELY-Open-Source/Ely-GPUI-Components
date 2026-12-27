@@ -55,7 +55,11 @@ pub enum BlockCommand {
     Delete,
 }
 
-crate::logged_enum!(BlockCommand { Heading(level), Paragraph, Promote, Demote, Quote, OrderedList, BulletList, TaskList, Rule, CodeBlock, MathBlock, Toc, FrontMatter, Footnote, LinkDefinition, ParagraphBefore, ParagraphAfter, Delete });
+crate::logged_enum!(BlockCommand {
+    Heading(level), Paragraph, Promote, Demote, Quote, OrderedList, BulletList, TaskList, Rule,
+    CodeBlock, MathBlock, Toc, FrontMatter, Footnote, LinkDefinition, ParagraphBefore,
+    ParagraphAfter, Delete,
+});
 
 /// Whether dropping `gap` in `text` keeps what shows.
 pub(super) fn joins(text: &str, gap: Range<usize>) -> Result<(), EditRefusal> {

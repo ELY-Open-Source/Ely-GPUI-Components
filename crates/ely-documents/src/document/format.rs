@@ -82,7 +82,10 @@ pub enum EditRefusal {
     Cells(TableRefusal),
 }
 
-crate::logged_enum!(EditRefusal { Preview, Code, Math, Html, FrontMatter, Outside, Table, NoImage, Present, Across, TooLong, Busy, Changed, Misread, Cells(why) });
+crate::logged_enum!(EditRefusal {
+    Preview, Code, Math, Html, FrontMatter, Outside, Table, NoImage, Present, Across, TooLong,
+    Busy, Changed, Misread, Cells(why),
+});
 
 /// The edits and the selection after them.
 pub(super) type Change = (Vec<(Range<usize>, String)>, Range<usize>);
