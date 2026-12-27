@@ -878,3 +878,9 @@ Issue #80 (scarletkc). Reviewed as the working tree over `d1f40b8b`, by the patc
 - Round 1, `2b474c1f..5bdbe1be`: the fix, the published copy and T147's record PASS. FAIL: `cargo verify` never runs `crates/ely-desktop/tests/`, so the new test guarded nothing; the changelog had the whole message ignored, where only the unknown field or flag is; `README.md` and the installation page left the `zbus` patch out.
 - After it: the test is `ely-desktop`'s unit test `native::bus`, which the gate's `--lib` runs; the writer wrote the changelog line again and the two documents' words; both examples patch `zbus`, and `README.md`'s, with Ely taken from the local repository, resolves to the fixed copy.
 - Round 2, `5bdbe1be..61589473`: PASS. Noted: the install examples have never had the `pulldown-cmark` patch.
+
+## T147 and T148, the first job, and T152's end, 2026-12-27
+
+- Round 1, `msrv`'s move to `ely-linux-x64`, not pushed: the runner's choice, the check names, the permissions, the ADR and the documents PASS. FAIL: the version check's pipe hid `rustc`'s own failure, since a step without `shell: bash` has no `pipefail`; the record let `main`'s jobs move before T147's condition was settled.
+- After it: the step names `shell: bash`; a stand-in `rustc` that prints 1.100.1 and exits 42 passed before and exits 42 now, and one that prints 1.101.0 fails. The move is held back until T147 is settled.
+- Round 2: PASS, with T152's end and the scan of 2026-12-27T17:00Z. After it, before the push, the detail of the machines' accounts was taken out of these public files.
