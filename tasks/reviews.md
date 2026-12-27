@@ -877,3 +877,4 @@ Issue #80 (scarletkc). Reviewed as the working tree over `d1f40b8b`, by the patc
 
 - Round 1, `2b474c1f..5bdbe1be`: the fix, the published copy and T147's record PASS. FAIL: `cargo verify` never runs `crates/ely-desktop/tests/`, so the new test guarded nothing; the changelog had the whole message ignored, where only the unknown field or flag is; `README.md` and the installation page left the `zbus` patch out.
 - After it: the test is `ely-desktop`'s unit test `native::bus`, which the gate's `--lib` runs; the writer wrote the changelog line again and the two documents' words; both examples patch `zbus`, and `README.md`'s, with Ely taken from the local repository, resolves to the fixed copy.
+- Round 2, `5bdbe1be..61589473`: PASS. Noted: the install examples have never had the `pulldown-cmark` patch.
