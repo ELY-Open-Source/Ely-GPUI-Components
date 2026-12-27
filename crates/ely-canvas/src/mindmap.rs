@@ -33,7 +33,7 @@ impl Topic {
     pub fn adding(&self, parent: &str, topic: Topic) -> Option<Topic> {
         let mut next = self.clone();
         let Some(under) = next.find(parent) else {
-            log::error!("mind map: no topic {parent} to add under");
+            crate::error!("mind map: no such topic to add under");
             return None;
         };
         under.children.push(topic);
@@ -44,7 +44,7 @@ impl Topic {
     pub fn removing(&self, key: &str) -> Option<Topic> {
         let mut next = self.clone();
         let Some(parent) = next.parent_of(key) else {
-            log::error!("mind map: no topic {key} below the root to remove");
+            crate::error!("mind map: no such topic below the root to remove");
             return None;
         };
         next.find(&parent)
@@ -58,7 +58,7 @@ impl Topic {
     pub fn renaming(&self, key: &str, text: impl Into<SharedString>) -> Option<Topic> {
         let mut next = self.clone();
         let Some(topic) = next.find(key) else {
-            log::error!("mind map: no topic {key} to rename");
+            crate::error!("mind map: no such topic to rename");
             return None;
         };
         topic.text = text.into();

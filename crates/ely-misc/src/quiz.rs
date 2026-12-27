@@ -141,9 +141,11 @@ impl RenderOnce for Quiz {
         let sitting =
             window.use_keyed_state((id.clone(), "sitting"), cx, |_, _| Sitting::default());
         if sitting.read(cx).at >= count {
-            log::error!(
-                "quiz {id:?}: question {} of {count}; it starts over",
-                sitting.read(cx).at
+            crate::error!(
+                "quiz {:?}: question {} of {}; it starts over",
+                id,
+                sitting.read(cx).at,
+                count
             );
             sitting.update(cx, |sitting, _| *sitting = Sitting::default());
         }
@@ -287,7 +289,7 @@ impl RenderOnce for Quiz {
                                 cx.notify();
                                 sitting.right
                             });
-                            log::info!("quiz: {label}");
+                            crate::info!("quiz: {}", label);
                             if let (true, Some(on_score)) = (finishing, &on_score) {
                                 on_score(score, count, window, cx);
                             }

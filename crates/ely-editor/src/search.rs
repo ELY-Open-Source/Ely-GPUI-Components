@@ -184,7 +184,7 @@ impl RenderOnce for SearchResultItem {
             .when_some(self.on_open, |row, open| {
                 row.on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
                     .on_click(move |_, window, cx| {
-                        log::info!("search result: {path}:{}", line + 1);
+                        crate::info!("search result: line {}", line + 1);
                         open(&path, line, window, cx)
                     })
             })

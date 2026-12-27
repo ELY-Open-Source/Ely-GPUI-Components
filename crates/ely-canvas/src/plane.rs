@@ -180,13 +180,11 @@ impl RenderOnce for InfiniteCanvas {
         let routes: Vec<Drawn> = self
             .links
             .iter()
-            .filter_map(|link| {
+            .enumerate()
+            .filter_map(|(ix, link)| {
                 let named = |key: &SharedString| self.shapes.iter().find(|shape| shape.key == *key);
                 let (Some(from), Some(to)) = (named(&link.from), named(&link.to)) else {
-                    log::error!(
-                        "canvas: link {} names a shape gone from the canvas",
-                        link.key
-                    );
+                    crate::error!("canvas: link {} names a shape gone from the canvas", ix);
                     return None;
                 };
                 (!from.hidden && !to.hidden).then(|| {

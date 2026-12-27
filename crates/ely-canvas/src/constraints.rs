@@ -201,7 +201,7 @@ impl RenderOnce for ConstraintsEditor {
         let choice = |across: bool| {
             let pinned = if across { h } else { v };
             let set = editing(
-                "constraints editor",
+                &id,
                 &now,
                 on_change,
                 move |c: &mut Constraints, pin: Pin| {

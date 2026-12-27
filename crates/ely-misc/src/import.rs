@@ -226,7 +226,7 @@ impl RenderOnce for ImportDialog {
         let answer = answered.clone();
         Dialog::new(id.clone(), self.title, move |window, cx| {
             if !answered.get() {
-                log::info!("import dialog {cancelled:?}: cancelled");
+                crate::info!("import dialog {:?}: cancelled", cancelled);
                 cancel(window, cx)
             }
         })
@@ -274,7 +274,12 @@ impl RenderOnce for ImportDialog {
                         });
                         return;
                     }
-                    log::info!("import dialog {imported:?}: imported with {picked:?}");
+                    crate::info!(
+                        "import dialog {:?}: imported, {} of {} fields mapped",
+                        imported,
+                        picked.iter().flatten().count(),
+                        picked.len()
+                    );
                     answer.set(true);
                     close(window, cx);
                     import(&picked, window, cx);

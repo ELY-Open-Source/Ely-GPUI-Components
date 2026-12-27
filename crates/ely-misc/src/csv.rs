@@ -85,8 +85,12 @@ fn read(id: &ElementId, text: SharedString) -> Reading {
         true => Err("it holds no rows".to_string()),
         false => Ok(rows),
     });
-    if let Err(why) = &rows {
-        log::warn!("csv importer {id:?}: {why}");
+    if rows.is_err() {
+        crate::warn!(
+            "csv importer {:?}: {} bytes read as no rows",
+            id,
+            text.len()
+        );
     }
     Reading { text, rows }
 }
@@ -206,7 +210,7 @@ impl RenderOnce for CsvImporter {
                             .collect()
                     })
                     .collect();
-                log::info!("csv importer: {} records", rows.len());
+                crate::info!("csv importer: {} records", rows.len());
                 import(&rows, window, cx)
             },
             move |window, cx| cancel(window, cx),

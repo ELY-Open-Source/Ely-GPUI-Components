@@ -26,23 +26,23 @@ pub(crate) fn lit(level: f32) -> usize {
     (level * SEGMENTS as f32).round() as usize
 }
 
-/// A device toggle, such as a microphone's: its icon shows on or off, and a press flips it, logged under `owner`.
+/// A device toggle, such as a microphone's: its icon shows on or off, and a press flips it.
 #[doc(hidden)]
 pub fn device_toggle(
-    owner: &'static str,
     id: &ElementId,
     key: &'static str,
     icons: (IconName, IconName),
     tip: &'static str,
     (on, set): (bool, OnFlag),
 ) -> ToggleButton {
+    let toggled: ElementId = (id.clone(), key).into();
     let item = ToggleItem::new(key)
         .icon(if on { icons.0 } else { icons.1 })
         .tooltip(tip);
     ToggleButton::new((id.clone(), key), item, on)
         .size(ControlSize::Sm)
         .on_toggle(move |to, window, cx| {
-            log::info!("{owner}: {key} {}", if to { "on" } else { "off" });
+            crate::info!("device toggle {:?}: on {}", toggled, to);
             set(to, window, cx)
         })
 }
@@ -162,7 +162,7 @@ impl RenderOnce for ScreenRecorderControls {
                     .size(ControlSize::Sm)
                     .tooltip(tip)
                     .on_click(move |_, window, cx| {
-                        log::info!("screen recorder: {key}");
+                        crate::info!("screen recorder: {}", key);
                         run(window, cx)
                     })
             })
@@ -189,7 +189,7 @@ impl RenderOnce for ScreenRecorderControls {
                     .variant(ButtonVariant::Ghost)
                     .size(ControlSize::Sm)
                     .on_click(move |_, window, cx| {
-                        log::info!("screen recorder: record");
+                        crate::info!("screen recorder: record");
                         run(window, cx)
                     })
             })),
@@ -216,7 +216,7 @@ impl RenderOnce for ScreenRecorderControls {
                       icons: (IconName, IconName),
                       tip: &'static str,
                       set: Option<(bool, OnFlag)>| {
-            set.map(|set| device_toggle("screen recorder", &id, key, icons, tip, set))
+            set.map(|set| device_toggle(&id, key, icons, tip, set))
         };
         let devices = self.mic.is_some() || self.camera.is_some();
         div()

@@ -165,7 +165,7 @@ impl RenderOnce for ProblemsPanel {
                 if on {
                     next.push(severity);
                 }
-                log::info!("problems: showing {next:?}");
+                crate::info!("problems: {:?} shown {}", severity, on);
                 if let Some(on_shown) = &on_shown {
                     on_shown(next, window, cx);
                 }
@@ -225,7 +225,11 @@ impl RenderOnce for ProblemsPanel {
                                 window.prevent_default()
                             })
                             .on_click(move |_, window, cx| {
-                                log::info!("problems: open {}:{}", picked.path, picked.line + 1);
+                                crate::info!(
+                                    "problems: open file {}, line {}",
+                                    file_ix,
+                                    picked.line + 1
+                                );
                                 open(&picked, window, cx)
                             })
                         })

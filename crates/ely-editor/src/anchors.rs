@@ -85,7 +85,7 @@ impl CodeEditor {
         let whole = |at: usize| {
             let fits = text.is_char_boundary(at);
             if !fits {
-                log::error!("code editor: anchor {at} splits a character");
+                crate::error!("code editor: anchor {} splits a character", at);
             }
             fits.then_some(at)
         };

@@ -114,7 +114,7 @@ impl RenderOnce for MiniMap {
                     cy_ - view.1 / 2.0 / viewport.zoom,
                     viewport.zoom,
                 );
-                log::info!("minimap: view at {:.0}, {:.0}", next.x, next.y);
+                crate::info!("minimap: view at {:.0}, {:.0}", next.x, next.y);
                 if let Some(on_viewport) = &on_viewport {
                     on_viewport(next, window, cx);
                 }

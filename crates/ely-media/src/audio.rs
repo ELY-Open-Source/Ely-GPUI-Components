@@ -195,7 +195,7 @@ impl RenderOnce for AudioWaveform {
                             return;
                         };
                         let time = time_at(share, length);
-                        log::info!("audio waveform: seek to {}", clock(time));
+                        crate::info!("audio waveform: seek to {:?}", time);
                         pressed(time, window, cx);
                     })
                     .on_drag(Seek(owner), |_, _, _, cx| cx.new(|_| EmptyView))

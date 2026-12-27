@@ -21,7 +21,6 @@ ely-media.workspace = true
 gpui.workspace = true
 image.workspace = true
 jiff.workspace = true
-log.workspace = true
 qrcode.workspace = true
 rqrr = { version = "0.11", default-features = false }
 smallvec.workspace = true

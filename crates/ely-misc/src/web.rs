@@ -96,8 +96,8 @@ mod mac {
 
     impl Drop for Page {
         fn drop(&mut self) {
-            if let Err(error) = self.view.focus_parent() {
-                log::error!("web view: keys stay with the page as it goes: {error}");
+            if self.view.focus_parent().is_err() {
+                crate::error!("web view: keys stay with the page as it goes");
             }
         }
     }
@@ -140,7 +140,7 @@ mod mac {
                 };
                 match builder.build_as_child(&*window) {
                     Ok(view) => {
-                        log::info!("web view {id:?}: built");
+                        crate::info!("web view {:?}: built", id);
                         Ok(Page {
                             view,
                             shown: source,
@@ -148,7 +148,7 @@ mod mac {
                         })
                     }
                     Err(error) => {
-                        log::error!("web view {id:?}: wry built no view: {error}");
+                        crate::error!("web view {:?}: wry built no view", id);
                         Err(SharedString::from(error.to_string()))
                     }
                 }
@@ -163,9 +163,9 @@ mod mac {
             Ok(_) => None,
         };
         if let Some(loaded) = loaded {
-            log::info!("web view {id:?}: loads anew");
+            crate::info!("web view {:?}: loads anew", id);
             let fault = loaded.err().map(|error| {
-                log::error!("web view {id:?}: load failed: {error}");
+                crate::error!("web view {:?}: load failed", id);
                 SharedString::from(error.to_string())
             });
             page.update(cx, |page, _| {
@@ -181,9 +181,9 @@ mod mac {
         {
             let why = why.clone();
             if let Ok(built) = page.read(cx)
-                && let Err(error) = built.view.set_visible(false)
+                && built.view.set_visible(false).is_err()
             {
-                log::error!("web view {id:?}: visibility: {error}");
+                crate::error!("web view {:?}: its visibility was not set", id);
             }
             return fault(why, cx);
         }
@@ -195,12 +195,12 @@ mod mac {
                 canvas(
                     move |bounds, window, cx| {
                         let Ok(built) = page.read(cx) else { return };
-                        if let Err(error) = built.view.set_bounds(rect(bounds)) {
-                            log::error!("web view {id:?}: bounds: {error}");
+                        if built.view.set_bounds(rect(bounds)).is_err() {
+                            crate::error!("web view {:?}: its bounds were not set", id);
                         }
                         let shown = in_view(bounds, window.content_mask().bounds);
-                        if let Err(error) = built.view.set_visible(shown) {
-                            log::error!("web view {id:?}: visibility: {error}");
+                        if built.view.set_visible(shown).is_err() {
+                            crate::error!("web view {:?}: its visibility was not set", id);
                         }
                     },
                     move |_, _, window, _| {
@@ -208,9 +208,9 @@ mod mac {
                             if phase == DispatchPhase::Capture
                                 && let Ok(built) = pressed.read(cx)
                             {
-                                log::debug!("web view: keys go back to gpui");
-                                if let Err(error) = built.view.focus_parent() {
-                                    log::error!("web view: keys stay with the page: {error}");
+                                crate::debug!("web view: keys go back to gpui");
+                                if built.view.focus_parent().is_err() {
+                                    crate::error!("web view: keys stay with the page");
                                 }
                             }
                         });
@@ -293,7 +293,7 @@ impl RenderOnce for IframeEmbed {
                         IconButton::new((id, "open"), IconName::ExternalLink)
                             .tooltip("Open in browser")
                             .on_click(move |_, _, cx| {
-                                log::info!("iframe embed: opened {opened}");
+                                crate::info!("iframe embed: opened in the browser");
                                 cx.open_url(&opened)
                             }),
                     ),

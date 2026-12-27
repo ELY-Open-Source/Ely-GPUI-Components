@@ -159,8 +159,9 @@ impl PromptVersionHistory {
         let versions: Vec<PromptVersion> = versions.into_iter().collect();
         let held = chosen < versions.len();
         if !held {
-            log::error!(
-                "prompt versions: version {chosen} of {}; none chosen",
+            crate::error!(
+                "prompt versions: version {} of {}; none chosen",
+                chosen,
                 versions.len()
             );
         }
@@ -223,7 +224,7 @@ impl RenderOnce for PromptVersionHistory {
                 .variant(ButtonVariant::Secondary)
                 .size(ControlSize::Sm)
                 .on_click(move |_, window, cx| {
-                    log::info!("prompt versions: restore {chosen}");
+                    crate::info!("prompt versions: restore {}", chosen);
                     restore(chosen, window, cx)
                 })
             });
@@ -261,7 +262,7 @@ impl RenderOnce for PromptVersionHistory {
                                 if on {
                                     return;
                                 }
-                                log::info!("prompt versions: chose {ix}");
+                                crate::info!("prompt versions: chose {}", ix);
                                 choose(ix, window, cx)
                             })
                     })

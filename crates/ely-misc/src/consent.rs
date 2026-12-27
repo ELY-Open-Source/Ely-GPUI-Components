@@ -69,7 +69,7 @@ impl RenderOnce for ConsentDialog {
         let answer = answered.clone();
         Dialog::new(id.clone(), self.title, move |window, cx| {
             if !answered.get() {
-                log::info!("consent dialog {declined:?}: declined");
+                crate::info!("consent dialog {:?}: declined", declined);
                 decline(window, cx)
             }
         })
@@ -121,7 +121,7 @@ impl RenderOnce for ConsentDialog {
                         });
                         return;
                     }
-                    log::info!("consent dialog {accepted:?}: accepted");
+                    crate::info!("consent dialog {:?}: accepted", accepted);
                     answer.set(true);
                     close(window, cx);
                     accept(window, cx);

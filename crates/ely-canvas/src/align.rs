@@ -174,7 +174,7 @@ impl RenderOnce for AlignmentToolbar {
                 .tooltip(align.words(cx))
                 .disabled(self.count < align.least())
                 .on_click(move |_, window, cx| {
-                    log::info!("alignment toolbar: {}", align.id());
+                    crate::info!("alignment toolbar: {}", align.id());
                     if let Some(on_align) = &on_align {
                         on_align(align, window, cx);
                     }

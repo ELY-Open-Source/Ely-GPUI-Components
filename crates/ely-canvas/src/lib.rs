@@ -2,6 +2,7 @@
 #![deny(missing_docs)]
 
 use ely_core::{buttons, feedback, forms, i18n, layout, lists, overlays, primitives, shell, theme};
+pub(crate) use ely_core::{error, info};
 
 mod align;
 mod assets;

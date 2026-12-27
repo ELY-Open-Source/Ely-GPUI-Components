@@ -46,8 +46,9 @@ impl VariationPicker {
         let pictures: Vec<SharedString> = pictures.into_iter().map(Into::into).collect();
         let held = chosen < pictures.len();
         if !held {
-            log::error!(
-                "variations: variation {chosen} of {}; none chosen",
+            crate::error!(
+                "variations: variation {} of {}; none chosen",
+                chosen,
                 pictures.len()
             );
         }
@@ -131,7 +132,7 @@ impl RenderOnce for VariationPicker {
                         .size(ControlSize::Sm)
                         .icon(IconName::Shuffle)
                         .on_click(move |_, window, cx| {
-                            log::info!("variation picker: vary, strong {strong}");
+                            crate::info!("variation picker: vary, strong {}", strong);
                             vary(strong, window, cx)
                         })
                 })
@@ -175,7 +176,7 @@ impl RenderOnce for VariationPicker {
                                 if chosen {
                                     return;
                                 }
-                                log::info!("variation picker: chose {ix}");
+                                crate::info!("variation picker: chose {}", ix);
                                 if let Some(choose) = &choose {
                                     choose(ix, window, cx);
                                 }
@@ -210,7 +211,7 @@ impl RenderOnce for VariationPicker {
                                     .size(ControlSize::Sm)
                                     .icon(IconName::Maximize2)
                                     .on_click(move |_, window, cx| {
-                                        log::info!("variation picker: upscale");
+                                        crate::info!("variation picker: upscale");
                                         upscale(window, cx)
                                     })
                             }),

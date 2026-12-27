@@ -138,16 +138,17 @@ impl RenderOnce for GenerationQueue {
         let theme = cx.theme();
         let colors = theme.colors.clone();
         let (side, radius) = (theme.progress_ring(), theme.radius(Radius::Md));
-        let action = |label: &'static str, key: &SharedString, handler: &Option<OnValue>| {
-            handler.clone().map(|handler| {
-                let key = key.clone();
-                move |_: &gpui::ClickEvent, window: &mut Window, cx: &mut App| {
-                    log::info!("generation queue: {label} {key}");
-                    handler(&key, window, cx)
-                }
-            })
-        };
-        let rows = self.jobs.iter().map(|job| {
+        let action =
+            |label: &'static str, (ix, key): (usize, &SharedString), handler: &Option<OnValue>| {
+                handler.clone().map(|handler| {
+                    let key = key.clone();
+                    move |_: &gpui::ClickEvent, window: &mut Window, cx: &mut App| {
+                        crate::info!("generation queue: {} job {}", label, ix);
+                        handler(&key, window, cx)
+                    }
+                })
+            };
+        let rows = self.jobs.iter().enumerate().map(|(ix, job)| {
             let id = (self.id.clone(), format!("job-{}", job.key));
             let lead = match (&job.state, &job.picture) {
                 (JobState::Running(share, _), _) => {
@@ -190,15 +191,17 @@ impl RenderOnce for GenerationQueue {
                 .items_center()
                 .gap_1()
                 .when(failed, |row| {
-                    row.children(action("retry", &job.key, &self.on_retry).map(|retry| {
-                        Button::new((self.id.clone(), format!("retry-{}", job.key)), "Retry")
-                            .variant(ButtonVariant::Ghost)
-                            .size(ControlSize::Sm)
-                            .on_click(retry)
-                    }))
+                    row.children(
+                        action("retry", (ix, &job.key), &self.on_retry).map(|retry| {
+                            Button::new((self.id.clone(), format!("retry-{}", job.key)), "Retry")
+                                .variant(ButtonVariant::Ghost)
+                                .size(ControlSize::Sm)
+                                .on_click(retry)
+                        }),
+                    )
                 })
                 .children(match ended {
-                    true => action("remove", &job.key, &self.on_remove).map(|remove| {
+                    true => action("remove", (ix, &job.key), &self.on_remove).map(|remove| {
                         IconButton::new(
                             (self.id.clone(), format!("remove-{}", job.key)),
                             IconName::X,
@@ -207,7 +210,7 @@ impl RenderOnce for GenerationQueue {
                         .tooltip("Remove")
                         .on_click(remove)
                     }),
-                    false => action("cancel", &job.key, &self.on_cancel).map(|cancel| {
+                    false => action("cancel", (ix, &job.key), &self.on_cancel).map(|cancel| {
                         IconButton::new(
                             (self.id.clone(), format!("cancel-{}", job.key)),
                             IconName::X,

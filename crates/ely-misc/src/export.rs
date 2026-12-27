@@ -26,6 +26,13 @@ pub enum ExportFormat {
     Json,
 }
 
+crate::logged_enum!(ExportFormat {
+    Pdf,
+    Png,
+    Csv,
+    Json,
+});
+
 impl ExportFormat {
     /// The file extension it takes, without the dot.
     pub fn extension(self) -> &'static str {
@@ -110,7 +117,12 @@ impl RenderOnce for ExportDialog {
         let chosen = window.use_keyed_state((id.clone(), "chosen"), cx, move |_, _| first);
         let mut format = *chosen.read(cx);
         if !self.formats.contains(&format) {
-            log::error!("export dialog {id:?}: {format:?} left the formats; {first:?} is chosen");
+            crate::error!(
+                "export dialog {:?}: {:?} left the formats; {:?} is chosen",
+                id,
+                format,
+                first
+            );
             format = first;
             chosen.update(cx, |chosen, _| *chosen = first);
         }
@@ -132,7 +144,7 @@ impl RenderOnce for ExportDialog {
         let answer = answered.clone();
         Dialog::new(id.clone(), self.title, move |window, cx| {
             if !answered.get() {
-                log::info!("export dialog {cancelled:?}: cancelled");
+                crate::info!("export dialog {:?}: cancelled", cancelled);
                 cancel(window, cx)
             }
         })
@@ -149,7 +161,7 @@ impl RenderOnce for ExportDialog {
             Button::new((id, "export"), "Export")
                 .primary()
                 .on_click(move |_, window, cx| {
-                    log::info!("export dialog {exported:?}: {format:?}");
+                    crate::info!("export dialog {:?}: {:?}", exported, format);
                     answer.set(true);
                     close(window, cx);
                     export(format, window, cx);

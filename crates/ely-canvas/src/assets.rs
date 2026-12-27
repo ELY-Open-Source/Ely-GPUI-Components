@@ -102,7 +102,7 @@ impl RenderOnce for AssetPanel {
                 selected: None,
                 draw: Rc::new(move |ix, cx| thumbnail(painted[ix].clone(), cx)),
                 pick: Rc::new(move |ix, window, cx| {
-                    log::info!("asset panel: {}", picked[ix].key);
+                    crate::info!("asset panel: shape {}", ix);
                     if let Some(on_pick) = &on_pick {
                         on_pick(&picked[ix], window, cx);
                     }

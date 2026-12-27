@@ -117,7 +117,7 @@ impl RenderOnce for ImageThumbnail {
                     .cursor_pointer()
                     .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
                     .on_click(move |_, window, cx| {
-                        log::info!("image thumbnail: opened");
+                        crate::info!("image thumbnail: opened");
                         click(window, cx)
                     })
             })

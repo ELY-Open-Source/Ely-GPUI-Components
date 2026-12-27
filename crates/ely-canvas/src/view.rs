@@ -11,6 +11,12 @@ pub struct Frame {
     pub h: f32,
 }
 
+impl crate::primitives::Logged for Frame {
+    fn show(&self, f: &mut std::fmt::Formatter<'_>, display: bool) -> std::fmt::Result {
+        ((self.x, self.y), (self.w, self.h)).show(f, display)
+    }
+}
+
 impl Frame {
     /// A frame at `x`, `y`, `w` wide and `h` high; panics on a negative width or height.
     pub fn new(x: f32, y: f32, w: f32, h: f32) -> Self {

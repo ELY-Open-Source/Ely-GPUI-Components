@@ -96,13 +96,13 @@ impl RenderOnce for ModelCard {
             .fold(DescriptionList::new(), |list, (label, value)| {
                 list.item(label, value)
             });
-        let (name, in_use) = (self.name.clone(), self.in_use);
+        let (used, in_use) = (self.id.clone(), self.in_use);
         let choose = self.on_use.filter(|_| !in_use).map(|choose| {
             Button::new((self.id.clone(), "use"), "Use")
                 .variant(ButtonVariant::Secondary)
                 .size(ControlSize::Sm)
                 .on_click(move |_, window, cx| {
-                    log::info!("model card: use {name}");
+                    crate::info!("model card {:?}: use", used);
                     choose(window, cx)
                 })
         });
@@ -228,7 +228,11 @@ impl ModelStatus {
     pub fn memory(mut self, used: u64, total: u64) -> Self {
         assert!(total > 0, "GPU memory {used} of none");
         if used > total {
-            log::error!("model status: GPU memory {used} past {total}; the meter fills");
+            crate::error!(
+                "model status: GPU memory {} past {}; the meter fills",
+                used,
+                total
+            );
         }
         self.memory = Some((used, total));
         self

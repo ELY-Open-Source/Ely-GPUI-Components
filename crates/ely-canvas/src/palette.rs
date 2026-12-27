@@ -76,7 +76,7 @@ impl ToolPalette {
 impl RenderOnce for ToolPalette {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         if !self.tools.contains(&self.tool) {
-            log::error!(
+            crate::error!(
                 "tool palette {:?}: {} is not offered; none chosen",
                 self.id,
                 self.tool.id()
@@ -99,7 +99,7 @@ impl RenderOnce for ToolPalette {
                     .into_iter()
                     .find(|tool| tool.id() == id.as_ref())
                     .expect("a tool of the palette");
-                log::info!("tool palette: {}", tool.id());
+                crate::info!("tool palette: {}", tool.id());
                 if let Some(on_change) = &on_change {
                     on_change(tool, window, cx);
                 }

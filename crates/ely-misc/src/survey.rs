@@ -154,7 +154,10 @@ impl RenderOnce for Survey {
                 })
         };
         if !fits {
-            log::error!("survey {id:?}: its questions changed; the answers start over");
+            crate::error!(
+                "survey {:?}: its questions changed; the answers start over",
+                id
+            );
             let fresh = blank(&questions, window, cx);
             sheet.update(cx, |sheet, _| *sheet = fresh);
         }
@@ -284,14 +287,14 @@ impl RenderOnce for Survey {
                                         .into_iter()
                                         .collect();
                                 let Some(given) = given else {
-                                    log::info!("survey: an answer is missing");
+                                    crate::info!("survey: an answer is missing");
                                     submitted.update(cx, |sheet, cx| {
                                         sheet.nudged = true;
                                         cx.notify();
                                     });
                                     return;
                                 };
-                                log::info!("survey: sent {} answers", given.len());
+                                crate::info!("survey: sent {} answers", given.len());
                                 on_submit(&given, window, cx);
                                 submitted.update(cx, |sheet, cx| {
                                     sheet.sent = true;

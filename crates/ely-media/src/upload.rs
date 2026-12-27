@@ -119,14 +119,18 @@ impl RenderOnce for ImageUpload {
         if let (Some((_, fitted)), None, Some(on_crop)) = (opened, self.crop, self.on_crop.clone())
             && !told.read(cx).fitted
         {
-            log::info!("image upload: {name} opened, crop fitted to {fitted:?}");
+            crate::info!(
+                "image upload {:?}: opened, crop fitted to {:?}",
+                self.id,
+                fitted
+            );
             told.update(cx, |told, _| told.fitted = true);
             window.defer(cx, move |window, cx| on_crop(fitted, window, cx));
         }
-        if let Some(Err(error)) = &decoded
+        if let Some(Err(_)) = &decoded
             && !told.read(cx).failed
         {
-            log::error!("image upload: {name} can't be opened: {error}");
+            crate::error!("image upload {:?}: the picture can't be opened", self.id);
             told.update(cx, |told, _| told.failed = true);
         }
         let theme = cx.theme();
@@ -152,7 +156,7 @@ impl RenderOnce for ImageUpload {
                 .variant(ButtonVariant::Ghost)
                 .size(ControlSize::Sm)
                 .on_click(move |_, window, cx| {
-                    log::info!("image upload: removed");
+                    crate::info!("image upload: removed");
                     remove(window, cx)
                 })
         });

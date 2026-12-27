@@ -34,8 +34,9 @@ impl HistoryPanel {
     ) -> Self {
         let steps: Vec<SharedString> = steps.into_iter().map(Into::into).collect();
         if at > steps.len() {
-            log::error!(
-                "history panel: at {at} of {} steps; none current",
+            crate::error!(
+                "history panel: at {} of {} steps; none current",
+                at,
                 steps.len()
             );
         }
@@ -83,7 +84,7 @@ impl RenderOnce for HistoryPanel {
         let on_step = self.on_step;
         div().child(rows.on_activate(move |key, window, cx| {
             let ix: usize = key.parse().expect("a step's key is its place");
-            log::info!("history panel: back to step {}", ix + 1);
+            crate::info!("history panel: back to step {}", ix + 1);
             if let Some(on_step) = &on_step {
                 on_step(ix + 1, window, cx);
             }

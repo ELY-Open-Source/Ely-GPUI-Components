@@ -54,7 +54,7 @@ impl CodeEditor {
             .history
             .trim(self.history_bytes, |step| step.text.len());
         if dropped > 0 {
-            log::info!("code editor: {dropped} far undo steps dropped");
+            crate::info!("code editor: {} far undo steps dropped", dropped);
         }
     }
 

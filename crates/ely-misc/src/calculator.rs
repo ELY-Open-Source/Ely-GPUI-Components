@@ -177,11 +177,7 @@ fn shown(entry: &str, answer: f64) -> String {
 fn hit(tape: &Entity<Tape>, key: Key, cx: &mut App) {
     tape.update(cx, |tape, cx| {
         tape.press(key);
-        log::info!(
-            "calculator: {key:?}, entry {:?}, answer {}",
-            tape.entry,
-            tape.answer
-        );
+        crate::info!("calculator: an entry of {} bytes", tape.entry.len());
         cx.notify();
     });
 }

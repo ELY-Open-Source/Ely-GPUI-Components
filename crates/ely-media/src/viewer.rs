@@ -81,7 +81,7 @@ impl View {
         let offset = zoom_about(self.offset, at, from, next);
         self.zoom = to.map(|_| next);
         self.offset = held(offset, (picture.0 * next, picture.1 * next), stage);
-        log::info!("image viewer: zoom {:.0}%", next * 100.0);
+        crate::info!("image viewer: zoom {:.0}%", next * 100.0);
     }
 
     fn pan(&mut self, by: (f32, f32), picture: (f32, f32)) {
@@ -132,13 +132,9 @@ impl RenderOnce for ImageViewer {
         let picture: Option<Arc<RenderImage>> = match decoded {
             Some(Ok(image)) if turns.is_multiple_of(4) => Some(image),
             Some(Ok(image)) => window.use_asset::<Turned>(&Turn(image, turns), cx),
-            Some(Err(error)) => {
+            Some(Err(_)) => {
                 if !view.read(cx).failed {
-                    log::error!(
-                        "image viewer {:?}: {:?} can't be opened: {error}",
-                        self.id,
-                        self.source
-                    );
+                    crate::error!("image viewer {:?}: the picture can't be opened", self.id);
                     view.update(cx, |view, _| view.failed = true);
                 }
                 None
@@ -191,7 +187,7 @@ impl RenderOnce for ImageViewer {
             move |view: &mut View, _: (f32, f32)| {
                 view.turns = (view.turns + by) % 4;
                 (view.zoom, view.offset) = (None, (0.0, 0.0));
-                log::info!("image viewer: turned to {} quarters", view.turns);
+                crate::info!("image viewer: turned to {} quarters", view.turns);
             }
         };
         let toolbar = div()

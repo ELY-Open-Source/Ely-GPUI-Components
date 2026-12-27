@@ -64,7 +64,7 @@ impl RenderOnce for PrivacySettings {
             let note = crate::i18n::text(cx, &format!("settings.privacy.{key}.note"), &[]);
             SettingsRow::new(title).description(note).control(
                 Switch::new((id.clone(), key), on)
-                    .on_change(editing("privacy", &privacy, on_change, set)),
+                    .on_change(editing(&id, &privacy, on_change, set)),
             )
         };
         SettingsSection::new(crate::i18n::text(cx, "settings.privacy", &[]))
@@ -140,7 +140,7 @@ impl RenderOnce for NotificationSettings {
                 let pair = (kind.clone(), channel.clone());
                 let on = notices.on.contains(&pair);
                 let set = editing(
-                    "notifications",
+                    &id,
                     &notices,
                     on_change,
                     move |notices: &mut Notices, on: bool| {
@@ -180,7 +180,7 @@ impl RenderOnce for NotificationSettings {
                 )
         });
         let quiet = editing(
-            "notifications",
+            &id,
             &notices,
             on_change,
             |notices: &mut Notices, on: bool| notices.quiet = on,
@@ -248,11 +248,10 @@ impl RenderOnce for StartupSettings {
         let on_change = self.on_change;
         let (id, startup, on_change) = (self.id, self.startup, &on_change);
         let switch = |key: &'static str, on: bool, set: fn(&mut Startup, bool)| {
-            Switch::new((id.clone(), key), on)
-                .on_change(editing("startup", &startup, on_change, set))
+            Switch::new((id.clone(), key), on).on_change(editing(&id, &startup, on_change, set))
         };
         let open = editing(
-            "startup",
+            &id,
             &startup,
             on_change,
             |startup: &mut Startup, page: SharedString| startup.opens = page,

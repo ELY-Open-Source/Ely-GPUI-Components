@@ -90,7 +90,7 @@ impl FineTuneJobCard {
                 "epoch {epoch} of {epochs} at {share}"
             );
             if !(1..=*epochs).contains(epoch) {
-                log::error!("fine-tuning: epoch {epoch} of {epochs}; pegged");
+                crate::error!("fine-tuning: epoch {} of {}; pegged", *epoch, *epochs);
                 *epoch = (*epoch).clamp(1, *epochs);
             }
         }
@@ -145,7 +145,7 @@ impl RenderOnce for FineTuneJobCard {
                     .variant(ButtonVariant::Ghost)
                     .size(ControlSize::Sm)
                     .on_click(move |_, window, cx| {
-                        log::info!("fine-tune job: {key}");
+                        crate::info!("fine-tune job: {}", key);
                         run(window, cx)
                     })
             })

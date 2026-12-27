@@ -365,10 +365,8 @@ impl Render for CodeEditor {
         let resolved = window.text_system().resolve_font(&mono);
         let advance = match window.text_system().advance(resolved, pixels, 'm') {
             Ok(advance) => advance.width,
-            Err(error) => {
-                log::error!(
-                    "code editor: no advance for the code font: {error:#}; columns guessed"
-                );
+            Err(_) => {
+                crate::error!("code editor: no advance for the code font; columns guessed");
                 pixels * 0.6
             }
         };
@@ -383,7 +381,7 @@ impl Render for CodeEditor {
                     width
                 } else {
                     if !f32::from(width).is_finite() {
-                        log::error!("code editor: gutter column width is not finite; hidden");
+                        crate::error!("code editor: gutter column width is not finite; hidden");
                     }
                     Pixels::ZERO
                 }

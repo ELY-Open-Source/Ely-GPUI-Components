@@ -129,7 +129,7 @@ impl RenderOnce for Whiteboard {
                     content.value = board.clone();
                     cx.notify();
                 });
-                log::info!(
+                crate::info!(
                     "whiteboard: {} shapes, {} links",
                     board.shapes.len(),
                     board.links.len()
@@ -208,7 +208,7 @@ impl RenderOnce for Whiteboard {
                     &|board, _| {
                         let Some(shape) = board.shapes.iter_mut().find(|shape| shape.key == key)
                         else {
-                            log::error!("whiteboard: resized shape {key} left the board");
+                            crate::error!("whiteboard: the resized shape left the board");
                             return;
                         };
                         shape.frame = frame;
@@ -248,7 +248,7 @@ impl RenderOnce for Whiteboard {
                     &|board, _| {
                         let Some(shape) = board.shapes.iter_mut().find(|shape| shape.key == key)
                         else {
-                            log::error!("whiteboard: written shape {key} left the board");
+                            crate::error!("whiteboard: the written shape left the board");
                             return;
                         };
                         *shape = shape.written(text.clone());

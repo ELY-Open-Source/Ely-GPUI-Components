@@ -115,7 +115,7 @@ impl RenderOnce for CodeActionMenu {
                     item
                 };
                 item.on_click(move |window, cx| {
-                    log::info!("code action: {ix}");
+                    crate::info!("code action: {}", ix);
                     if let Some(pick) = &pick {
                         pick(ix, window, cx);
                     }
@@ -203,7 +203,7 @@ impl RenderOnce for RenameInput {
                 if name.is_empty() {
                     return;
                 }
-                log::info!("rename: {name}");
+                crate::info!("rename: {} bytes", name.len());
                 if let Some(rename) = &rename {
                     rename(name.into(), window, cx);
                 }

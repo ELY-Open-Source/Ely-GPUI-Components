@@ -22,7 +22,9 @@ pub(crate) fn restacked(
         .collect();
     let under = rest.iter().position(|key| key == target);
     let (true, Some(under)) = (order.contains(dragged), under) else {
-        log::error!("layer panel: {dragged} or {target} left the layers; nothing moves");
+        crate::error!(
+            "layer panel: the dragged layer or its target left the layers; nothing moves"
+        );
         return None;
     };
     let ix = match at {
@@ -137,7 +139,7 @@ impl RenderOnce for LayerPanel {
         }
         if let Some(on_show) = self.on_show {
             tree = tree.on_check(move |keys, window, cx| {
-                log::info!("layer panel: {} shown", keys.len());
+                crate::info!("layer panel: {} shown", keys.len());
                 on_show(keys, window, cx)
             });
         }
@@ -146,7 +148,13 @@ impl RenderOnce for LayerPanel {
         }
         if let Some(on_restack) = self.on_restack {
             tree = tree.on_move(move |dragged, target, at, window, cx| {
-                log::info!("layer panel: {dragged} {at:?} {target}");
+                let place = |key: &SharedString| order.iter().position(|each| each == key);
+                crate::info!(
+                    "layer panel: {:?} {:?} {:?}",
+                    place(dragged),
+                    at,
+                    place(target)
+                );
                 if let Some(order) = restacked(&order, dragged, target, at) {
                     on_restack(&order, window, cx);
                 }

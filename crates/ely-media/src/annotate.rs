@@ -48,19 +48,19 @@ struct Board {
 
 impl Board {
     /// Sets the marks, keeping the ones before for Undo, and tells the host.
-    fn commit(&self, next: Vec<Mark>, what: &str, window: &mut Window, cx: &mut App) {
+    fn commit(&self, next: Vec<Mark>, what: &'static str, window: &mut Window, cx: &mut App) {
         let before = self.marks.read(cx).value.clone();
         self.hand
             .update(cx, |hand, _| hand.history.record(before, false));
         self.set(next, what, window, cx);
     }
 
-    fn set(&self, next: Vec<Mark>, what: &str, window: &mut Window, cx: &mut App) {
+    fn set(&self, next: Vec<Mark>, what: &'static str, window: &mut Window, cx: &mut App) {
         self.marks.update(cx, |marks, cx| {
             marks.value = next.clone();
             cx.notify();
         });
-        log::info!("image annotator: {what}, {} marks", next.len());
+        crate::info!("image annotator: {}, {} marks", what, next.len());
         if let Some(on_change) = &self.on_change {
             on_change(&next, window, cx);
         }

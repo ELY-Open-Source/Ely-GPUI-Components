@@ -31,7 +31,7 @@ impl CodeEditor {
         cx: &mut Context<Self>,
     ) {
         if !self.editable() {
-            log::debug!("code editor: read only, edit dropped");
+            crate::debug!("code editor: read only, edit dropped");
             return;
         }
         if edits.is_empty() {
@@ -203,7 +203,7 @@ impl CodeEditor {
             return;
         }
         if let Some(ghost) = self.marks.ghost.take() {
-            log::info!("code editor: ghost text taken");
+            crate::info!("code editor: ghost text taken");
             self.set_selections(vec![Selection::caret(ghost.offset)], cx);
             return self.insert(&ghost.text, false, cx);
         }
@@ -446,8 +446,9 @@ impl CodeEditor {
             .filter(|range| {
                 let whole = self.whole(range);
                 if !whole {
-                    log::error!(
-                        "code editor: no selection {range:?} in {} bytes",
+                    crate::error!(
+                        "code editor: no selection {:?} in {} bytes",
+                        range,
                         self.buffer.len()
                     );
                 }
@@ -488,9 +489,9 @@ impl CodeEditor {
         let apart = starts.windows(2).all(|pair| pair[0].end <= pair[1].start);
         let forward = edits.iter().all(|(range, _)| range.start <= range.end);
         if !apart || !forward || !edits.iter().all(|(range, _)| self.whole(range)) {
-            log::error!(
-                "code editor: edits {:?} do not fit {} bytes; none made",
-                starts,
+            crate::error!(
+                "code editor: {} edits overlap or do not fit {} bytes; none made",
+                starts.len(),
                 self.buffer.len()
             );
             return;

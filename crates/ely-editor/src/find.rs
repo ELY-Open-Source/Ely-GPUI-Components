@@ -95,7 +95,7 @@ impl FindWidget {
         total: usize,
     ) -> Self {
         if current.is_some_and(|current| current >= total) {
-            log::error!("find: match {current:?} of {total}; none current");
+            crate::error!("find: match {:?} of {}; none current", current, total);
         }
         let current = current.filter(|current| *current < total);
         Self {
@@ -218,7 +218,12 @@ impl RenderOnce for FindWidget {
             .on_toggle(move |on, window, cx| {
                 let mut next = options;
                 set(&mut next, on);
-                log::info!("find: {next:?}");
+                crate::info!(
+                    "find: case {}, word {}, regex {}",
+                    next.case,
+                    next.word,
+                    next.regex
+                );
                 if let Some(on_options) = &on_options {
                     on_options(next, window, cx);
                 }

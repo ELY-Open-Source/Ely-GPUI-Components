@@ -156,7 +156,7 @@ impl RenderOnce for GenerationGrid {
                                         window.prevent_default()
                                     })
                                     .on_click(move |_, window, cx| {
-                                        log::info!("generation grid: open {ix}");
+                                        crate::info!("generation grid: open {}", ix);
                                         open(ix, window, cx)
                                     })
                             })
@@ -200,7 +200,7 @@ impl RenderOnce for GenerationGrid {
                                         .size(ControlSize::Sm)
                                         .on_click(
                                             move |_, window, cx| {
-                                                log::info!("generation grid: retry {ix}");
+                                                crate::info!("generation grid: retry {}", ix);
                                                 retry(ix, window, cx)
                                             },
                                         )

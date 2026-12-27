@@ -173,7 +173,7 @@ impl RenderOnce for ModelDownloadManager {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = cx.theme();
         let colors = theme.colors.clone();
-        let icon = |key: &SharedString,
+        let icon = |(ix, key): (usize, &SharedString),
                     what: &'static str,
                     glyph: IconName,
                     tip: &'static str,
@@ -184,25 +184,37 @@ impl RenderOnce for ModelDownloadManager {
                     .size(ControlSize::Sm)
                     .tooltip(tip)
                     .on_click(move |_, window, cx| {
-                        log::info!("model downloads: {what} {key}");
+                        crate::info!("model downloads: {} model {}", what, ix);
                         handler(&key, window, cx)
                     })
                     .into_any_element()
             })
         };
-        let rows = self.downloads.iter().map(|download| {
+        let rows = self.downloads.iter().enumerate().map(|(ix, download)| {
             let key = &download.key;
             let actions: Vec<_> = match &download.state {
                 DownloadState::Fetching(..) => vec![
-                    icon(key, "pause", IconName::Pause, "Pause", &self.on_pause),
-                    icon(key, "cancel", IconName::X, "Cancel", &self.on_cancel),
+                    icon((ix, key), "pause", IconName::Pause, "Pause", &self.on_pause),
+                    icon((ix, key), "cancel", IconName::X, "Cancel", &self.on_cancel),
                 ],
                 DownloadState::Paused(_) => vec![
-                    icon(key, "resume", IconName::Play, "Resume", &self.on_resume),
-                    icon(key, "cancel", IconName::X, "Cancel", &self.on_cancel),
+                    icon(
+                        (ix, key),
+                        "resume",
+                        IconName::Play,
+                        "Resume",
+                        &self.on_resume,
+                    ),
+                    icon((ix, key), "cancel", IconName::X, "Cancel", &self.on_cancel),
                 ],
                 DownloadState::Queued => {
-                    vec![icon(key, "cancel", IconName::X, "Cancel", &self.on_cancel)]
+                    vec![icon(
+                        (ix, key),
+                        "cancel",
+                        IconName::X,
+                        "Cancel",
+                        &self.on_cancel,
+                    )]
                 }
                 DownloadState::Failed(_) => vec![
                     self.on_retry.clone().map(|retry| {
@@ -211,15 +223,15 @@ impl RenderOnce for ModelDownloadManager {
                             .variant(ButtonVariant::Ghost)
                             .size(ControlSize::Sm)
                             .on_click(move |_, window, cx| {
-                                log::info!("model downloads: retry {key}");
+                                crate::info!("model downloads: retry model {}", ix);
                                 retry(&key, window, cx)
                             })
                             .into_any_element()
                     }),
-                    icon(key, "delete", IconName::X, "Remove", &self.on_delete),
+                    icon((ix, key), "delete", IconName::X, "Remove", &self.on_delete),
                 ],
                 DownloadState::Done => vec![icon(
-                    key,
+                    (ix, key),
                     "delete",
                     IconName::Trash2,
                     "Delete from this machine",

@@ -109,7 +109,10 @@ impl Playlist {
     pub fn current(mut self, key: impl Into<SharedString>, playing: bool) -> Self {
         let key = key.into();
         if !self.tracks.iter().any(|track| track.key == key) {
-            log::error!("playlist: no track {key}; none under way");
+            crate::error!(
+                "playlist: the track under way is not among {}; none is",
+                self.tracks.len()
+            );
             self.current = None;
             self.playing = false;
             return self;
@@ -134,6 +137,7 @@ impl RenderOnce for Playlist {
         let theme = cx.theme();
         let (muted, lead) = (theme.colors.fg_muted, theme.icon_size(IconSize::Lg));
         let small = theme.text_size(TextSize::Sm);
+        let keys: Vec<SharedString> = self.tracks.iter().map(|track| track.key.clone()).collect();
         let mut list = SelectableList::new(self.id.clone());
         for (ix, track) in self.tracks.into_iter().enumerate() {
             let now = self.current.as_ref() == Some(&track.key);
@@ -165,7 +169,8 @@ impl RenderOnce for Playlist {
         let list = list.selected(self.current);
         match self.on_play {
             Some(play) => list.on_activate(move |key, window, cx| {
-                log::info!("playlist: play {key}");
+                let place = keys.iter().position(|each| each == key);
+                crate::info!("playlist: play track {:?}", place);
                 play(key, window, cx)
             }),
             None => list,

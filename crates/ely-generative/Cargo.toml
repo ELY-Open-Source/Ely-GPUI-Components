@@ -22,7 +22,6 @@ ely-documents.workspace = true
 ely-debug.workspace = true
 gpui.workspace = true
 jiff.workspace = true
-log.workspace = true
 similar = { version = "3.2", default-features = false, features = ["std", "text", "inline", "unicode"] }
 
 [target.'cfg(target_family = "wasm")'.dependencies]

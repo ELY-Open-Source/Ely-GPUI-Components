@@ -251,7 +251,7 @@ impl RenderOnce for SymbolOutline {
                     .find(|(key, _)| key == picked)
                     .map(|(_, line)| *line)
                     .expect("a picked symbol is in the outline");
-                log::info!("symbol outline: line {line}");
+                crate::info!("symbol outline: line {}", line);
                 on_pick(line, window, cx);
             }),
             None => tree,

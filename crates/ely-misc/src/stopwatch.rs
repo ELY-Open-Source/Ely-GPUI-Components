@@ -127,7 +127,7 @@ impl RenderOnce for Stopwatch {
                 let now = cx.background_executor().now();
                 run.update(cx, |run, cx| {
                     edit(run, now);
-                    log::info!("stopwatch: {name} at {}", tenths(run.elapsed(now)));
+                    crate::info!("stopwatch: {} at {:?}", name, run.elapsed(now));
                     cx.notify();
                 });
                 if let Some(then) = &then {

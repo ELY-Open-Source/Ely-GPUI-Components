@@ -91,7 +91,7 @@ impl CodeEditor {
                 .hover(|style| style.text_color(colors.link))
                 .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
                 .on_click(cx.listener(move |_, _, _, cx| {
-                    log::info!("code lens: line {line}, item {item}");
+                    crate::info!("code lens: line {}, item {}", line, item);
                     cx.emit(EditorEvent::Lens(line, item));
                 }))
                 .child(words.clone())

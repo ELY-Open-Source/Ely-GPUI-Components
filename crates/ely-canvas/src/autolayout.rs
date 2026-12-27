@@ -141,16 +141,13 @@ impl RenderOnce for AutoLayoutControls {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let on_change = self.on_change;
         let (id, layout, on_change) = (self.id, self.layout, &on_change);
-        let place = Rc::new(editing(
-            "auto layout",
-            &layout,
-            on_change,
-            |layout, place| layout.place = place,
-        ));
-        let flow = editing("auto layout", &layout, on_change, |layout, flow: Flow| {
+        let place = Rc::new(editing(&id, &layout, on_change, |layout, place| {
+            layout.place = place
+        }));
+        let flow = editing(&id, &layout, on_change, |layout, flow: Flow| {
             layout.flow = flow
         });
-        let at = |edit: fn(&mut AutoLayout, f64)| editing("auto layout", &layout, on_change, edit);
+        let at = |edit: fn(&mut AutoLayout, f64)| editing(&id, &layout, on_change, edit);
         let scrub = |name: &'static str, value: f32| {
             ScrubInput::new((id.clone(), name), name, value as f64)
                 .range(0.0, 1_000.0)

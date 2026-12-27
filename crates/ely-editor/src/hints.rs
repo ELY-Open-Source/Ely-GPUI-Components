@@ -159,7 +159,7 @@ impl RenderOnce for CompletionMenu {
                     .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
                     .when_some(pick, |row, pick| {
                         row.on_click(move |_, window, cx| {
-                            log::info!("completion: {}", picked.label);
+                            crate::info!("completion: item {}", ix);
                             pick(&picked, window, cx)
                         })
                     })

@@ -73,7 +73,7 @@ impl RenderOnce for SeedInput {
                 let kept = match text.is_empty() || text.parse::<u32>().is_ok() {
                     true => text,
                     false => {
-                        log::error!("seed input: {text:?} is no seed; cleared");
+                        crate::error!("seed input: {} bytes are no seed; cleared", text.len());
                         String::new()
                     }
                 };
@@ -88,7 +88,7 @@ impl RenderOnce for SeedInput {
                 .tooltip("Roll a seed")
                 .on_click(move |_, _, cx| {
                     let seed = roll();
-                    log::info!("seed input: rolled {seed}");
+                    crate::info!("seed input: rolled {}", seed);
                     field.update(cx, |input, cx| input.set_text(seed.to_string(), cx));
                 }),
         ))

@@ -98,26 +98,16 @@ impl RenderOnce for TypographyPanel {
         let on_change = self.on_change;
         let (id, style, on_change) = (self.id, self.style, &on_change);
         let theme = cx.theme();
-        let family = editing(
-            "typography panel",
-            &style,
-            on_change,
-            |style, family: SharedString| style.family = family,
-        );
-        let weight = editing(
-            "typography panel",
-            &style,
-            on_change,
-            |style, weight: f32| style.weight = FontWeight(weight),
-        );
-        let align = editing(
-            "typography panel",
-            &style,
-            on_change,
-            |style, align: TextAlign| style.align = align,
-        );
-        let at =
-            |edit: fn(&mut TypeStyle, f64)| editing("typography panel", &style, on_change, edit);
+        let family = editing(&id, &style, on_change, |style, family: SharedString| {
+            style.family = family
+        });
+        let weight = editing(&id, &style, on_change, |style, weight: f32| {
+            style.weight = FontWeight(weight)
+        });
+        let align = editing(&id, &style, on_change, |style, align: TextAlign| {
+            style.align = align
+        });
+        let at = |edit: fn(&mut TypeStyle, f64)| editing(&id, &style, on_change, edit);
         let scrub = |name: &'static str, value: f32| {
             ScrubInput::new((id.clone(), name), name, value as f64)
         };

@@ -137,7 +137,7 @@ impl CodeEditor {
             self.selections = merged(kept);
             self.folded.insert(line);
         }
-        log::info!("code editor: folded {:?}", self.folded);
+        crate::info!("code editor: {} folds", self.folded.len());
         cx.notify();
     }
 

@@ -20,7 +20,6 @@ ely-generative.workspace = true
 ely-documents.workspace = true
 gpui.workspace = true
 image.workspace = true
-log.workspace = true
 web-time.workspace = true
 
 [lints]

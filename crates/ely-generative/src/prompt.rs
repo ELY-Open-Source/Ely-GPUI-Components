@@ -129,7 +129,7 @@ impl RenderOnce for PromptEnhancer {
                 .loading(self.enhancing)
                 .disabled(prompt.is_empty() || self.enhancing)
                 .on_click(move |_, window, cx| {
-                    log::info!("prompt enhancer: asked with {} characters", prompt.len());
+                    crate::info!("prompt enhancer: asked with {} characters", prompt.len());
                     enhance(&prompt, window, cx)
                 })
         });
@@ -140,7 +140,7 @@ impl RenderOnce for PromptEnhancer {
                 if taken {
                     field.update(cx, |input, cx| input.set_text(text.to_string(), cx));
                 }
-                log::info!(
+                crate::info!(
                     "prompt enhancer: suggestion {}",
                     if taken { "taken" } else { "kept out" }
                 );

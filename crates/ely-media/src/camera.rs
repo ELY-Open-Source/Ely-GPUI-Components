@@ -202,7 +202,10 @@ impl DeviceSelector {
     pub fn chosen(mut self, key: impl Into<SharedString>) -> Self {
         let key = key.into();
         if !self.devices.iter().any(|device| device.key == key) {
-            log::error!("device selector: no device {key}; none chosen");
+            crate::error!(
+                "device selector: the chosen device is not among {}; none chosen",
+                self.devices.len()
+            );
             self.chosen = None;
             return self;
         }
@@ -223,6 +226,7 @@ impl DeviceSelector {
 impl RenderOnce for DeviceSelector {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
         let (kind, empty) = (self.kind, self.devices.is_empty());
+        let keys: Vec<SharedString> = self.devices.iter().map(|each| each.key.clone()).collect();
         let choices = self
             .devices
             .into_iter()
@@ -240,7 +244,8 @@ impl RenderOnce for DeviceSelector {
         };
         match self.on_change {
             Some(change) => select.on_change(move |key, window, cx| {
-                log::info!("device selector: {} {key}", kind.noun());
+                let place = keys.iter().position(|each| each == key);
+                crate::info!("device selector: {} {:?}", kind.noun(), place);
                 change(key, window, cx)
             }),
             None => select,

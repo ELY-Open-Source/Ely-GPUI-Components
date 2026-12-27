@@ -66,9 +66,11 @@ impl RenderOnce for Flashcards {
         assert!(count > 0, "flashcards {id:?} has no cards");
         let deck = window.use_keyed_state((id.clone(), "deck"), cx, |_, _| Deck::default());
         if deck.read(cx).at >= count {
-            log::error!(
-                "flashcards {id:?}: card {} of {count}; the deck starts over",
-                deck.read(cx).at
+            crate::error!(
+                "flashcards {:?}: card {} of {}; the deck starts over",
+                id,
+                deck.read(cx).at,
+                count
             );
             deck.update(cx, |deck, _| *deck = Deck::default());
         }
@@ -117,7 +119,7 @@ impl RenderOnce for Flashcards {
             move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut App| {
                 deck.update(cx, |deck, cx| {
                     deck.go(by, count);
-                    log::info!("flashcards: card {} of {count}", deck.at + 1);
+                    crate::info!("flashcards: card {} of {}", deck.at + 1, count);
                     cx.notify();
                 })
             }
@@ -145,7 +147,7 @@ impl RenderOnce for Flashcards {
                     .on_click(move |_, _, cx| {
                         turned.update(cx, |deck, cx| {
                             deck.turn();
-                            log::info!(
+                            crate::info!(
                                 "flashcards: turned to the {}",
                                 if deck.back { "back" } else { "front" }
                             );

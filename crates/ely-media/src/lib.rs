@@ -5,6 +5,7 @@ use ely_core::{
     buttons, data_display, feedback, forms, i18n, layout, lists, menus, motion, overlays,
     primitives, theme, typography,
 };
+pub(crate) use ely_core::{error, info, logged_enum};
 use ely_documents as documents;
 use ely_generative as generative;
 
@@ -53,9 +54,9 @@ pub use upload::ImageUpload;
 pub use viewer::ImageViewer;
 
 /// `at` within `length`: a live position past the end logs and sits at the end.
-fn played(at: Duration, length: Duration, owner: &str) -> Duration {
+fn played(at: Duration, length: Duration, owner: &'static str) -> Duration {
     if at > length {
-        log::error!("{owner}: {at:?} past {length:?}; at the end");
+        crate::error!("{}: {:?} past {:?}; at the end", owner, at, length);
     }
     at.min(length)
 }

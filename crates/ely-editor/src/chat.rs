@@ -91,7 +91,7 @@ impl RenderOnce for InlineChat {
             if prompt.is_empty() {
                 return;
             }
-            log::info!("inline chat: asked {prompt:?}");
+            crate::info!("inline chat: asked, {} bytes", prompt.len());
             if let Some(ask) = &ask {
                 ask(prompt.into(), window, cx);
             }

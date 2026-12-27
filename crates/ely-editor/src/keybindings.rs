@@ -173,7 +173,7 @@ impl RenderOnce for KeybindingsEditor {
                     let (bind, command) = (self.on_bind.clone(), binding.command.clone());
                     HotkeyInput::new((self.id.clone(), format!("keys-{ix}")), None)
                         .on_change(move |stroke, window, cx| {
-                            log::info!("keybindings: {command} = {stroke:?}");
+                            crate::info!("keybindings: binding {} set {}", ix, stroke.is_some());
                             if let Some(bind) = &bind {
                                 bind(&command, stroke, window, cx);
                             }

@@ -222,7 +222,7 @@ impl RenderOnce for UnitConverter {
             move |name: &SharedString, _: &mut Window, cx: &mut App| {
                 desk.update(cx, |desk, cx| {
                     edit(desk, place(KINDS[desk.kind].units, name));
-                    log::info!("unit converter: {name}");
+                    crate::info!("unit converter: unit {} to {}", desk.from, desk.to);
                     cx.notify();
                 })
             }
@@ -255,7 +255,7 @@ impl RenderOnce for UnitConverter {
                                             panic!("unit converter: no kind {name}")
                                         });
                                     (desk.from, desk.to) = KINDS[desk.kind].pair;
-                                    log::info!("unit converter: {name}");
+                                    crate::info!("unit converter: kind {}", desk.kind);
                                     cx.notify();
                                 })
                             }),
@@ -267,7 +267,7 @@ impl RenderOnce for UnitConverter {
                             .on_click(move |_, _, cx| {
                                 swap.update(cx, |desk, cx| {
                                     (desk.from, desk.to) = (desk.to, desk.from);
-                                    log::info!("unit converter: swapped");
+                                    crate::info!("unit converter: swapped");
                                     cx.notify();
                                 })
                             }),

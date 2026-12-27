@@ -98,7 +98,7 @@ impl RenderOnce for Captcha {
         }
         let verify = tab_stop((id.clone(), "verify").into(), !passed, window, cx);
         if passed && field.read(cx).focus().is_focused(window) {
-            log::info!("captcha: passed; focus goes to the mark");
+            crate::info!("captcha: passed; focus goes to the mark");
             window.focus(&verify, cx);
         }
         let checking = self.state == CaptchaState::Checking;
@@ -113,7 +113,7 @@ impl RenderOnce for Captcha {
                     window.focus(&field.read(cx).focus().clone(), cx);
                     return;
                 }
-                log::info!("captcha: answered");
+                crate::info!("captcha: answered");
                 on_answer(&text, window, cx);
                 field.update(cx, |field, cx| field.set_text("", cx));
                 window.focus(&field.read(cx).focus().clone(), cx);
@@ -167,7 +167,7 @@ impl RenderOnce for Captcha {
             IconButton::new((id.clone(), "refresh"), IconName::RefreshCw)
                 .tooltip("New picture")
                 .on_click(move |_, window, cx| {
-                    log::info!("captcha: asked for a new picture");
+                    crate::info!("captcha: asked for a new picture");
                     on_refresh(window, cx)
                 })
         });

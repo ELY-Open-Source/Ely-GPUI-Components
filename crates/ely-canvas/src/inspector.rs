@@ -64,7 +64,7 @@ impl RenderOnce for InspectorPanel {
                 .into_any_element();
         };
         let on_change = &on_change;
-        let at = |edit: fn(&mut Shape, f64)| editing("inspector", shape, on_change, edit);
+        let at = |edit: fn(&mut Shape, f64)| editing(&id, shape, on_change, edit);
         let scrub = |name: &'static str, value: f32, least: f64| {
             ScrubInput::new((id.clone(), name), name, value as f64)
                 .range(least, REACH)
@@ -76,18 +76,14 @@ impl RenderOnce for InspectorPanel {
         let fill = theme
             .colors
             .hue(shape.hue, format_args!("layer {}", shape.key));
-        let hue = editing("inspector", shape, on_change, move |shape, color: Hsla| {
+        let hue = editing(&id, shape, on_change, move |shape, color: Hsla| {
             shape.hue = chart
                 .iter()
                 .position(|hue| *hue == color)
                 .expect("the fill is a chart hue");
         });
-        let shown = editing("inspector", shape, on_change, |shape, on: bool| {
-            shape.hidden = !on
-        });
-        let locked = editing("inspector", shape, on_change, |shape, on: bool| {
-            shape.locked = on
-        });
+        let shown = editing(&id, shape, on_change, |shape, on: bool| shape.hidden = !on);
+        let locked = editing(&id, shape, on_change, |shape, on: bool| shape.locked = on);
         let part = |title: &'static str| div().flex().flex_col().gap_2().child(caption(title, cx));
         div()
             .flex()

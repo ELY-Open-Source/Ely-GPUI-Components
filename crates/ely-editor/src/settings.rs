@@ -39,6 +39,22 @@ pub enum SettingValue {
     },
 }
 
+impl crate::primitives::Logged for SettingValue {
+    fn show(&self, f: &mut std::fmt::Formatter<'_>, display: bool) -> std::fmt::Result {
+        match self {
+            Self::Bool(on) => on.show(f, display),
+            Self::Number { value, .. } => value.show(f, display),
+            Self::Choice { value, choices } => {
+                f.write_str("choice ")?;
+                choices
+                    .iter()
+                    .position(|each| each == value)
+                    .show(f, display)
+            }
+        }
+    }
+}
+
 impl SettingValue {
     fn json(&self) -> serde_json::Value {
         match self {
@@ -256,7 +272,7 @@ impl RenderOnce for SettingsEditor {
                 let id = ElementId::from((self.id.clone(), format!("{section}-{ix}")));
                 let (change, key) = (self.on_change.clone(), setting.key.clone());
                 let tell = move |value: SettingValue, window: &mut Window, cx: &mut App| {
-                    log::info!("settings: {key} = {value:?}");
+                    crate::info!("settings: {}-{} = {:?}", section, ix, value);
                     if let Some(change) = &change {
                         change(&key, value, window, cx);
                     }

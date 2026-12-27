@@ -34,7 +34,7 @@ pub(super) fn pressed(
 ) -> Gesture {
     let (at, view) = (press.at, scene.view);
     let drop = |kind: ShapeKind, frame: Frame, window: &mut Window, cx: &mut App| {
-        log::info!("tool layer: {kind:?} at {at:?}");
+        crate::info!("tool layer: {} at {:?}", kind.word(), at);
         if let Some(on_draw) = &handlers.on_draw {
             on_draw(kind, frame, window, cx);
         }
@@ -89,7 +89,7 @@ pub(super) fn pressed(
                         (false, false) => vec![key],
                     };
                     if next != **selected {
-                        log::info!("tool layer: select {next:?}");
+                        crate::info!("tool layer: select {} shapes", next.len());
                         if let Some(on_select) = &handlers.on_select {
                             on_select(&next, window, cx);
                         }

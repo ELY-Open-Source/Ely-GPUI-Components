@@ -1,4 +1,4 @@
-use std::{fmt::Debug, rc::Rc};
+use std::rc::Rc;
 
 use gpui::{
     App, ElementId, FontWeight, Hsla, IntoElement, ParentElement, SharedString, Styled, Window, div,
@@ -17,20 +17,20 @@ pub type OnEdit<V> = Rc<dyn Fn(V, &mut Window, &mut App)>;
 /// A handler that hands `on_change` a copy of `value` changed by `edit`.
 #[doc(hidden)]
 pub fn editing<V, T>(
-    what: &'static str,
+    id: &ElementId,
     value: &V,
     on_change: &OnEdit<V>,
     edit: impl Fn(&mut V, T) + 'static,
 ) -> impl Fn(T, &mut Window, &mut App) + 'static
 where
-    V: Clone + Debug + 'static,
+    V: Clone + 'static,
     T: 'static,
 {
-    let (value, on_change) = (value.clone(), on_change.clone());
+    let (id, value, on_change) = (id.clone(), value.clone(), on_change.clone());
     move |input, window, cx| {
         let mut next = value.clone();
         edit(&mut next, input);
-        log::info!("{what}: {next:?}");
+        crate::info!("panel {}: edited", id);
         on_change(next, window, cx);
     }
 }

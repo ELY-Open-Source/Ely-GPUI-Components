@@ -152,7 +152,7 @@ impl RenderOnce for PromptPlayground {
                 .icon(IconName::Play)
                 .disabled(!ready)
                 .on_click(move |_, window, cx| {
-                    log::info!("prompt playground: ran {} characters", sent.len());
+                    crate::info!("prompt playground: ran {} characters", sent.len());
                     run(&sent, window, cx)
                 })
         });

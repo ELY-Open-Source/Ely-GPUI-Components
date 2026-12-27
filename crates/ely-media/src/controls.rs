@@ -77,7 +77,7 @@ impl RenderOnce for VolumeControl {
             .disabled(self.on_mute.is_none());
         let speaker = match self.on_mute.clone() {
             Some(mute) => speaker.on_click(move |_, window, cx| {
-                log::info!("volume: {}", if muted { "unmuted" } else { "muted" });
+                crate::info!("volume: {}", if muted { "unmuted" } else { "muted" });
                 mute(!muted, window, cx)
             }),
             None => speaker,
@@ -93,7 +93,7 @@ impl RenderOnce for VolumeControl {
                 let mute = self.on_mute;
                 slider.on_change(move |to, window, cx| {
                     if let Some(mute) = mute.as_ref().filter(|_| muted && to > 0.0) {
-                        log::info!("volume: unmuted by the slider");
+                        crate::info!("volume: unmuted by the slider");
                         mute(false, window, cx);
                     }
                     level(to, window, cx)
@@ -150,7 +150,7 @@ impl RenderOnce for PlaybackSpeedControl {
                 Some(change) => {
                     let speed = *speed;
                     item.on_click(move |window, cx| {
-                        log::info!("playback speed: {speed}×");
+                        crate::info!("playback speed: {}×", speed);
                         change(speed, window, cx)
                     })
                 }
@@ -173,6 +173,8 @@ pub enum Repeat {
     /// Plays the one song again.
     One,
 }
+
+crate::logged_enum!(Repeat { Off, All, One });
 
 impl Repeat {
     /// The next along a press: off, all, one, off.
@@ -273,7 +275,7 @@ impl RenderOnce for MediaControls {
                     .variant(ButtonVariant::Ghost)
                     .tooltip(tip)
                     .on_click(move |_, window, cx| {
-                        log::info!("media controls: {key}");
+                        crate::info!("media controls: {}", key);
                         run(window, cx)
                     })
             })
@@ -290,7 +292,7 @@ impl RenderOnce for MediaControls {
                 .size(ControlSize::Lg)
                 .tooltip(if playing { "Pause" } else { "Play" })
                 .on_click(move |_, window, cx| {
-                    log::info!("media controls: {}", if playing { "pause" } else { "play" });
+                    crate::info!("media controls: {}", if playing { "pause" } else { "play" });
                     play(!playing, window, cx)
                 })
         });
@@ -300,7 +302,7 @@ impl RenderOnce for MediaControls {
                 .tooltip("Shuffle");
             ToggleButton::new((id.clone(), "shuffle"), item, self.shuffle).on_toggle(
                 move |to, window, cx| {
-                    log::info!("media controls: shuffle {to}");
+                    crate::info!("media controls: shuffle {}", to);
                     set(to, window, cx)
                 },
             )
@@ -315,7 +317,7 @@ impl RenderOnce for MediaControls {
             let item = ToggleItem::new("repeat").icon(icon).tooltip("Repeat");
             ToggleButton::new((id.clone(), "repeat"), item, now != Repeat::Off).on_toggle(
                 move |_, window, cx| {
-                    log::info!("media controls: repeat {:?}", now.next());
+                    crate::info!("media controls: repeat {:?}", now.next());
                     set(now.next(), window, cx)
                 },
             )

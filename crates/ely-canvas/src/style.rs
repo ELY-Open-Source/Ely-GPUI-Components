@@ -67,7 +67,13 @@ impl RenderOnce for ColorPanel {
         let (picked, chosen) = (on_change.clone(), on_change);
         let report = |on_change: OnEdit<Hsla>| {
             move |color: Hsla, window: &mut Window, cx: &mut App| {
-                log::info!("color panel: {color:?}");
+                crate::info!(
+                    "color panel: hsla {} {} {} {}",
+                    color.h,
+                    color.s,
+                    color.l,
+                    color.a
+                );
                 on_change(color, window, cx);
             }
         };
@@ -150,13 +156,11 @@ impl RenderOnce for ShadowEditor {
             })
             .expect("a floating elevation casts a shadow");
         let (id, shadows, on_change) = (self.id, self.shadows, &on_change);
-        let add = editing("shadow editor", &shadows, on_change, move |all, _: ()| {
-            all.push(lift)
-        });
+        let add = editing(&id, &shadows, on_change, move |all, _: ()| all.push(lift));
         let rows = shadows.iter().enumerate().map(|(ix, shadow)| {
             let at = |edit: fn(&mut Shadow, f64)| {
                 editing(
-                    "shadow editor",
+                    &id,
                     &shadows,
                     on_change,
                     move |all: &mut Vec<Shadow>, value| edit(&mut all[ix], value),
@@ -167,13 +171,10 @@ impl RenderOnce for ShadowEditor {
                     .range(least, FAR)
                     .precision(0)
             };
-            let tint = editing(
-                "shadow editor",
-                &shadows,
-                on_change,
-                move |all, color: Hsla| all[ix].color = color,
-            );
-            let remove = editing("shadow editor", &shadows, on_change, move |all, _: ()| {
+            let tint = editing(&id, &shadows, on_change, move |all, color: Hsla| {
+                all[ix].color = color
+            });
+            let remove = editing(&id, &shadows, on_change, move |all, _: ()| {
                 all.remove(ix);
             });
             div()
@@ -310,14 +311,14 @@ impl RenderOnce for BorderEditor {
         let parted = window.use_keyed_state((id.clone(), "split"), cx, |_, _| false);
         let uneven = border.radii.iter().any(|radius| *radius != border.radii[0]);
         let split = *parted.read(cx) || uneven;
-        let at = |edit: fn(&mut Border, f64)| editing("border editor", &border, on_change, edit);
+        let at = |edit: fn(&mut Border, f64)| editing(&id, &border, on_change, edit);
         let scrub = |name: &'static str, value: f32| {
             ScrubInput::new((id.clone(), name), name, value as f64)
                 .range(0.0, FAR)
                 .precision(0)
         };
         let dash = {
-            let set = editing("border editor", &border, on_change, |border, dash: Dash| {
+            let set = editing(&id, &border, on_change, |border, dash: Dash| {
                 border.dash = dash
             });
             Dash::ALL
@@ -334,7 +335,7 @@ impl RenderOnce for BorderEditor {
                     set(dash, window, cx)
                 })
         };
-        let join = editing("border editor", &border, on_change, |border, _: ()| {
+        let join = editing(&id, &border, on_change, |border, _: ()| {
             border.radii = [border.radii[0]; 4]
         });
         let corners = ToggleButton::new(
@@ -345,7 +346,7 @@ impl RenderOnce for BorderEditor {
             split,
         )
         .on_toggle(move |on, window, cx| {
-            log::info!(
+            crate::info!(
                 "border editor: corners {}",
                 if on { "split" } else { "joined" }
             );
@@ -358,12 +359,9 @@ impl RenderOnce for BorderEditor {
             }
         });
         let corner = |ix: usize| {
-            let edit = editing(
-                "border editor",
-                &border,
-                on_change,
-                move |border, value: f64| border.radii[ix] = value as f32,
-            );
+            let edit = editing(&id, &border, on_change, move |border, value: f64| {
+                border.radii[ix] = value as f32
+            });
             scrub(CORNERS[ix], border.radii[ix]).on_change(edit)
         };
         div()
@@ -379,12 +377,9 @@ impl RenderOnce for BorderEditor {
                         cx,
                         (id.clone(), "color").into(),
                         border.color,
-                        editing(
-                            "border editor",
-                            &border,
-                            on_change,
-                            |border, color: Hsla| border.color = color,
-                        ),
+                        editing(&id, &border, on_change, |border, color: Hsla| {
+                            border.color = color
+                        }),
                     ))
                     .child(div().flex_1().min_w_0().child(
                         scrub("Width", border.width).on_change(at(|b, v| b.width = v as f32)),

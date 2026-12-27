@@ -79,7 +79,12 @@ impl RenderOnce for Poll {
         let voted = self.voted.filter(|voted| {
             let held = *voted < count;
             if !held {
-                log::error!("poll {id:?}: vote {voted} of {count} options; none counted");
+                crate::error!(
+                    "poll {:?}: vote {} of {} options; none counted",
+                    id,
+                    voted,
+                    count
+                );
             }
             held
         });
@@ -186,7 +191,7 @@ impl RenderOnce for Poll {
                     .disabled(picked.is_none())
                     .on_click(move |_, window, cx| {
                         let ix = picked.expect("Vote waits for a pick");
-                        log::info!("poll: voted for option {ix}");
+                        crate::info!("poll: voted for option {}", ix);
                         on_vote(Some(ix), window, cx);
                         window.focus(&focus, cx);
                     })
@@ -194,7 +199,7 @@ impl RenderOnce for Poll {
             Some(_) => Button::new((id.clone(), "change"), "Change vote")
                 .focus_handle(&action)
                 .on_click(move |_, window, cx| {
-                    log::info!("poll: vote taken back");
+                    crate::info!("poll: vote taken back");
                     on_vote(None, window, cx);
                 }),
         };

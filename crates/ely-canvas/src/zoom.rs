@@ -64,7 +64,7 @@ impl RenderOnce for ZoomIndicator {
             .variant(ButtonVariant::Ghost)
             .size(ControlSize::Sm)
             .on_click(move |_, window, cx| {
-                log::info!("zoom indicator: back to 100%");
+                crate::info!("zoom indicator: back to 100%");
                 if let Some(on_zoom) = &on_zoom {
                     on_zoom(1.0, window, cx);
                 }
@@ -128,7 +128,7 @@ impl RenderOnce for ZoomControls {
                 .disabled(next.is_none())
                 .on_click(move |_, window, cx| {
                     let next = next.expect("a step lies that way");
-                    log::info!("zoom controls: {}%", (next * 100.0).round());
+                    crate::info!("zoom controls: {}%", (next * 100.0).round());
                     if let Some(on_zoom) = &on_zoom {
                         on_zoom(next, window, cx);
                     }

@@ -63,6 +63,13 @@ pub enum ExtensionAction {
     Update,
 }
 
+crate::logged_enum!(ExtensionAction {
+    Install,
+    Uninstall,
+    Enable,
+    Update
+});
+
 type OnAction = Rc<dyn Fn(&SharedString, ExtensionAction, &mut Window, &mut App)>;
 
 /// Extensions, each with its mark, name, maker, what it does, its reach and rating, and the one action it needs next.
@@ -141,7 +148,7 @@ impl RenderOnce for ExtensionsPanel {
                         .variant(variant)
                         .size(ControlSize::Sm)
                         .on_click(move |_, window, cx| {
-                            log::info!("extensions: {action:?} {id}");
+                            crate::info!("extensions: {:?} extension {}", action, ix);
                             if let Some(on_action) = &on_action {
                                 on_action(&id, action, window, cx);
                             }

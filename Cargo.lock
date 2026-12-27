@@ -1683,7 +1683,6 @@ version = "0.2.0"
 dependencies = [
  "ely-core",
  "gpui",
- "log",
 ]
 
 [[package]]
@@ -1847,7 +1846,6 @@ dependencies = [
  "ely-charts",
  "ely-core",
  "gpui",
- "log",
  "regex",
  "serde_json",
 ]
@@ -1916,7 +1914,6 @@ dependencies = [
  "ely-documents",
  "gpui",
  "jiff",
- "log",
  "similar",
 ]
 
@@ -2017,7 +2014,6 @@ dependencies = [
  "ely-generative",
  "gpui",
  "image",
- "log",
  "web-time",
 ]
 
@@ -2044,7 +2040,6 @@ dependencies = [
  "gpui",
  "image",
  "jiff",
- "log",
  "qrcode",
  "rqrr",
  "smallvec",

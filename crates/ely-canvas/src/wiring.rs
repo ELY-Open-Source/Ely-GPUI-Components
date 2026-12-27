@@ -50,6 +50,11 @@ pub(super) struct Ending {
 }
 
 impl Ending {
+    /// Where a node stands on the graph; a log line names it so.
+    fn place(&self, key: &SharedString) -> Option<usize> {
+        self.nodes.iter().position(|node| node.key == *key)
+    }
+
     pub(super) fn run(&self, hold: &Entity<Hold>, window: &mut Window, cx: &mut App) {
         let pull = hold.update(cx, |hold, cx| {
             cx.notify();
@@ -59,7 +64,7 @@ impl Ending {
             Pull::Moving { key, from, to } => {
                 let by = (to.0 - from.0, to.1 - from.1);
                 if by != (0.0, 0.0) {
-                    log::info!("node graph: move {key} by {by:?}");
+                    crate::info!("node graph: move node {:?} by {:?}", self.place(&key), by);
                     if let Some(on_move) = &self.on_move {
                         on_move(&key, by, window, cx);
                     }
@@ -75,11 +80,7 @@ impl Ending {
                         Some(port.kind.clone())
                     });
                 let Some(kind) = kind else {
-                    log::error!(
-                        "node graph: the wire's port {}.{} left the graph",
-                        from.node,
-                        from.port
-                    );
+                    crate::error!("node graph: the wire's port left the graph");
                     return;
                 };
                 let from = Socket { kind, ..from };
@@ -97,13 +98,21 @@ impl Ending {
                         .find(|edge| edge.to == made.to && Some(*edge) != lifted.as_ref())
                 });
                 for gone in lifted.iter().chain(replaced) {
-                    log::info!("node graph: unwire {gone:?}");
+                    crate::info!(
+                        "node graph: unwire node {:?} from {:?}",
+                        self.place(&gone.to.0),
+                        self.place(&gone.from.0)
+                    );
                     if let Some(on_disconnect) = &self.on_disconnect {
                         on_disconnect(gone, window, cx);
                     }
                 }
                 if let Some(made) = &made {
-                    log::info!("node graph: wire {made:?}");
+                    crate::info!(
+                        "node graph: wire node {:?} to {:?}",
+                        self.place(&made.from.0),
+                        self.place(&made.to.0)
+                    );
                     if let Some(on_connect) = &self.on_connect {
                         on_connect(made, window, cx);
                     }

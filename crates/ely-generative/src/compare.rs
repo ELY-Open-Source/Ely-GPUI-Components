@@ -21,6 +21,8 @@ pub enum Verdict {
     Tie,
 }
 
+crate::logged_enum!(Verdict { Side(ix), Tie });
+
 type OnVerdict = Rc<dyn Fn(Verdict, &mut Window, &mut App)>;
 
 /// A side's heading: its model's name, or a letter while the comparison is blind and undecided.
@@ -98,7 +100,11 @@ impl RenderOnce for ABCompareView {
         assert!((2..=4).contains(&count), "a comparison of {count} sides");
         let verdict = match self.verdict {
             Some(Verdict::Side(ix)) if ix >= count => {
-                log::error!("comparison: verdict for side {ix} of {count}; none given");
+                crate::error!(
+                    "comparison: verdict for side {} of {}; none given",
+                    ix,
+                    count
+                );
                 None
             }
             verdict => verdict,
@@ -112,7 +118,7 @@ impl RenderOnce for ABCompareView {
                     .variant(ButtonVariant::Secondary)
                     .size(ControlSize::Sm)
                     .on_click(move |_, window, cx| {
-                        log::info!("comparison: {verdict:?}");
+                        crate::info!("comparison: {:?}", verdict);
                         judge(verdict, window, cx)
                     })
             })

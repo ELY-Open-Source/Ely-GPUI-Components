@@ -145,23 +145,20 @@ impl RenderOnce for ExportPanel {
         let (id, settings, on_change) = (self.id, self.settings, &on_change);
         let files = export_files(&self.name, &settings);
         let next = added(&settings);
-        let add = editing("export panel", &settings, on_change, move |all, _: ()| {
+        let add = editing(&id, &settings, on_change, move |all, _: ()| {
             all.extend(next)
         });
         let rows = settings.iter().enumerate().map(|(ix, setting)| {
-            let scale = editing(
-                "export panel",
-                &settings,
-                on_change,
-                move |all, scale: f32| all[ix].scale = scale,
-            );
+            let scale = editing(&id, &settings, on_change, move |all, scale: f32| {
+                all[ix].scale = scale
+            });
             let format = editing(
-                "export panel",
+                &id,
                 &settings,
                 on_change,
                 move |all, format: ExportFormat| all[ix].format = format,
             );
-            let remove = editing("export panel", &settings, on_change, move |all, _: ()| {
+            let remove = editing(&id, &settings, on_change, move |all, _: ()| {
                 all.remove(ix);
             });
             div()
@@ -238,7 +235,7 @@ impl RenderOnce for ExportPanel {
                     .variant(ButtonVariant::Primary)
                     .disabled(exported.is_empty())
                     .on_click(move |_, window, cx| {
-                        log::info!("export panel: {exported:?}");
+                        crate::info!("export panel: {} files", exported.len());
                         on_export(exported.clone(), window, cx);
                     }),
             )

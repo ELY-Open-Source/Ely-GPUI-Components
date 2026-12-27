@@ -116,7 +116,7 @@ impl RenderOnce for VideoGenerationTimeline {
         if let Some(key) = &self.selected
             && !self.shots.iter().any(|shot| &shot.key == key)
         {
-            log::error!("video timeline: shot {key} is not listed; none selected");
+            crate::error!("video timeline: the selected shot is not listed; none selected");
         }
         let pickable = self.on_select.is_some();
         let scroll = window
@@ -256,8 +256,9 @@ impl RenderOnce for VideoGenerationTimeline {
                                             *revealed = Some(key.clone())
                                         });
                                         if bring_into_view(&scroll, bounds, Axis::Horizontal) {
-                                            log::info!(
-                                                "video timeline: shot {key} scrolled into view"
+                                            crate::info!(
+                                                "video timeline: shot {} scrolled into view",
+                                                ix
                                             );
                                             window.request_animation_frame();
                                         }
@@ -290,7 +291,7 @@ impl RenderOnce for VideoGenerationTimeline {
                                 if chosen {
                                     return;
                                 }
-                                log::info!("video timeline: chose {key}");
+                                crate::info!("video timeline: chose shot {}", ix);
                                 pick(&key, window, cx)
                             })
                     })
@@ -311,7 +312,7 @@ impl RenderOnce for VideoGenerationTimeline {
                 .size(ControlSize::Sm)
                 .icon(IconName::Plus)
                 .on_click(move |_, window, cx| {
-                    log::info!("video timeline: extend");
+                    crate::info!("video timeline: extend");
                     extend(window, cx)
                 })
         });

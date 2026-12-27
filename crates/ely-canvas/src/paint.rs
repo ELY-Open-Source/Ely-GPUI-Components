@@ -60,7 +60,7 @@ pub(crate) fn solid(points: &[(f32, f32)], origin: Point<Pixels>) -> PathBuilder
 pub fn finish(path: PathBuilder, color: Hsla, window: &mut Window) {
     match path.build() {
         Ok(path) => window.paint_path(path, color),
-        Err(error) => log::error!("canvas: a path failed to build: {error:#}"),
+        Err(_) => crate::error!("canvas: a path failed to build"),
     }
 }
 

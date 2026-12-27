@@ -134,7 +134,11 @@ impl Scrubber {
     /// How far it has loaded.
     pub fn loaded(mut self, loaded: Duration) -> Self {
         if loaded > self.length {
-            log::error!("scrubber: loaded {loaded:?} of {:?}; it fills", self.length);
+            crate::error!(
+                "scrubber: loaded {:?} of {:?}; it fills",
+                loaded,
+                self.length
+            );
         }
         self.loaded = loaded.min(self.length);
         self
@@ -145,8 +149,9 @@ impl Scrubber {
         let after = self.chapters.last().is_none_or(|(last, _)| *last < start);
         assert!(after, "a chapter at {start:?} out of order");
         if start >= self.length {
-            log::error!(
-                "scrubber: a chapter at {start:?} past {:?}; left out",
+            crate::error!(
+                "scrubber: a chapter at {:?} past {:?}; left out",
+                start,
                 self.length
             );
             return self;
@@ -318,7 +323,7 @@ impl RenderOnce for Scrubber {
                             return;
                         };
                         let time = time_at(share, length);
-                        log::info!("scrubber: seek to {}", clock(time));
+                        crate::info!("scrubber: seek to {:?}", time);
                         pressed(time, window, cx);
                     })
                     .on_drag(Scrub(owner), |_, _, _, cx| cx.new(|_| EmptyView))
@@ -339,7 +344,7 @@ impl RenderOnce for Scrubber {
                         };
                         cx.stop_propagation();
                         let time = Duration::from_secs_f64(next);
-                        log::info!("scrubber: seek to {}", clock(time));
+                        crate::info!("scrubber: seek to {:?}", time);
                         keys(time, window, cx);
                     })
             })

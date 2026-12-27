@@ -133,7 +133,10 @@ impl RenderOnce for MindMap {
         let selected = self.selected.clone().filter(|key| {
             let placed = placed.iter().any(|topic| topic.key == *key);
             if !placed {
-                log::error!("mind map {id:?}: no topic {key}; none selected");
+                crate::error!(
+                    "mind map {:?}: the selected topic is gone; none selected",
+                    id
+                );
             }
             placed
         });
@@ -275,6 +278,9 @@ impl RenderOnce for MindMap {
         };
         let (keys, tabbed, parent_of) = (placed.clone(), selected.clone(), self.root.clone());
         let root_name = parent_of.text.clone();
+        let place = placed
+            .iter()
+            .position(|topic| Some(&topic.key) == selected.as_ref());
         let (adding, writing_tab, writing_keys) =
             (on_add.clone(), editing.clone(), editing.clone());
         let back = focus.clone();
@@ -297,7 +303,7 @@ impl RenderOnce for MindMap {
                         return;
                     }
                     cx.stop_propagation();
-                    log::info!("mind map: a child under {key}");
+                    crate::info!("mind map: a child under topic {:?}", place);
                     on_add(key, window, cx);
                 })
             })
@@ -319,14 +325,17 @@ impl RenderOnce for MindMap {
                     "enter" => {
                         cx.stop_propagation();
                         let under = parent_of.parent_of(at).unwrap_or_else(|| at.clone());
-                        log::info!("mind map: a topic under {under}");
+                        crate::info!(
+                            "mind map: a topic under topic {:?}",
+                            keys.iter().position(|topic| topic.key == under)
+                        );
                         if let Some(on_add) = &on_add {
                             on_add(&under, window, cx);
                         }
                     }
                     "backspace" | "delete" if parent_of.key != *at => {
                         cx.stop_propagation();
-                        log::info!("mind map: remove {at}");
+                        crate::info!("mind map: remove topic {:?}", place);
                         if let Some(on_remove) = &on_remove {
                             on_remove(at, window, cx);
                         }

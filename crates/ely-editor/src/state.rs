@@ -207,9 +207,9 @@ impl Focusable for CodeEditor {
 }
 
 /// Whether a mark the owner sent fits the text; one that does not is logged and dropped.
-fn kept(fits: bool, what: &str) -> bool {
+fn kept(fits: bool, what: &'static str) -> bool {
     if !fits {
-        log::error!("code editor: {what} lies off the text; dropped");
+        crate::error!("code editor: {} lies off the text; dropped", what);
     }
     fits
 }
@@ -242,7 +242,7 @@ impl CodeEditor {
                 if prompt.is_empty() {
                     return;
                 }
-                log::info!("code editor: asked {prompt:?}");
+                crate::info!("code editor: asked, {} bytes", prompt.len());
                 field.update(cx, |field, cx| field.set_text("", cx));
                 cx.emit(EditorEvent::Asked(prompt.into()));
             }),
@@ -396,8 +396,9 @@ impl CodeEditor {
     pub fn tab_size(mut self, size: usize) -> Self {
         assert!(size > 0, "a tab spans at least one column");
         if size > 256 {
-            log::error!(
-                "code editor: a tab of {size} columns is wider than 256; it stays {}",
+            crate::error!(
+                "code editor: a tab of {} columns is wider than 256; it stays {}",
+                size,
                 self.options.tab
             );
             return self;
@@ -515,7 +516,7 @@ impl CodeEditor {
 
     /// Whether it takes no typing.
     pub fn set_read_only(&mut self, read_only: bool, cx: &mut Context<Self>) {
-        log::info!("code editor: read only {read_only}");
+        crate::info!("code editor: read only {}", read_only);
         self.options.read_only = read_only;
         cx.notify();
     }
@@ -614,7 +615,7 @@ impl CodeEditor {
         if !self.marks.breakpoints.remove(&line) {
             self.marks.breakpoints.insert(line);
         }
-        log::info!("code editor: breakpoints {:?}", self.marks.breakpoints);
+        crate::info!("code editor: {} breakpoints", self.marks.breakpoints.len());
         cx.notify();
     }
 
@@ -738,6 +739,10 @@ pub(crate) fn positive(value: f32, what: &'static str) -> Option<f32> {
     if value > 0.0 && (value * value).is_finite() {
         return Some(value);
     }
-    log::error!("code editor: {what} {value} is not above zero or is too large; the default stays");
+    crate::error!(
+        "code editor: {} {} is not above zero or is too large; the default stays",
+        what,
+        value
+    );
     None
 }

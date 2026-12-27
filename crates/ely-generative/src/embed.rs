@@ -77,18 +77,20 @@ impl EmbeddingVisualizer {
         }
         let points: Vec<Embedded> = points
             .into_iter()
-            .filter(|point| {
+            .enumerate()
+            .filter(|(ix, point)| {
                 let held = point.group < groups.len();
                 if !held {
-                    log::error!(
+                    crate::error!(
                         "embedding: point {} in group {} of {}; left out",
-                        point.key,
+                        ix,
                         point.group,
                         groups.len()
                     );
                 }
                 held
             })
+            .map(|(_, point)| point)
             .collect();
         for point in &points {
             assert!(
@@ -178,7 +180,11 @@ impl RenderOnce for EmbeddingVisualizer {
                     view.hidden.insert(ix);
                 }
                 view.hovered = None;
-                log::info!("embedding: {name} hidden {}", view.hidden.contains(&ix));
+                crate::info!(
+                    "embedding: group {} hidden {}",
+                    ix,
+                    view.hidden.contains(&ix)
+                );
                 cx.notify();
             })
         });
@@ -291,7 +297,7 @@ impl RenderOnce for EmbeddingVisualizer {
                     pressed.update(cx, |view, _| view.from = event.position)
                 })
                 .on_drag(Spin(owner), |_, _, _, cx| {
-                    log::info!("embedding: a drag turns the view");
+                    crate::info!("embedding: a drag turns the view");
                     cx.new(|_| EmptyView)
                 })
                 .on_drag_move(move |event: &DragMoveEvent<Spin>, _, cx| {
@@ -330,7 +336,7 @@ impl RenderOnce for EmbeddingVisualizer {
                 keys.update(cx, |view, cx| {
                     view.turn = turned(view.turn, by);
                     view.hovered = None;
-                    log::info!(
+                    crate::info!(
                         "embedding: turned to {:.2}, {:.2}",
                         view.turn.0,
                         view.turn.1

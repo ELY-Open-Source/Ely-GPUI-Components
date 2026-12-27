@@ -100,7 +100,9 @@ impl RenderOnce for TTSVoicePicker {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         for key in [&self.selected, &self.playing].into_iter().flatten() {
             if !self.voices.iter().any(|voice| &voice.key == key) {
-                log::error!("voice picker: voice {key} is not listed; none marked");
+                crate::error!(
+                    "voice picker: the voice selected or playing is not listed; none marked"
+                );
             }
         }
         let pickable = self.on_select.is_some();
@@ -121,11 +123,8 @@ impl RenderOnce for TTSVoicePicker {
         let theme = cx.theme();
         let colors = theme.colors.clone();
         let label = theme.label_width();
-        let rows = self
-            .voices
-            .into_iter()
-            .zip(focuses)
-            .map(|(voice, (focus, focused))| {
+        let rows = self.voices.into_iter().zip(focuses).enumerate().map(
+            |(ix, (voice, (focus, focused)))| {
                 let chosen = self.selected.as_ref() == Some(&voice.key);
                 let sounding = self.playing.as_ref() == Some(&voice.key);
                 let (pick, play, key) = (
@@ -157,7 +156,7 @@ impl RenderOnce for TTSVoicePicker {
                     .on_click(move |_, window, cx| {
                         cx.stop_propagation();
                         let next = (!sounding).then(|| key.clone());
-                        log::info!("voice picker: sample {next:?}");
+                        crate::info!("voice picker: sample {} plays {}", ix, next.is_some());
                         play(next, window, cx)
                     })
                 });
@@ -193,7 +192,7 @@ impl RenderOnce for TTSVoicePicker {
                                 if chosen {
                                     return;
                                 }
-                                log::info!("voice picker: chose {key}");
+                                crate::info!("voice picker: chose {}", ix);
                                 pick(&key, window, cx)
                             })
                     })
@@ -245,7 +244,8 @@ impl RenderOnce for TTSVoicePicker {
                             .gap_1()
                             .children(voice.tags.into_iter().map(Badge::new)),
                     )
-            });
+            },
+        );
         div().flex().flex_col().gap_0p5().children(rows)
     }
 }

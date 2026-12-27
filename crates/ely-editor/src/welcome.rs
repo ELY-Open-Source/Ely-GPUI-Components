@@ -144,7 +144,7 @@ impl RenderOnce for RecentProjects {
                 .when_some(open, |row, open| {
                     row.on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
                         .on_click(move |_, window, cx| {
-                            log::info!("recent projects: open {ix}");
+                            crate::info!("recent projects: open {}", ix);
                             open(ix, window, cx)
                         })
                 })

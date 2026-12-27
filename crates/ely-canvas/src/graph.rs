@@ -131,7 +131,7 @@ pub(crate) type Ends = ((f32, f32), (f32, f32), SharedString);
 /// An edge's ends; none when a node or port it names left the graph.
 pub(crate) fn ends(nodes: &[Node], edge: &Edge) -> Option<Ends> {
     let node = |key: &SharedString| nodes.iter().find(|node| node.key == *key);
-    let ends = node(&edge.from.0)
+    node(&edge.from.0)
         .zip(node(&edge.to.0))
         .and_then(|(from, to)| {
             let (out, input) = (from.row(true, &edge.from.1)?, to.row(false, &edge.to.1)?);
@@ -140,11 +140,7 @@ pub(crate) fn ends(nodes: &[Node], edge: &Edge) -> Option<Ends> {
                 to.socket(false, input),
                 from.outputs[out].kind.clone(),
             ))
-        });
-    if ends.is_none() {
-        log::error!("node editor: edge {edge:?} names a node or port gone from the graph");
-    }
-    ends
+        })
 }
 
 /// The socket within `reach` of `point`, the topmost node first.

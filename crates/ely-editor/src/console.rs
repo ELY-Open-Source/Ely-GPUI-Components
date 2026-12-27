@@ -63,7 +63,10 @@ impl OutputPanel {
         let channels: Vec<SharedString> = channels.into_iter().map(Into::into).collect();
         let channel = channel.into();
         if !channels.contains(&channel) {
-            log::error!("output panel: {channel} is not among {channels:?}; none chosen");
+            crate::error!(
+                "output panel: the channel is not among the {} offered; none chosen",
+                channels.len()
+            );
         }
         Self {
             id: id.into(),
@@ -316,7 +319,7 @@ impl RenderOnce for DebugConsole {
                         if text.is_empty() {
                             return;
                         }
-                        log::info!("debug console: {text}");
+                        crate::info!("debug console: {} bytes entered", text.len());
                         field.update(cx, |field, cx| field.set_text("", cx));
                         if let Some(eval) = &eval {
                             eval(&text.into(), window, cx);

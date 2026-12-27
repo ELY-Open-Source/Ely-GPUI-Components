@@ -270,7 +270,7 @@ impl RenderOnce for ImageCropper {
                         };
                         cx.stop_propagation();
                         let next = dragged(now, Grip::default(), by, LEAST, shape);
-                        log::info!("image cropper: moved to {:.2}, {:.2}", next.x, next.y);
+                        crate::info!("image cropper: moved to {:.2}, {:.2}", next.x, next.y);
                         key_change(next, window, cx);
                     })
             })

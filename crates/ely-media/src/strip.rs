@@ -7,7 +7,7 @@ use gpui::{
     transparent_black,
 };
 
-use super::scrubber::{OnTime, along, clock, time_at};
+use super::scrubber::{OnTime, along, time_at};
 use crate::{
     i18n,
     primitives::{FocusRing, tab_stop},
@@ -25,6 +25,8 @@ pub(crate) enum End {
     In,
     Out,
 }
+
+crate::logged_enum!(End { In, Out });
 
 /// The trim after `end` moves to `to`, kept within `length` and at least `LEAST` long.
 pub(crate) fn trimmed(
@@ -118,14 +120,18 @@ impl VideoThumbnailStrip {
     pub fn trim(mut self, start: Duration, end: Duration) -> Self {
         assert!(start + LEAST <= end, "a trim of {start:?} to {end:?}");
         if end > self.length {
-            log::error!(
-                "thumbnail strip: a trim to {end:?} past {:?}; it ends there",
+            crate::error!(
+                "thumbnail strip: a trim to {:?} past {:?}; it ends there",
+                end,
                 self.length
             );
         }
         let end = end.min(self.length);
         if start + LEAST > end {
-            log::error!("thumbnail strip: a trim from {start:?} leaves too little; none kept");
+            crate::error!(
+                "thumbnail strip: a trim from {:?} leaves too little; none kept",
+                start
+            );
             self.trim = None;
             return self;
         }
@@ -291,7 +297,7 @@ impl RenderOnce for VideoThumbnailStrip {
                         pressed_strip.update(cx, |strip, _| strip.held = held);
                         if held.is_none() {
                             let time = time_at(at, length);
-                            log::info!("video strip: seek to {}", clock(time));
+                            crate::info!("video strip: seek to {:?}", time);
                             pressed(None, time, window, cx);
                         }
                     })
@@ -322,7 +328,7 @@ impl RenderOnce for VideoThumbnailStrip {
                             _ => return,
                         };
                         cx.stop_propagation();
-                        log::info!("video strip: {:?} at {}", held, clock(time));
+                        crate::info!("video strip: {:?} at {:?}", held, time);
                         keys(held, time, window, cx);
                     })
             })

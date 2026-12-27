@@ -45,7 +45,7 @@ impl AspectRatioPicker {
     ) -> Self {
         let ratios: Vec<(u32, u32)> = ratios.into_iter().collect();
         if !ratios.contains(&selected) {
-            log::error!(
+            crate::error!(
                 "aspect ratio: {}:{} is not among the ratios; none selected",
                 selected.0,
                 selected.1
@@ -129,7 +129,7 @@ impl RenderOnce for AspectRatioPicker {
                         if chosen {
                             return;
                         }
-                        log::info!("aspect ratio: {}:{}", ratio.0, ratio.1);
+                        crate::info!("aspect ratio: {}:{}", ratio.0, ratio.1);
                         if let Some(pick) = &pick {
                             pick(ratio, window, cx);
                         }

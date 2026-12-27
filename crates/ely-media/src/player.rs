@@ -233,7 +233,7 @@ impl RenderOnce for VideoPlayer {
         };
         let toggle: Option<Run> = self.on_play.clone().map(|play| {
             Rc::new(move |window: &mut Window, cx: &mut App| {
-                log::info!("video player: {}", if playing { "pause" } else { "play" });
+                crate::info!("video player: {}", if playing { "pause" } else { "play" });
                 play(!playing, window, cx)
             }) as Run
         });
@@ -243,7 +243,7 @@ impl RenderOnce for VideoPlayer {
             .zip(self.captions)
             .map(|(set, on)| {
                 Rc::new(move |window: &mut Window, cx: &mut App| {
-                    log::info!("video player: captions {}", if on { "off" } else { "on" });
+                    crate::info!("video player: captions {}", if on { "off" } else { "on" });
                     set(!on, window, cx)
                 }) as Run
             });
@@ -269,7 +269,7 @@ impl RenderOnce for VideoPlayer {
                     "speed",
                     IconName::Gauge,
                     Rc::new(move |window, cx| {
-                        log::info!("video player: speed {next}×");
+                        crate::info!("video player: speed {}×", next);
                         set(next, window, cx)
                     }),
                 ))

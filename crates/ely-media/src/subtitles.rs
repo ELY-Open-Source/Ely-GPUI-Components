@@ -79,6 +79,8 @@ pub(crate) enum Edge {
     End,
 }
 
+crate::logged_enum!(Edge { Start, End });
+
 /// The cues after `key`'s `edge` reads `text`, in time order, or why they stay as they were.
 pub(crate) fn retimed(cues: &[Cue], key: &str, edge: Edge, text: &str) -> Result<Vec<Cue>, String> {
     let time = parse_time(text).ok_or_else(|| {
@@ -198,13 +200,17 @@ impl RenderOnce for SubtitleEditor {
                             *wrong = None;
                             cx.notify();
                         });
-                        log::info!("subtitle editor: {key} {edge:?} at {}", text.trim());
+                        crate::info!("subtitle editor: cue {} {:?} retimed", ix, edge);
                         if let Some(change) = &change {
                             change(&next, window, cx);
                         }
                     }
                     Err(reason) => {
-                        log::info!("subtitle editor: {key} kept: {reason}");
+                        crate::info!(
+                            "subtitle editor: cue {} {:?} does not fit; kept as it was",
+                            ix,
+                            edge
+                        );
                         wrong.update(cx, |wrong, cx| {
                             *wrong = Some((key.clone(), reason));
                             cx.notify();
@@ -262,7 +268,7 @@ impl RenderOnce for SubtitleEditor {
                     .on_click(move |_, window, cx| {
                         let next: Vec<Cue> =
                             cues.iter().filter(|cue| cue.key != key).cloned().collect();
-                        log::info!("subtitle editor: removed {key}");
+                        crate::info!("subtitle editor: removed cue {}", ix);
                         change(&next, window, cx)
                     })
             });
@@ -332,7 +338,7 @@ impl RenderOnce for SubtitleEditor {
                         text: SharedString::default(),
                     });
                     next.sort_by_key(|cue| cue.start);
-                    log::info!("subtitle editor: added {key} at {}", stamp(at));
+                    crate::info!("subtitle editor: added a cue at {:?}", at);
                     change(&next, window, cx)
                 })
         });

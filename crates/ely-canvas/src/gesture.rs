@@ -143,7 +143,7 @@ pub(super) fn commit(
     match gesture {
         Gesture::Marquee { from, to } => {
             let keys = inside(&scene.shapes, &Frame::spanning(from, to));
-            log::info!("tool layer: marquee takes {keys:?}");
+            crate::info!("tool layer: marquee takes {} shapes", keys.len());
             if let Some(on_select) = &handlers.on_select {
                 on_select(&keys, window, cx);
             }
@@ -159,7 +159,11 @@ pub(super) fn commit(
             if by == (0.0, 0.0) {
                 return;
             }
-            log::info!("tool layer: move {:?} by {by:?}", scene.selected);
+            crate::info!(
+                "tool layer: move {} shapes by {:?}",
+                scene.selected.len(),
+                by
+            );
             if let Some(on_move) = &handlers.on_move {
                 on_move(&scene.selected, by, window, cx);
             }
@@ -170,13 +174,13 @@ pub(super) fn commit(
             from,
             to,
         } => {
-            let Some(shape) = scene.shapes.iter().find(|shape| shape.key == key) else {
-                log::error!("tool layer: resized shape {key} left the canvas");
+            let Some(ix) = scene.shapes.iter().position(|shape| shape.key == key) else {
+                crate::error!("tool layer: the resized shape left the canvas");
                 return;
             };
-            let frame = shape.frame;
+            let frame = scene.shapes[ix].frame;
             let next = resized(frame, handle, (to.0 - from.0, to.1 - from.1), LEAST, square);
-            log::info!("tool layer: resize {key} to {next:?}");
+            crate::info!("tool layer: resize shape {} to {:?}", ix, next);
             if let Some(on_resize) = &handlers.on_resize {
                 on_resize(&key, next, window, cx);
             }
@@ -186,32 +190,35 @@ pub(super) fn commit(
             if frame.w.max(frame.h) < LEAST {
                 return;
             }
-            log::info!("tool layer: draw {kind:?} at {frame:?}");
+            crate::info!("tool layer: draw {} at {:?}", kind.word(), frame);
             if let Some(on_draw) = &handlers.on_draw {
                 on_draw(kind, frame, window, cx);
             }
         }
         Gesture::Linking { from, to } => {
-            if !scene.shapes.iter().any(|shape| shape.key == from) {
-                log::error!("tool layer: the link's shape {from} left the canvas");
+            let Some(source) = scene.shapes.iter().position(|shape| shape.key == from) else {
+                crate::error!("tool layer: the link's shape left the canvas");
                 return;
-            }
+            };
             let Some(ix) = hit(&scene.shapes, to, REACH / scene.view.zoom) else {
-                log::info!("tool layer: the link from {from} lands on nothing");
+                crate::info!(
+                    "tool layer: the link from shape {} lands on nothing",
+                    source
+                );
                 return;
             };
             let target = &scene.shapes[ix].key;
             if *target == from {
                 return;
             }
-            log::info!("tool layer: link {from} to {target}");
+            crate::info!("tool layer: link shape {} to {}", source, ix);
             if let Some(on_link) = &handlers.on_link {
                 on_link(&from, target, window, cx);
             }
         }
         Gesture::Stroke { points } if points.len() > 1 => {
             let (kind, frame) = path(&points, brush.size);
-            log::info!("tool layer: a stroke of {} points", points.len());
+            crate::info!("tool layer: a stroke of {} points", points.len());
             if let Some(on_draw) = &handlers.on_draw {
                 on_draw(kind, frame, window, cx);
             }

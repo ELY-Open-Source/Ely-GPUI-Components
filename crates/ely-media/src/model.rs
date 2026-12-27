@@ -166,7 +166,7 @@ impl RenderOnce for ModelViewer {
                 ControlSize::Sm,
                 next != now,
                 move |window, cx| {
-                    log::info!("model viewer: {key}");
+                    crate::info!("model viewer: {}", key);
                     move_to(next, window, cx)
                 },
                 cx,
@@ -197,7 +197,7 @@ impl RenderOnce for ModelViewer {
                 pressed.update(cx, |from, _| *from = event.position)
             })
             .on_drag(Orbiting(owner), |_, _, _, cx| {
-                log::info!("model viewer: a drag turns the view");
+                crate::info!("model viewer: a drag turns the view");
                 cx.new(|_| EmptyView)
             })
             .on_drag_move(move |event: &DragMoveEvent<Orbiting>, window, cx| {
@@ -239,7 +239,7 @@ impl RenderOnce for ModelViewer {
                     _ => return,
                 };
                 cx.stop_propagation();
-                log::info!(
+                crate::info!(
                     "model viewer: turned to {:.2}, {:.2} at {:.2}",
                     next.yaw,
                     next.pitch,

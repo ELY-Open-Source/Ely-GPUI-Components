@@ -248,7 +248,7 @@ impl RenderOnce for ToolLayer {
                     vec![Shape::new("+link", "Link", kind, frame)]
                 }
                 None => {
-                    log::error!("tool layer: the link's shape {from} left the canvas");
+                    crate::error!("tool layer: the link's shape left the canvas");
                     Vec::new()
                 }
             },
@@ -282,7 +282,7 @@ impl RenderOnce for ToolLayer {
             .and_then(|shape| writing::field(&editing, in_view(&view, &shape.frame), cx));
         if field.is_none() && writing_on.is_some() && editing.read(cx).field().is_some() {
             let closing = editing.clone();
-            log::info!("tool layer: the shape written on left the canvas");
+            crate::info!("tool layer: the shape written on left the canvas");
             window.defer(cx, move |window, cx| {
                 closing.update(cx, |editing, cx| editing.finish(true, window, cx))
             });
@@ -342,14 +342,14 @@ impl RenderOnce for ToolLayer {
                 move |event, window, cx| match event.keystroke.key.as_str() {
                     "backspace" | "delete" if !gone.is_empty() => {
                         cx.stop_propagation();
-                        log::info!("tool layer: delete {gone:?}");
+                        crate::info!("tool layer: delete {} shapes", gone.len());
                         if let Some(on_delete) = &on_delete {
                             on_delete(&gone, window, cx);
                         }
                     }
                     "escape" if !gone.is_empty() => {
                         cx.stop_propagation();
-                        log::info!("tool layer: nothing selected");
+                        crate::info!("tool layer: nothing selected");
                         if let Some(on_select) = &let_go {
                             on_select(&[], window, cx);
                         }
@@ -434,7 +434,7 @@ impl RenderOnce for ToolLayer {
                     std::mem::take(&mut hand.gesture)
                 });
                 if matches!(gesture, Gesture::Marquee { .. }) {
-                    log::info!("tool layer: nothing selected");
+                    crate::info!("tool layer: nothing selected");
                     if let Some(on_select) = &select_on_up {
                         on_select(&[], window, cx);
                     }
@@ -471,12 +471,12 @@ impl RenderOnce for ToolLayer {
 /// Ends a pen path the tool left: two points or more go to the owner after this frame, a lone point is dropped.
 fn end_path(points: Vec<(f32, f32)>, on_draw: Option<OnDraw>, window: &mut Window, cx: &mut App) {
     if points.len() < 2 {
-        log::info!("tool layer: the pen left a lone point, dropped");
+        crate::info!("tool layer: the pen left a lone point, dropped");
         return;
     }
     window.defer(cx, move |window, cx| {
         let (kind, frame) = path(&points, PEN);
-        log::info!("tool layer: the pen left a path of {} points", points.len());
+        crate::info!("tool layer: the pen left a path of {} points", points.len());
         if let Some(on_draw) = &on_draw {
             on_draw(kind, frame, window, cx);
         }

@@ -377,7 +377,7 @@ impl RenderOnce for InpaintCanvas {
                     _ => return,
                 };
                 cx.stop_propagation();
-                log::info!("inpaint canvas: brush {next:.3}, erase {swap}");
+                crate::info!("inpaint canvas: brush {:.3}, erase {}", next, swap);
                 keys(next, swap, window, cx)
             });
         let Some(on_stroke) = on_stroke else {
@@ -387,7 +387,11 @@ impl RenderOnce for InpaintCanvas {
         pen(area, &drawing, move |stroke, window, cx| {
             let bounds = sized.read(cx).bounds;
             let points = stroke.iter().map(|at| share(bounds, *at)).collect();
-            log::info!("inpaint canvas {id:?}: a stroke of {} points", stroke.len());
+            crate::info!(
+                "inpaint canvas {:?}: a stroke of {} points",
+                id,
+                stroke.len()
+            );
             on_stroke(
                 MaskStroke {
                     points,

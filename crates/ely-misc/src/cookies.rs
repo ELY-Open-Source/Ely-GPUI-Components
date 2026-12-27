@@ -71,7 +71,10 @@ impl RenderOnce for CookieBanner {
             on: vec![false; count],
         });
         if choosing.read(cx).on.len() != count {
-            log::error!("cookie banner {id:?}: its kinds changed; each starts off again");
+            crate::error!(
+                "cookie banner {:?}: its kinds changed; each starts off again",
+                id
+            );
             choosing.update(cx, |choosing, _| choosing.on = vec![false; count]);
         }
         let choose = tab_stop((id.clone(), "choose").into(), true, window, cx);
@@ -80,7 +83,7 @@ impl RenderOnce for CookieBanner {
         let colors = &theme.colors;
         let names: Rc<[SharedString]> = self.kinds.iter().map(|(name, _)| name.clone()).collect();
         let answer = move |picked: Vec<SharedString>, window: &mut Window, cx: &mut App| {
-            log::info!("cookie banner: {} kinds on", picked.len());
+            crate::info!("cookie banner: {} kinds on", picked.len());
             on_choose(&picked, window, cx);
         };
         let answer = Rc::new(answer);
@@ -159,7 +162,7 @@ impl RenderOnce for CookieBanner {
                             .variant(ButtonVariant::Ghost)
                             .focus_handle(&choose)
                             .on_click(move |_, _, cx| {
-                                log::info!("cookie banner: choosing");
+                                crate::info!("cookie banner: choosing");
                                 opened.update(cx, |choosing, cx| {
                                     choosing.open = true;
                                     cx.notify();

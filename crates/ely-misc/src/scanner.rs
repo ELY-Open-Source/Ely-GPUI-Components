@@ -17,7 +17,7 @@ type OnScan = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 /// The text of the first QR code that decodes in a frame of gpui's BGRA pixels.
 pub(crate) fn read(frame: &RenderImage) -> Option<String> {
     let Some(pixels) = frame.as_bytes(0) else {
-        log::error!("qr code scanner: a frame with no pixels");
+        crate::error!("qr code scanner: a frame with no pixels");
         return None;
     };
     let size = frame.size(0);
@@ -108,7 +108,7 @@ impl RenderOnce for QrCodeScanner {
                     }) else {
                         return;
                     };
-                    log::info!("qr code scanner: read {text}");
+                    crate::info!("qr code scanner: read {} bytes", text.len());
                     if let Some(on_scan) = on_scan {
                         on_scan(&text, window, cx);
                     }

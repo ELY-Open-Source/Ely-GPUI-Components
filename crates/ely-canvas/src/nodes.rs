@@ -166,7 +166,8 @@ impl RenderOnce for NodeGraph {
         );
         let cards: Vec<AnyElement> = nodes
             .iter()
-            .map(|node| {
+            .enumerate()
+            .map(|(place, node)| {
                 let frame = in_view(&view, &node.frame());
                 let chosen = self.selected.contains(&node.key);
                 let (grab, key, on_select) =
@@ -185,7 +186,7 @@ impl RenderOnce for NodeGraph {
                         cx.stop_propagation();
                         let bounds = grab.read(cx).bounds;
                         let at = point_of(event.position, bounds);
-                        log::info!("node graph: select {key}");
+                        crate::info!("node graph: select node {}", place);
                         if let Some(on_select) = &on_select {
                             on_select(std::slice::from_ref(&key), window, cx);
                         }
@@ -244,10 +245,10 @@ impl RenderOnce for NodeGraph {
                                     to: at,
                                 }
                             } else {
-                                let wired = edges
-                                    .iter()
-                                    .find(|edge| edge.to == (node_key.clone(), port_key.clone()));
-                                let source = wired.and_then(|edge| {
+                                let wired = edges.iter().enumerate().find(|(_, edge)| {
+                                    edge.to == (node_key.clone(), port_key.clone())
+                                });
+                                let source = wired.and_then(|(at, edge)| {
                                     let port = nodes
                                         .iter()
                                         .find(|node| node.key == edge.from.0)?
@@ -255,23 +256,21 @@ impl RenderOnce for NodeGraph {
                                         .iter()
                                         .find(|port| port.key == edge.from.1);
                                     if port.is_none() {
-                                        log::error!("node editor: edge {edge:?} starts at a port gone from the graph");
+                                        crate::error!("node editor: edge {} starts at no port", at);
                                     }
                                     Some(edge).zip(port)
                                 });
                                 match source {
-                                    Some((edge, port)) => {
-                                        Pull::Wiring {
-                                            from: Socket {
-                                                node: edge.from.0.clone(),
-                                                port: edge.from.1.clone(),
-                                                out: true,
-                                                kind: port.kind.clone(),
-                                            },
-                                            lifted: Some(edge.clone()),
-                                            to: at,
-                                        }
-                                    }
+                                    Some((edge, port)) => Pull::Wiring {
+                                        from: Socket {
+                                            node: edge.from.0.clone(),
+                                            port: edge.from.1.clone(),
+                                            out: true,
+                                            kind: port.kind.clone(),
+                                        },
+                                        lifted: Some(edge.clone()),
+                                        to: at,
+                                    },
                                     None => Pull::Idle,
                                 }
                             };
@@ -359,11 +358,7 @@ impl RenderOnce for NodeGraph {
                         ))
                     });
                     if wiring.is_none() {
-                        log::error!(
-                            "node editor: the wire's port {}.{} left the graph",
-                            from.node,
-                            from.port
-                        );
+                        crate::error!("node editor: the pulled wire's port left the graph");
                     }
                     wiring
                 }
@@ -378,8 +373,18 @@ impl RenderOnce for NodeGraph {
                 move |bounds, _, window, _| {
                     let drawn = edges
                         .iter()
-                        .filter(|edge| Some(*edge) != lifted.as_ref())
-                        .filter_map(|edge| ends(&nodes, edge))
+                        .enumerate()
+                        .filter(|(_, edge)| Some(*edge) != lifted.as_ref())
+                        .filter_map(|(ix, edge)| {
+                            let ends = ends(&nodes, edge);
+                            if ends.is_none() {
+                                crate::error!(
+                                    "node editor: edge {} names a node or port gone from the graph",
+                                    ix
+                                );
+                            }
+                            ends
+                        })
                         .map(|(from, to, kind)| (from, to, hue(&kind)))
                         .chain(
                             pending

@@ -11,6 +11,12 @@ pub struct Crop {
     pub h: f32,
 }
 
+impl crate::primitives::Logged for Crop {
+    fn show(&self, f: &mut std::fmt::Formatter<'_>, display: bool) -> std::fmt::Result {
+        ((self.x, self.y), (self.w, self.h)).show(f, display)
+    }
+}
+
 impl Crop {
     /// The whole picture.
     pub const WHOLE: Self = Self {

@@ -127,7 +127,7 @@ impl RenderOnce for AudioGenerationPlayer {
                     .tooltip(tip)
                     .disabled(making.is_some())
                     .on_click(move |_, window, cx| {
-                        log::info!("audio generation: {key}");
+                        crate::info!("audio generation: {}", key);
                         run(window, cx)
                     })
             })

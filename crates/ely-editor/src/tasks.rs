@@ -231,7 +231,7 @@ impl RenderOnce for TaskRunner {
                                 .tooltip(words)
                                 .when_some(action, |button, action| {
                                     button.on_click(move |_, window, cx| {
-                                        log::info!("task runner: {words} {ix}");
+                                        crate::info!("task runner: {} {}", words, ix);
                                         action(ix, window, cx)
                                     })
                                 }),

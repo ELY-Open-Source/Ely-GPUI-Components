@@ -83,7 +83,7 @@ impl RenderOnce for MaskBrush {
                     .tooltip(tip)
                     .disabled(empty)
                     .on_click(move |_, window, cx| {
-                        log::info!("mask brush: {key}");
+                        crate::info!("mask brush: {}", key);
                         run(window, cx)
                     })
             })

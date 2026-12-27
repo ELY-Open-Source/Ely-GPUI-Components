@@ -18,11 +18,11 @@ pub(super) fn begin(
     window: &mut Window,
     cx: &mut App,
 ) {
-    log::info!("canvas: writing on {key}");
+    crate::info!("canvas: writing over {} bytes", words.len());
     editing.update(cx, |editing, _| {
         editing.on_commit = Some(Rc::new(
             move |text: &SharedString, window: &mut Window, cx: &mut App| {
-                log::info!("canvas: {key} reads {text:?}");
+                crate::info!("canvas: {} bytes written", text.len());
                 if let Some(on_text) = &on_text {
                     on_text(&key, text, window, cx);
                 }

@@ -69,8 +69,10 @@ impl RenderOnce for LicenseViewer {
         let chosen = window.use_keyed_state((id.clone(), "chosen"), cx, |_, _| 0);
         let mut at = *chosen.read(cx);
         if at >= self.packages.len() {
-            log::error!(
-                "license viewer {id:?}: package {at} of {}; the first is shown",
+            crate::error!(
+                "license viewer {:?}: package {} of {}; the first is shown",
+                id,
+                at,
                 self.packages.len()
             );
             at = 0;
@@ -86,7 +88,7 @@ impl RenderOnce for LicenseViewer {
                         return;
                     };
                     let ix = key.parse().expect("a package's place");
-                    log::info!("license viewer: package {ix}");
+                    crate::info!("license viewer: package {}", ix);
                     chosen.update(cx, |chosen, cx| {
                         *chosen = ix;
                         cx.notify();

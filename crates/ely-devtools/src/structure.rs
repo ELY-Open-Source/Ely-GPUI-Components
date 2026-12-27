@@ -159,7 +159,7 @@ impl RenderOnce for TableStructureEditor {
         let rows = fields.iter().enumerate().map(|(ix, field)| {
             let at = |edit: fn(&mut Field, SharedString)| {
                 editing(
-                    "table structure",
+                    &id,
                     &fields,
                     on_change,
                     move |all: &mut Vec<Field>, value| edit(&mut all[ix], value),
@@ -167,7 +167,7 @@ impl RenderOnce for TableStructureEditor {
             };
             let flag = |edit: fn(&mut Field, bool)| {
                 editing(
-                    "table structure",
+                    &id,
                     &fields,
                     on_change,
                     move |all: &mut Vec<Field>, on: bool| edit(&mut all[ix], on),
@@ -181,7 +181,7 @@ impl RenderOnce for TableStructureEditor {
                 flag(|field, on| field.key = on.then_some(FieldKey::Primary)),
             );
             let remove = editing(
-                "table structure",
+                &id,
                 &fields,
                 on_change,
                 move |all: &mut Vec<Field>, _: ()| {
@@ -246,18 +246,13 @@ impl RenderOnce for TableStructureEditor {
                 false => stacked(parts, cx),
             }
         });
-        let add = editing(
-            "table structure",
-            &fields,
-            on_change,
-            |all: &mut Vec<Field>, _: ()| {
-                let name = (1..)
-                    .map(|n| format!("field_{n}"))
-                    .find(|name| all.iter().all(|field| field.name != name.as_str()))
-                    .expect("a free name");
-                all.push(Field::new(name, "text").nullable());
-            },
-        );
+        let add = editing(&id, &fields, on_change, |all: &mut Vec<Field>, _: ()| {
+            let name = (1..)
+                .map(|n| format!("field_{n}"))
+                .find(|name| all.iter().all(|field| field.name != name.as_str()))
+                .expect("a free name");
+            all.push(Field::new(name, "text").nullable());
+        });
         div()
             .relative()
             .flex()
