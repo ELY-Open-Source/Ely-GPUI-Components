@@ -871,3 +871,4 @@ Issue #80 (scarletkc). Reviewed as the working tree over `d1f40b8b`, by the patc
 
 - Round 1, `3e156921..36567eb9`: the rule, the look's path to cargo and the records PASS. FAIL: the test's runs took over the job's `GITHUB_STEP_SUMMARY`, so 15 made-up reports, 14 of them failing, would stand in the real job's summary.
 - After it: the test drops that variable for the runs it starts; with it set, the summary file stays empty.
+- Round 2, `36567eb9..0456d2c4`: PASS.
