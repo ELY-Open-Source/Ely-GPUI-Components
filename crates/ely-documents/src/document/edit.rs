@@ -100,7 +100,7 @@ impl MarkdownDocument {
                 return log::warn!("markdown document: the pressed block was written over");
             };
             log::info!("markdown document: a block opens once its text is read");
-            self.waiting = Some((start, landing, focus, self.edits + self.writes as u64));
+            self.waiting = Some((start, landing, focus, self.version()));
             return;
         }
         if !self.read_now(cx) {
@@ -260,7 +260,12 @@ impl MarkdownDocument {
                 None => return log::warn!("markdown document: the waiting block was read away"),
             },
         };
+        let held = (self.kept).filter(|kept| (kept.1, kept.2) == (self.version(), self.typed));
         self.open(ix, landing, focus, window, cx);
+        // The press that asked for it is still held.
+        if held.is_some() {
+            self.kept = Some((self.current_block(cx), self.version(), self.typed));
+        }
     }
 
     /// Takes the focus a dropped block still holds.

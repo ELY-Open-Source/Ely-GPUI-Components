@@ -354,6 +354,11 @@ impl MarkdownDocument {
         self.parsed.text == self.editor.read(cx).text()
     }
 
+    /// The count of text changes, write-backs still to be heard among them.
+    fn version(&self) -> u64 {
+        self.edits + self.writes as u64
+    }
+
     fn changed(&mut self, cx: &mut Context<Self>) {
         // Only the document writes while a block is open.
         if self.writes > 0 {

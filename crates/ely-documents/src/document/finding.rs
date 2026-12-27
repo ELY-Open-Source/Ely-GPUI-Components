@@ -56,7 +56,7 @@ impl MarkdownDocument {
                 }
                 if !self.read_now(cx) {
                     // Shown once read, if nothing else changed it.
-                    let expected = self.edits + self.writes as u64;
+                    let expected = self.version();
                     self.showing = Some((range, focus, expected));
                     return cx.notify();
                 }

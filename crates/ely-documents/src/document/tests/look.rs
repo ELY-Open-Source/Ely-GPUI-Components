@@ -632,3 +632,66 @@ fn typing_during_a_held_press_centers(cx: &mut TestAppContext) {
     let off = off_middle(&document, 4, cx);
     assert!(off < px(4.0), "{off:?} from the middle after typing");
 }
+
+/// Types in block 8 of `source`, then holds a press on block 4; block 4's top before and while held.
+fn held_after_typing<'a>(
+    source: &str,
+    cx: &'a mut TestAppContext,
+) -> (
+    gpui::Entity<super::MarkdownDocument>,
+    &'a mut gpui::VisualTestContext,
+    gpui::Point<gpui::Pixels>,
+    [gpui::Pixels; 2],
+) {
+    use gpui::{Modifiers, MouseButton};
+    let (document, cx) = open(source, MarkdownMode::Visual, cx);
+    document.update_in(cx, |document, window, cx| {
+        document.set_look(typewriter(), cx);
+        document.open(Some(8), Landing::End, true, window, cx);
+    });
+    frames(cx);
+    cx.simulate_input("x");
+    frames(cx);
+    let off = off_middle(&document, 4, cx);
+    assert!(off > px(40.0), "block 4 is {off:?} off");
+    let block = cx.debug_bounds("markdown-block-4").expect("drawn");
+    let at = gpui::point(block.left() + px(4.0), block.top() + px(4.0));
+    cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::none());
+    frames(cx);
+    let written = document.read_with(cx, |document, cx| {
+        document.editor.read(cx).text().contains("Paragraph 8.x")
+    });
+    assert!(written, "the press wrote block 8 back");
+    let ix = document.read_with(cx, |document, cx| {
+        assert!(document.open.is_some(), "the pressed block opened");
+        document.current_block(cx)
+    });
+    assert_eq!(ix, 4);
+    let held = top(cx);
+    (document, cx, at, [block.top(), held])
+}
+
+#[gpui::test]
+fn a_press_that_writes_a_block_back_stays_held(cx: &mut TestAppContext) {
+    use gpui::{Modifiers, MouseButton};
+    let (document, cx, at, [before, held]) = held_after_typing(&long(), cx);
+    assert!((held - before).abs() < px(1.0), "{before:?} to {held:?}");
+    cx.simulate_mouse_up(at, MouseButton::Left, Modifiers::none());
+    frames(cx);
+    let off = off_middle(&document, 4, cx);
+    assert!(off < px(4.0), "{off:?} from the middle after the release");
+}
+
+#[gpui::test]
+fn a_press_that_waits_for_a_long_read_stays_held(cx: &mut TestAppContext) {
+    use gpui::{Modifiers, MouseButton};
+    // Past `AT_ONCE` the pressed block opens once the write-back is read.
+    let code = "x".repeat(super::super::AT_ONCE);
+    let source = format!("{}```\n{code}\n```\n", long());
+    let (document, cx, at, [before, held]) = held_after_typing(&source, cx);
+    assert!((held - before).abs() < px(1.0), "{before:?} to {held:?}");
+    cx.simulate_mouse_up(at, MouseButton::Left, Modifiers::none());
+    frames(cx);
+    let off = off_middle(&document, 4, cx);
+    assert!(off < px(4.0), "{off:?} from the middle after the release");
+}

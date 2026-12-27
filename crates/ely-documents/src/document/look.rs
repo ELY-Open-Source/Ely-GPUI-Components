@@ -110,7 +110,7 @@ impl MarkdownDocument {
             .map(|height| f32::from(height).round() as u64);
         let moved = (ix, self.edits, self.typed, heights);
         if let Some(kept) = self.kept {
-            if kept == (ix, self.edits, self.typed) {
+            if kept == (ix, self.version(), self.typed) {
                 return;
             }
             self.kept = None;

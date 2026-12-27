@@ -64,7 +64,7 @@ impl MarkdownDocument {
     /// A press left a field open; a drag may follow.
     pub(super) fn pressed_open(&mut self, cx: &gpui::App) {
         self.aim = None;
-        self.kept = Some((self.current_block(cx), self.edits, self.typed));
+        self.kept = Some((self.current_block(cx), self.version(), self.typed));
         self.drag = (self.open.as_ref())
             .filter(|open| open.cell.is_none())
             .map(|_| Drag::default());
