@@ -1,5 +1,4 @@
 //! The tray's D-Bus connection outlives a message with header parts it does not know.
-#![cfg(target_os = "linux")]
 
 use std::{io::Write as _, os::unix::net::UnixStream};
 

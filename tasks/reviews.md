@@ -872,3 +872,8 @@ Issue #80 (scarletkc). Reviewed as the working tree over `d1f40b8b`, by the patc
 - Round 1, `3e156921..36567eb9`: the rule, the look's path to cargo and the records PASS. FAIL: the test's runs took over the job's `GITHUB_STEP_SUMMARY`, so 15 made-up reports, 14 of them failing, would stand in the real job's summary.
 - After it: the test drops that variable for the runs it starts; with it set, the summary file stays empty.
 - Round 2, `36567eb9..0456d2c4`: PASS.
+
+## T152, zbus, 2026-12-27
+
+- Round 1, `2b474c1f..5bdbe1be`: the fix, the published copy and T147's record PASS. FAIL: `cargo verify` never runs `crates/ely-desktop/tests/`, so the new test guarded nothing; the changelog had the whole message ignored, where only the unknown field or flag is; `README.md` and the installation page left the `zbus` patch out.
+- After it: the test is `ely-desktop`'s unit test `native::bus`, which the gate's `--lib` runs; the writer wrote the changelog line again and the two documents' words; both examples patch `zbus`, and `README.md`'s, with Ely taken from the local repository, resolves to the fixed copy.

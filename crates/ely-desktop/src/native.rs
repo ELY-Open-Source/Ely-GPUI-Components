@@ -2,6 +2,8 @@ use std::rc::Rc;
 
 use gpui::{App, AsyncApp, SharedString};
 
+#[cfg(all(test, target_os = "linux"))]
+mod bus;
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(all(

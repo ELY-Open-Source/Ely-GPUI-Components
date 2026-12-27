@@ -22,6 +22,8 @@ gpui_platform_windows = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre
 gpui_platform_macos = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "ade769f7d412d659060cad217ebc63d29b592494" }
 gpui_platform_linux = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "ade769f7d412d659060cad217ebc63d29b592494" }
 gpui_renderer_d3d11 = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "ade769f7d412d659060cad217ebc63d29b592494" }
+# Linux fix for RUSTSEC-2026-0724 from Ely's vendor/zbus.
+zbus = { git = "https://github.com/ELY-Open-Source/Ely-GPUI-Components.git", rev = "57ffcb1b945e478686a87fc1765c2306872e2e17" }
 ```
 
 ```rust
