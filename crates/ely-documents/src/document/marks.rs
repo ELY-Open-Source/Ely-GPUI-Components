@@ -71,7 +71,7 @@ impl MarkdownDocument {
             editor.set_backgrounds(washes, cx);
             editor.set_gutter_bars(bars, cx);
         });
-        log::debug!(
+        crate::debug!(
             "markdown document: {} matches marked, current {:?}",
             found.hits.len(),
             found.current
@@ -190,7 +190,7 @@ impl MarkdownDocument {
         }
         self.middle = None;
         let Some(block) = self.list.bounds_for_item(item_ix) else {
-            return log::warn!("markdown document: block {item_ix} not drawn to center");
+            return crate::warn!("markdown document: block {} not drawn to center", item_ix);
         };
         let y = block.origin.y + block.size.height * into;
         self.list

@@ -98,7 +98,7 @@ impl RenderOnce for EpubReader {
         let turn = |to: usize| {
             let (place, scroll) = (place.clone(), scroll.clone());
             move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut App| {
-                log::info!("epub reader: chapter {to}");
+                crate::info!("epub reader: chapter {}", to);
                 scroll.set_offset(gpui::Point::default());
                 set(&place, cx, |place| place.chapter = to);
             }

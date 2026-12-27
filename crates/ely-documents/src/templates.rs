@@ -151,7 +151,7 @@ impl RenderOnce for TemplatePicker {
             .selected([category.clone()])
             .on_change(move |values, _, cx| {
                 let chosen = values.first().cloned().unwrap_or_else(|| ALL.into());
-                log::info!("template picker: {chosen}");
+                crate::info!("template picker: a category picked");
                 picking.update(cx, |picking, cx| {
                     picking.category = chosen;
                     cx.notify();
@@ -216,7 +216,7 @@ impl RenderOnce for TemplatePicker {
                     ("end", _) => shown.last().copied(),
                     ("enter", Some(_)) => {
                         if let (Some(take), Some(ix)) = (&take, current) {
-                            log::info!("template picker: use {ix}");
+                            crate::info!("template picker: use {}", ix);
                             take(ix, window, cx);
                         }
                         return;
@@ -272,7 +272,7 @@ impl RenderOnce for TemplatePicker {
                                             .disabled(take.is_none())
                                             .when_some(take, |button, take| {
                                                 button.on_click(move |_, window, cx| {
-                                                    log::info!("template picker: use {ix}");
+                                                    crate::info!("template picker: use {}", ix);
                                                     take(ix, window, cx)
                                                 })
                                             }),

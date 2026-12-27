@@ -98,7 +98,7 @@ impl MarkdownDocument {
         };
         drag.at = Some(position);
         if outside && drag.scrolling.is_none() {
-            log::debug!("markdown document: a drag past the view scrolls it");
+            crate::debug!("markdown document: a drag past the view scrolls it");
             drag.scrolling = Some(cx.spawn_in(window, async move |document, cx| {
                 loop {
                     cx.background_executor().timer(TICK).await;
@@ -229,12 +229,12 @@ impl MarkdownDocument {
             .as_ref()
             .is_none_or(|open| open.input != aim.input)
         {
-            return log::info!("markdown document: the aimed field closed first");
+            return crate::info!("markdown document: the aimed field closed first");
         }
         aim.input.update(cx, |input, cx| {
             // Typing or a move since lets it lapse.
             if (input.edits().0, input.selection()) != aim.seen {
-                return log::info!("markdown document: the aimed head lapsed");
+                return crate::info!("markdown document: the aimed head lapsed");
             }
             let edge = if aim.down {
                 aim.place.start
@@ -242,7 +242,7 @@ impl MarkdownDocument {
                 aim.place.end
             };
             let Some(line) = input.bounds_for(edge) else {
-                return log::warn!("markdown document: the grown field is not laid out");
+                return crate::warn!("markdown document: the grown field is not laid out");
             };
             let head = input.offset_for_point(point(aim.x, line.center().y));
             let head = head.clamp(aim.place.start, aim.place.end);
@@ -258,7 +258,7 @@ impl MarkdownDocument {
         cx: &mut Context<Self>,
     ) -> Option<(Entity<TextInput>, Range<usize>)> {
         if !self.read_now(cx) {
-            log::info!("markdown document: a selection waits for the text's read");
+            crate::info!("markdown document: a selection waits for the text's read");
             return None;
         }
         let open = self.open.as_ref()?;
@@ -284,7 +284,7 @@ impl MarkdownDocument {
         input.update(cx, |input, cx| {
             input.select_from(anchor + shift, head + shift, cx)
         });
-        log::info!("markdown document: the open field grows to {range:?}");
+        crate::info!("markdown document: the open field grows to {:?}", range);
         self.open = Some(Open {
             range,
             input: input.clone(),

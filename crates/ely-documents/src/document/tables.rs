@@ -43,6 +43,21 @@ pub enum TableEdit {
     Delete,
 }
 
+crate::logged_enum!(TableEdit {
+    RowAbove,
+    RowBelow,
+    ColumnLeft,
+    ColumnRight,
+    DeleteRow,
+    DeleteColumn,
+    MoveRowUp,
+    MoveRowDown,
+    MoveColumnLeft,
+    MoveColumnRight,
+    Tidy,
+    Delete
+});
+
 /// Why a table edit did not happen.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TableRefusal {
@@ -57,6 +72,14 @@ pub enum TableRefusal {
     /// Nothing lies past the caret's row or column that way.
     Edge,
 }
+
+crate::logged_enum!(TableRefusal {
+    Outside,
+    Kept,
+    Beyond,
+    Mixed,
+    Edge
+});
 
 /// The table around `at` after `edit`, and the caret.
 pub(super) fn edit_table(text: &str, at: usize, edit: TableEdit) -> Result<Change, TableRefusal> {
@@ -308,7 +331,7 @@ impl MarkdownDocument {
         let grid = vec![vec![String::new(); 3]; 3];
         let (table, caret) = table_text(&grid, &[AlignKind::None; 3], (0, 0, 0), "", eol);
         let caret = from + before.len() + caret;
-        log::info!("markdown document: a table goes in");
+        crate::info!("markdown document: a table goes in");
         self.editor.update(cx, |editor, cx| {
             editor.edit([(from..end, format!("{before}{table}{after}"))], cx);
             editor.select(std::iter::once(caret..caret), cx);

@@ -274,7 +274,7 @@ impl MarkdownDocument {
     pub fn set_mode(&mut self, mode: MarkdownMode, window: &mut Window, cx: &mut Context<Self>) {
         self.commit(cx);
         self.kept = None;
-        log::info!("markdown document: {:?} to {mode:?}", self.mode);
+        crate::info!("markdown document: {:?} to {:?}", self.mode, mode);
         if !self.read_now(cx) {
             self.reparse(true, cx);
         }
@@ -364,7 +364,7 @@ impl MarkdownDocument {
         if self.writes > 0 {
             self.writes -= 1;
         } else if self.open.is_some() {
-            log::error!("markdown document: the text changed under the open block");
+            crate::error!("markdown document: the text changed under the open block");
             self.drop_open(cx);
         }
         self.replace_top();
@@ -380,7 +380,7 @@ impl MarkdownDocument {
         let (text, edits) = (self.editor.read(cx).text().to_string(), self.edits);
         if text.len() > LARGEST_READ {
             self._parsing = None;
-            log::info!("markdown document: {} bytes, too long to read", text.len());
+            crate::info!("markdown document: {} bytes, too long to read", text.len());
             // Nothing read: no blocks, no headings.
             let unread = Parsed {
                 text,
@@ -406,7 +406,7 @@ impl MarkdownDocument {
     /// Takes the read of edit `edits`; older reads drop.
     fn adopt(&mut self, read: Parsed, edits: u64, cx: &mut Context<Self>) {
         if edits != self.edits {
-            return log::debug!("markdown document: read {edits} lapsed");
+            return crate::debug!("markdown document: read {} lapsed", edits);
         }
         let (head, tail) = alike(&self.parsed, &read);
         let old = self.parsed.blocks.len();
@@ -432,7 +432,7 @@ impl MarkdownDocument {
         (self.drag, self.aim) = (None, None);
         if let Some(open) = self.open.take() {
             self.orphan = Some(open.input.focus_handle(cx));
-            log::info!("markdown document: the open block closed unwritten");
+            crate::info!("markdown document: the open block closed unwritten");
             cx.notify();
         }
     }

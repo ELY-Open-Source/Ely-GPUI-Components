@@ -58,7 +58,7 @@ fn parsed(source: &str) -> Result<Vec<ParseNode>, MathError> {
 pub(crate) fn atoms(source: &str) -> Result<Vec<Value>, MathError> {
     let read = |node: &ParseNode| {
         let mut atom = serde_json::to_value(node).map_err(|error| {
-            log::error!("latex: a formula's atom did not serialize");
+            crate::error!("latex: a formula's atom did not serialize");
             MathError::said(error.to_string())
         })?;
         unplaced(&mut atom);
@@ -210,7 +210,7 @@ fn laid(formula: &Formula) -> Result<(String, f32, f32), MathError> {
 fn guarded<T>(lay: impl FnOnce() -> T) -> Result<T, MathError> {
     catch_unwind(AssertUnwindSafe(lay)).map_err(|_| {
         // The formula is the user's text: not logged.
-        log::error!("latex: RaTeX failed to lay out a formula");
+        crate::error!("latex: RaTeX failed to lay out a formula");
         MathError::said("RaTeX could not lay out this formula")
     })
 }

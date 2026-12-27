@@ -13,19 +13,23 @@ use jiff::{
     civil::{Date, DateTime, Time},
 };
 
-/// A value a log line may carry: a number, a flag, a word written in Ely's source, a size, a duration, a date, a fieldless enum by [`logged_enum!`], or an element id as a hash; never a label, title, value, key, query, path or other text a host supplied or a person typed. An impl on any other type writes each field through its own `show`, never a derived `Debug`.
+/// A value a log line may carry: a number, a flag, a word written in Ely's source, a size, a duration, a date, an enum by [`logged_enum!`], or an element id as a hash; never a label, title, value, key, query, path or other text a host supplied or a person typed. An impl on any other type writes each field through its own `show`, never a derived `Debug`.
 #[doc(hidden)]
 pub trait Logged {
     /// Writes the value for `{}` (`display`) or `{:?}`.
     fn show(&self, f: &mut fmt::Formatter<'_>, display: bool) -> fmt::Result;
 }
 
-/// Makes a fieldless enum `Logged` by its variants' names; every variant is listed, and one with fields does not compile.
+/// Makes an enum `Logged` by its variants' names; every variant is listed, and one field, itself `Logged`, is named to be written too.
 ///
 /// ```
 /// enum Side { Left, Right }
 /// ely_core::logged_enum!(Side { Left, Right });
 /// ely_core::info!("dock: {:?}", Side::Left);
+///
+/// enum Turned { Plain, Heading(u8) }
+/// ely_core::logged_enum!(Turned { Plain, Heading(level) });
+/// ely_core::info!("block: {:?} or {:?}", Turned::Plain, Turned::Heading(2));
 /// ```
 ///
 /// A variant that carries a value, text perhaps, is refused:
@@ -34,19 +38,34 @@ pub trait Logged {
 /// enum Opened { Nothing, File(String) }
 /// ely_core::logged_enum!(Opened { Nothing, File });
 /// ```
+///
+/// Naming the field does not let text through:
+///
+/// ```compile_fail,E0277
+/// enum Opened { Nothing, File(String) }
+/// ely_core::logged_enum!(Opened { Nothing, File(path) });
+/// ```
 #[doc(hidden)]
 #[macro_export]
 macro_rules! logged_enum {
-    ($ty:ty { $($variant:ident),+ $(,)? }) => {
+    ($ty:ty { $($variant:ident $(($field:ident))?),+ $(,)? }) => {
         impl $crate::primitives::Logged for $ty {
             fn show(
                 &self,
                 f: &mut ::std::fmt::Formatter<'_>,
-                _: bool,
+                _display: bool,
             ) -> ::std::fmt::Result {
-                f.write_str(match self {
-                    $(Self::$variant => stringify!($variant),)+
-                })
+                match self {
+                    $(Self::$variant $(($field))? => {
+                        f.write_str(stringify!($variant))?;
+                        $(
+                            f.write_str("(")?;
+                            $crate::primitives::Logged::show($field, f, _display)?;
+                            f.write_str(")")?;
+                        )?
+                        Ok(())
+                    })+
+                }
             }
         }
     };

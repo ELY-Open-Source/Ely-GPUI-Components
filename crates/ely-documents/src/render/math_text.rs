@@ -417,7 +417,7 @@ impl Element for MathText {
                 }
                 // The formula is the user's text: not logged.
                 Some(Err(error)) => {
-                    log::warn!("markdown: an inline formula shows as TeX, unset");
+                    crate::warn!("markdown: an inline formula shows as TeX, unset");
                     drawn_as.push(format!(" ({error})"));
                     errors.push(swaps.len());
                     swaps.push((range.end..range.end, 0..0));
@@ -508,10 +508,11 @@ impl Element for MathText {
             let Some(bounds) = drawn_at(layout, drawn, *glue, *size) else {
                 continue;
             };
-            if let Err(error) =
-                window.paint_image(bounds, bounds, Corners::default(), image.clone(), 0, false)
+            if window
+                .paint_image(bounds, bounds, Corners::default(), image.clone(), 0, false)
+                .is_err()
             {
-                log::error!("markdown: an inline formula did not paint: {error}");
+                crate::error!("markdown: an inline formula did not paint");
             }
         }
     }

@@ -48,7 +48,15 @@ impl MarkdownDocument {
 
     /// Sets how the document shows its text.
     pub fn set_look(&mut self, look: DocumentLook, cx: &mut Context<Self>) {
-        log::info!("markdown document: look {look:?}");
+        crate::info!(
+            "markdown document: look at scale {}, focus {}, typewriter {}, line numbers {}, own measure {}, own font {}",
+            look.scale,
+            look.focus,
+            look.typewriter,
+            look.line_numbers,
+            look.measure.is_some(),
+            look.font.is_some()
+        );
         self.editor.update(cx, |editor, cx| {
             editor.set_scale(look.scale, cx);
             editor.set_focus_line(look.focus, cx);

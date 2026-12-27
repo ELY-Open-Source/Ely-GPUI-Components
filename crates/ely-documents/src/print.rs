@@ -53,6 +53,13 @@ pub struct PrintSettings {
     pub copies: u32,
 }
 
+crate::logged_enum!(Paper { Letter, A4, Legal });
+crate::logged_enum!(Margins {
+    None,
+    Narrow,
+    Normal,
+});
+
 impl Default for PrintSettings {
     fn default() -> Self {
         Self {
@@ -383,7 +390,13 @@ impl RenderOnce for PrintPreview {
                                     .variant(ButtonVariant::Primary)
                                     .on_click(
                                         move |_, window, cx| {
-                                            log::info!("print preview: print {settings:?}");
+                                            crate::info!(
+                                                "print preview: print {} copies on {:?}, landscape {}, margins {:?}",
+                                                settings.copies,
+                                                settings.paper,
+                                                settings.landscape,
+                                                settings.margins
+                                            );
                                             print(settings, window, cx)
                                         },
                                     ),

@@ -21,7 +21,7 @@ impl BlockEditor {
         }
         let selection = field.read(cx).selection();
         let tail = field.read(cx).text()[selection.end..].to_string();
-        log::info!("block editor: block {key} splits over {selection:?}");
+        crate::info!("block editor: block {} splits over {:?}", key, selection);
         self.before_change(cx);
         field.update(cx, |field, cx| {
             let end = field.text().len();
@@ -63,7 +63,7 @@ impl BlockEditor {
             return;
         }
         let (above_key, above_field) = (above.key, above.fields[0].clone());
-        log::info!("block editor: block {key} joins block {above_key}");
+        crate::info!("block editor: block {} joins block {}", key, above_key);
         self.before_change(cx);
         let joint = above_field.read(cx).text().len();
         above_field.update(cx, |field, cx| {
@@ -79,7 +79,7 @@ impl BlockEditor {
         self.clear_span(window, cx);
         self.settle(true, cx);
         if let Some(previous) = self.history.undo(self.now(cx)) {
-            log::info!("block editor: undo");
+            crate::info!("block editor: undo");
             self.restore(previous, window, cx);
         }
     }
@@ -87,7 +87,7 @@ impl BlockEditor {
     pub(crate) fn redo(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.clear_span(window, cx);
         if let Some(next) = self.history.redo(self.now(cx)) {
-            log::info!("block editor: redo");
+            crate::info!("block editor: redo");
             self.restore(next, window, cx);
         }
     }

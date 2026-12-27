@@ -23,7 +23,6 @@ entities = "1"
 gpui.workspace = true
 image.workspace = true
 jiff.workspace = true
-log.workspace = true
 mermaid-rs-renderer = { version = "0.3.1", default-features = false }
 pulldown-cmark = { version = "0.13", default-features = false }
 html5ever = "0.39"

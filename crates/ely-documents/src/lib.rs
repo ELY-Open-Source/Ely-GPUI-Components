@@ -50,6 +50,7 @@ pub use document::{
     EditRefusal, InlineFormat, LARGEST_READ, MarkdownDocument, TableEdit, TableRefusal,
     TargetBlock,
 };
+pub(crate) use ely_core::{debug, error, info, logged_enum, warn};
 pub use epub::{Chapter, EpubReader};
 pub use format::{Format, format};
 pub use history::Change;

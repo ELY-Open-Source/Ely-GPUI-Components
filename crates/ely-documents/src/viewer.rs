@@ -158,9 +158,11 @@ impl DocumentViewer {
         let pages = self.pages.len();
         let on_page = |hit: &PageHit| hit.page < pages;
         if current.is_some_and(|current| current >= hits.len()) || !hits.iter().all(on_page) {
-            log::error!(
-                "document viewer: hit {current:?} of {}, some past {pages} pages; those left",
-                hits.len()
+            crate::error!(
+                "document viewer: hit {:?} of {}, some past {} pages; those left",
+                current,
+                hits.len(),
+                pages
             );
         }
         let current = current
@@ -325,7 +327,11 @@ impl RenderOnce for DocumentViewer {
                         };
                         let at = event.position - bounds.origin - scroll.offset();
                         let at = point(f32::from(at.x) / zoom, f32::from(at.y) / zoom);
-                        log::info!("document viewer: note asked on page {ix} at {at:?}");
+                        crate::info!(
+                            "document viewer: note asked on page {} at {:?}",
+                            ix,
+                            (at.x, at.y)
+                        );
                         on_note(ix, at, window, cx);
                     })
                 })
@@ -444,7 +450,7 @@ impl RenderOnce for DocumentViewer {
                                 }
                                 if tracked.read(cx).shown_hit != target {
                                     if let Some(hit) = &target {
-                                        log::info!("document viewer: hit on page {}", hit.page);
+                                        crate::info!("document viewer: hit on page {}", hit.page);
                                         reveal(&tracked.read(cx).scroll, hit, zoom);
                                         window.request_animation_frame();
                                     }

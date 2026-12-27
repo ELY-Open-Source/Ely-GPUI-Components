@@ -16,7 +16,7 @@ type Shape<'a> = (usize, usize, &'a [(usize, usize)]);
 /// A table's shape; none once the block is no table.
 fn shape(kind: &BlockKind, fields: usize) -> Option<Shape<'_>> {
     let BlockKind::Table { columns, merged } = kind else {
-        log::error!("block editor: a {} block is no table now", kind.key());
+        crate::error!("block editor: a {} block is no table now", kind.key());
         return None;
     };
     Some((*columns, fields / columns, merged))
@@ -70,7 +70,7 @@ impl BlockEditor {
         for _ in 0..columns {
             self.add_field(key, None, window, cx);
         }
-        log::info!("table {key}: a row added");
+        crate::info!("table {}: a row added", key);
         self.after_change(cx);
     }
 
@@ -93,7 +93,7 @@ impl BlockEditor {
             columns: columns + 1,
             merged,
         };
-        log::info!("table {key}: a column added");
+        crate::info!("table {}: a column added", key);
         self.after_change(cx);
     }
 
@@ -114,13 +114,13 @@ impl BlockEditor {
             return;
         };
         if cell >= self.blocks[ix].fields.len() {
-            log::error!("table {key}: cell {cell} left the table");
+            crate::error!("table {}: cell {} left the table", key, cell);
             return;
         }
         let merged = merged.to_vec();
         let (row, at) = (cell / columns, cell % columns);
         if (column && columns == 1) || (!column && rows <= 2) {
-            log::info!("table {key}: its last line stays");
+            crate::info!("table {}: its last line stays", key);
             return;
         }
         self.before_change(cx);
@@ -145,8 +145,9 @@ impl BlockEditor {
             self.remove_field(key, ix_field);
         }
         self.blocks[ix].kind = kind;
-        log::info!(
-            "table {key}: {} removed",
+        crate::info!(
+            "table {}: {} removed",
+            key,
             if column { "a column" } else { "a row" }
         );
         self.after_change(cx);
@@ -162,7 +163,7 @@ impl BlockEditor {
             return;
         };
         if cell >= self.blocks[ix].fields.len() {
-            log::error!("table {key}: cell {cell} left the table");
+            crate::error!("table {}: cell {} left the table", key, cell);
             return;
         }
         let (row, column) = (cell / columns, cell % columns);
@@ -175,7 +176,7 @@ impl BlockEditor {
         if spanned > 1 {
             merged
                 .retain(|(at_row, at)| !(*at_row == row && *at > column && *at < column + spanned));
-            log::info!("table {key}: cell {cell} parted");
+            crate::info!("table {}: cell {} parted", key, cell);
         } else {
             let right = self.blocks[ix].fields[cell + 1].read(cx).text().to_string();
             if !right.is_empty() {
@@ -187,7 +188,7 @@ impl BlockEditor {
                 self.blocks[ix].fields[cell + 1].update(cx, |field, cx| field.set_text("", cx));
             }
             merged.push((row, column + 1));
-            log::info!("table {key}: cell {cell} merged right");
+            crate::info!("table {}: cell {} merged right", key, cell);
         }
         self.blocks[ix].kind = BlockKind::Table { columns, merged };
         self.after_change(cx);

@@ -24,7 +24,7 @@ pub(super) fn parse(text: &str, frontmatter: bool) -> Node {
     decoded(&plain, &mut taken);
     let mut free = STAND_INS.filter(|byte| !taken.contains(byte));
     let (Some(stand_in), Some(pad)) = (free.next(), free.next()) else {
-        log::warn!("markdown: \\( reads as text; the stand-in bytes are in use");
+        crate::warn!("markdown: \\( reads as text; the stand-in bytes are in use");
         return plain;
     };
     let (ticks, mut dollars, masked) = ticked(text, frontmatter);
@@ -67,9 +67,10 @@ pub(super) fn parse(text: &str, frontmatter: bool) -> Node {
             mend(&mut root, &pairs, stand_in, pad);
             return root;
         }
-        log::debug!(
-            "markdown: {} of {count} \\( pairs read as math",
-            pairs.len()
+        crate::debug!(
+            "markdown: {} of {} \\( pairs read as math",
+            pairs.len(),
+            count
         );
     }
 }

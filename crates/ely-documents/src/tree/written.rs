@@ -190,7 +190,10 @@ impl Written {
         }
         if self.depth >= DEEPEST {
             if !self.capped {
-                log::warn!("markdown: HTML nested past {DEEPEST} elements reads as text");
+                crate::warn!(
+                    "markdown: HTML nested past {} elements reads as text",
+                    DEEPEST
+                );
                 self.capped = true;
             }
             return false;

@@ -110,7 +110,7 @@ impl RenderOnce for Backlinks {
                     .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
                     .when_some(open, |row, open| {
                         row.on_click(move |_, window, cx| {
-                            log::info!("backlinks: open {ix}");
+                            crate::info!("backlinks: open {}", ix);
                             open(ix, window, cx)
                         })
                     })
@@ -213,7 +213,7 @@ impl RenderOnce for Favorites {
         let list = self.pages.iter().fold(
             Reorder::new((self.id.clone(), "pages")).on_reorder(move |from, to, window, cx| {
                 if let Some(moved) = &moved {
-                    log::info!("favorites: {from} to {to}");
+                    crate::info!("favorites: {} to {}", from, to);
                     moved(from, to, window, cx);
                 }
             }),
@@ -404,12 +404,12 @@ impl RenderOnce for TrashBin {
                         )
                         .size(ControlSize::Sm)
                         .on_confirm(move |window, cx| {
-                            log::info!("trash: emptied");
+                            crate::info!("trash: emptied");
                             empty(window, cx)
                         })
                     })),
             )
-            .children(self.pages.into_iter().map(|page| {
+            .children(self.pages.into_iter().enumerate().map(|(ix, page)| {
                 let (restore, delete, key) = (
                     self.on_restore.clone(),
                     self.on_delete.clone(),
@@ -450,7 +450,7 @@ impl RenderOnce for TrashBin {
                             .size(ControlSize::Sm)
                             .when_some(restore, |button, restore| {
                                 button.on_click(move |_, window, cx| {
-                                    log::info!("trash: restore {restore_key}");
+                                    crate::info!("trash: restore page {}", ix);
                                     restore(&restore_key, window, cx)
                                 })
                             }),
@@ -464,7 +464,7 @@ impl RenderOnce for TrashBin {
                         )
                         .size(ControlSize::Sm)
                         .on_confirm(move |window, cx| {
-                            log::info!("trash: delete {gone} for good");
+                            crate::info!("trash: delete page {} for good", ix);
                             delete(&gone, window, cx)
                         })
                     }))

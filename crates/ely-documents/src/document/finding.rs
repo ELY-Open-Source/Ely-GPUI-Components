@@ -107,7 +107,7 @@ impl MarkdownDocument {
         }
         let (range, focus, expected) = self.showing.take().expect("checked above");
         if self.edits != expected {
-            return log::info!("markdown document: a waiting match lapsed with its text");
+            return crate::info!("markdown document: a waiting match lapsed with its text");
         }
         self.shown(range, focus, window, cx);
     }
@@ -124,7 +124,7 @@ impl MarkdownDocument {
     /// `edits` as one undo step, in any mode.
     pub(super) fn replaced(&mut self, edits: Vec<(Range<usize>, String)>, cx: &mut Context<Self>) {
         if self.editor.read(cx).is_read_only() {
-            return log::warn!("markdown document: a replacement refused while read only");
+            return crate::warn!("markdown document: a replacement refused while read only");
         }
         let edits = self.beside_open(edits, cx);
         let text = self.editor.read(cx).text();
@@ -134,7 +134,7 @@ impl MarkdownDocument {
         {
             return;
         }
-        log::info!("markdown document: {} replaced", edits.len());
+        crate::info!("markdown document: {} replaced", edits.len());
         // Its own change: an open block outlives it.
         self.write(edits, cx);
     }
@@ -158,7 +158,7 @@ impl MarkdownDocument {
             .iter()
             .any(|(edit, _)| edit.start < shown.end && edit.end > shown.start)
         {
-            log::info!("markdown document: a replacement reaches into the open block");
+            crate::info!("markdown document: a replacement reaches into the open block");
             self.commit(cx);
             return edits;
         }
@@ -170,7 +170,7 @@ impl MarkdownDocument {
         let after = edited(&self.text(cx), &edits);
         if !open.append && !stands(&after, moved(shown.start)..moved(shown.end), open.cell) {
             // Written first: undo takes the replacement alone.
-            log::info!("markdown document: a replacement moves the open block's bounds");
+            crate::info!("markdown document: a replacement moves the open block's bounds");
             self.commit(cx);
             return edits;
         }

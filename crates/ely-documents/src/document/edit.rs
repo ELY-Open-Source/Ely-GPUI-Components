@@ -83,7 +83,7 @@ impl MarkdownDocument {
     ) {
         self.waiting = None;
         let pressed = match ix.map(|ix| self.parsed.blocks.get(ix)) {
-            Some(None) => return log::warn!("markdown document: a press on a block read away"),
+            Some(None) => return crate::warn!("markdown document: a press on a block read away"),
             pressed => pressed.flatten().map(|block| block.range.start),
         };
         let written = self.commit(cx);
@@ -97,14 +97,14 @@ impl MarkdownDocument {
                 Some(start) => moved(start, &written).map(Some),
             };
             let (Some(start), Some(landing)) = (start, landing.moved(&written)) else {
-                return log::warn!("markdown document: the pressed block was written over");
+                return crate::warn!("markdown document: the pressed block was written over");
             };
-            log::info!("markdown document: a block opens once its text is read");
+            crate::info!("markdown document: a block opens once its text is read");
             self.waiting = Some((start, landing, focus, self.version()));
             return;
         }
         if !self.read_now(cx) {
-            return log::warn!("markdown document: pressed while the text is read again");
+            return crate::warn!("markdown document: pressed while the text is read again");
         }
         let text = self.editor.read(cx).text();
         let (range, append, cell) = match pressed {
@@ -117,14 +117,16 @@ impl MarkdownDocument {
                         .find(|block| block.range.start == start)
                 });
                 let Some(block) = found else {
-                    return log::warn!("markdown document: the pressed block changed as one wrote");
+                    return crate::warn!(
+                        "markdown document: the pressed block changed as one wrote"
+                    );
                 };
                 let table = block.kind == TargetBlock::Table;
                 let aim = match landing {
                     Landing::Cell(Aim::Byte(at)) => match moved(at, &written) {
                         Some(at) => Some(Aim::Byte(at)),
                         None => {
-                            return log::warn!(
+                            return crate::warn!(
                                 "markdown document: the pressed cell was written over"
                             );
                         }
@@ -139,7 +141,10 @@ impl MarkdownDocument {
                     Some(aim) => match cells::find(text, block.range.clone(), aim) {
                         Some(cell) => (cell.range, false, Some((cell.at, cell.caret))),
                         None => {
-                            return log::warn!("markdown document: no cell {aim:?} in the block");
+                            return crate::warn!(
+                                "markdown document: no cell {:?} in the block",
+                                aim
+                            );
                         }
                     },
                 }
@@ -152,7 +157,7 @@ impl MarkdownDocument {
             Landing::At(at) => match moved(at, &written) {
                 Some(at) if range.contains(&at) || at == range.end => Some(at - range.start),
                 _ => {
-                    log::warn!("markdown document: the pressed byte left its block");
+                    crate::warn!("markdown document: the pressed byte left its block");
                     None
                 }
             },
@@ -166,8 +171,8 @@ impl MarkdownDocument {
             window.focus(&input.focus_handle(cx), cx);
         }
         match cell {
-            Some((at, _)) => log::info!("markdown document: cell {at:?} at {range:?} opens"),
-            None => log::info!("markdown document: block {range:?} opens"),
+            Some((at, _)) => crate::info!("markdown document: cell {:?} at {:?} opens", at, range),
+            None => crate::info!("markdown document: block {:?} opens", range),
         }
         self.open = Some(Open {
             range,
@@ -251,13 +256,13 @@ impl MarkdownDocument {
         }
         let (start, landing, focus, expected) = self.waiting.take().expect("checked above");
         if self.edits != expected {
-            return log::info!("markdown document: a waiting block lapsed with its text");
+            return crate::info!("markdown document: a waiting block lapsed with its text");
         }
         let ix = match start {
             None => None,
             Some(start) => match (self.parsed.blocks.iter()).position(|b| b.range.start == start) {
                 Some(ix) => Some(ix),
-                None => return log::warn!("markdown document: the waiting block was read away"),
+                None => return crate::warn!("markdown document: the waiting block was read away"),
             },
         };
         let held = (self.kept).filter(|kept| (kept.1, kept.2) == (self.version(), self.typed));
@@ -274,7 +279,7 @@ impl MarkdownDocument {
             return;
         };
         if self.open.is_none() && orphan.is_focused(window) {
-            log::info!("markdown document: a dropped block's focus passes to the document");
+            crate::info!("markdown document: a dropped block's focus passes to the document");
             window.focus(&self.focus_handle(cx), cx);
         }
     }
@@ -284,7 +289,7 @@ impl MarkdownDocument {
         let (Some(open), Some(holder)) = (self.open.as_mut(), window.focused(cx)) else {
             return;
         };
-        log::info!("markdown document: an overlay borrows the open block's focus");
+        crate::info!("markdown document: an overlay borrows the open block's focus");
         let watch = cx.on_focus_out(&holder, window, |document, _, window, cx| {
             let back = (document.open.as_ref())
                 .is_some_and(|open| open.input.focus_handle(cx).is_focused(window));
@@ -342,11 +347,11 @@ impl MarkdownDocument {
         };
         let at = open.range.start + lead + caret;
         let edit = (text[open.range.clone()] != written).then(|| {
-            log::info!("markdown document: block {:?} written back", open.range);
+            crate::info!("markdown document: block {:?} written back", open.range);
             (open.range.clone(), written.len())
         });
         if edit.is_some() && !self.write(vec![(open.range, written)], cx) {
-            log::error!("markdown document: the editor refused a write-back");
+            crate::error!("markdown document: the editor refused a write-back");
             return None;
         }
         // The one caret follows the block's.
@@ -369,10 +374,10 @@ impl MarkdownDocument {
             false => 0,
         };
         if !self.write(vec![(range.clone(), written.clone())], cx) {
-            log::error!("markdown document: the editor refused a write-back");
+            crate::error!("markdown document: the editor refused a write-back");
             return None;
         }
-        log::info!("markdown document: block {range:?} written, still open");
+        crate::info!("markdown document: block {:?} written, still open", range);
         if let Some(open) = self.open.as_mut() {
             // An added block is now in the text.
             (open.range, open.append) = (range.start + lead..range.start + written.len(), false);
@@ -421,11 +426,11 @@ impl MarkdownDocument {
                 true => EditRefusal::Busy,
                 false => EditRefusal::TooLong,
             };
-            log::info!("markdown document: a join refused: {why:?}");
+            crate::info!("markdown document: a join refused: {:?}", why);
             cx.emit(DocumentEvent::EditRefused(why));
             return true;
         }
-        log::info!(
+        crate::info!(
             "markdown document: a join reads {} bytes apart",
             whole.len()
         );
@@ -440,7 +445,7 @@ impl MarkdownDocument {
                 .update(cx, |document, _| document.editing = false)
                 .is_err()
             {
-                return log::info!("markdown document: dropped before its join landed");
+                return crate::info!("markdown document: dropped before its join landed");
             }
             let landed = document.update_in(cx, |document, window, cx| {
                 let focused = (document.open.as_ref())
@@ -455,7 +460,7 @@ impl MarkdownDocument {
                 document.join(above, end, verdict, window, cx);
             });
             if landed.is_err() {
-                log::warn!("markdown document: the window closed before a join landed");
+                crate::warn!("markdown document: the window closed before a join landed");
             }
         })
         .detach();
@@ -472,11 +477,11 @@ impl MarkdownDocument {
         cx: &mut Context<Self>,
     ) {
         if let Err(why) = verdict {
-            log::info!("markdown document: a join refused: {why:?}");
+            crate::info!("markdown document: a join refused: {:?}", why);
             cx.emit(DocumentEvent::EditRefused(why));
             return;
         }
-        log::info!("markdown document: block {} joins the one above", above + 1);
+        crate::info!("markdown document: block {} joins the one above", above + 1);
         // The write-back takes the gap with the block.
         if let Some(open) = self.open.as_mut() {
             open.range.start = end;

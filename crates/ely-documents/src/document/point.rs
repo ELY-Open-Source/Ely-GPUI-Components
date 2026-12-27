@@ -206,7 +206,7 @@ impl MarkdownDocument {
     ) {
         self.pressed += 1;
         let block = match ix.map(|ix| self.parsed.blocks.get(ix)) {
-            Some(None) => return log::warn!("markdown document: a press on a block read away"),
+            Some(None) => return crate::warn!("markdown document: a press on a block read away"),
             block => block.flatten(),
         };
         let kind = block.map(|block| block.kind);
@@ -252,7 +252,7 @@ impl MarkdownDocument {
             return;
         };
         if wait.press != self.pressed || self.editor.read(cx).text() != wait.text {
-            return log::info!("markdown document: a waiting right press lapsed");
+            return crate::info!("markdown document: a waiting right press lapsed");
         }
         self.point_read(wait, window, cx);
     }
@@ -272,7 +272,9 @@ impl MarkdownDocument {
             None => self.editor.read(cx).text().len(),
             Some(at) => match moved(at, &written) {
                 Some(at) => at,
-                None => return log::warn!("markdown document: the pressed text was written over"),
+                None => {
+                    return crate::warn!("markdown document: the pressed text was written over");
+                }
             },
         };
         // A write-back may change the pressed block.
@@ -289,14 +291,17 @@ impl MarkdownDocument {
             && now.as_ref().is_some_and(|now| now.0 == TargetBlock::Table)
             && block.is_some_and(|block| inside(&block));
         if written.is_some() && pressed.is_some() && now != pressed && !beside {
-            return log::warn!("markdown document: the write-back changed the pressed block");
+            return crate::warn!("markdown document: the write-back changed the pressed block");
         }
         self.editor
             .update(cx, |editor, cx| editor.select(std::iter::once(at..at), cx));
         // Its focus opens no empty block.
         self.pointing = !self.focus.is_focused(window);
         window.focus(&self.focus, cx);
-        log::info!("markdown document: a secondary press puts the caret at byte {at}");
+        crate::info!(
+            "markdown document: a secondary press puts the caret at byte {}",
+            at
+        );
         cx.emit(DocumentEvent::Pointed(DocumentTarget {
             at,
             block: kind,
@@ -311,7 +316,7 @@ impl MarkdownDocument {
     /// A right press at `position`, else at the field's end.
     pub(super) fn point_open(&mut self, position: Option<Point<Pixels>>, cx: &mut Context<Self>) {
         let Some(open) = &self.open else {
-            return log::warn!("markdown document: a press on a block closed since");
+            return crate::warn!("markdown document: a press on a block closed since");
         };
         let input = open.input.read(cx);
         let pressed = match position {
@@ -337,12 +342,12 @@ impl MarkdownDocument {
             document
                 .update(cx, |document, cx| {
                     if document.pressed != press {
-                        return log::info!("markdown document: a newer press came first");
+                        return crate::info!("markdown document: a newer press came first");
                     }
                     if document.open.is_none() || document.snapshot(cx) != taken {
-                        return log::info!("markdown document: the pressed block changed first");
+                        return crate::info!("markdown document: the pressed block changed first");
                     }
-                    log::info!("markdown document: a secondary press in the open block");
+                    crate::info!("markdown document: a secondary press in the open block");
                     cx.emit(DocumentEvent::Pointed(target));
                 })
                 .ok();

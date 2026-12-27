@@ -49,7 +49,7 @@ fn media_of(kind: &mut BlockKind) -> Option<&mut Media> {
     match kind {
         BlockKind::Image(media) | BlockKind::Video(media) | BlockKind::Embed(media) => Some(media),
         other => {
-            log::error!("block editor: a {} block holds no media now", other.key());
+            crate::error!("block editor: a {} block holds no media now", other.key());
             None
         }
     }
@@ -163,7 +163,7 @@ pub(super) fn media(
             .cursor_col_resize()
             .on_drag(Resize { owner, key }, move |_, _, _, cx| {
                 entity.update(cx, |editor, cx| editor.resize(key, width, true, cx));
-                log::info!("image {key}: resize");
+                crate::info!("image {}: resize", key);
                 cx.new(|_| EmptyView)
             })
     };
@@ -285,8 +285,9 @@ pub(super) fn diagram(
             width: svg_width(&svg),
             image: Arc::new(Image::from_bytes(ImageFormat::Svg, svg.into_bytes())),
         });
-        log::info!(
-            "diagram {key}: drawn, {}",
+        crate::info!(
+            "diagram {}: drawn, {}",
+            key,
             if picture.is_ok() {
                 "fine"
             } else {

@@ -30,6 +30,10 @@ pub enum Format {
     Task,
 }
 
+crate::logged_enum!(Format {
+    Bold, Italic, Strike, Code, Link, Heading(level), Quote, Bullet, Numbered, Task,
+});
+
 impl Format {
     /// The marker an inline format wraps its text in.
     fn marker(self) -> Option<&'static str> {
@@ -206,7 +210,12 @@ pub fn format(field: &Entity<TextInput>, format: Format, cx: &mut App) {
         let text = input.text().to_string();
         let (next, selection) = apply(&text, input.selection(), format);
         let (range, inserted) = changed(&text, &next);
-        log::info!("format {format:?}: {range:?} becomes {inserted:?}");
+        crate::info!(
+            "format {:?}: {:?} becomes {} bytes",
+            format,
+            range,
+            inserted.len()
+        );
         input.select(range, cx);
         input.insert(inserted, cx);
         input.select(selection, cx);

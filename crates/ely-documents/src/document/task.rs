@@ -39,11 +39,11 @@ impl MarkdownDocument {
         }
         if flips.at != self.edits {
             self.flips = Flips::default();
-            return log::info!("markdown document: preview undoes only its own task flips");
+            return crate::info!("markdown document: preview undoes only its own task flips");
         }
         // A step the editor dropped or refuses moves no count.
         if !held {
-            return log::info!("markdown document: the editor holds no step for this flip");
+            return crate::info!("markdown document: the editor holds no step for this flip");
         }
         *from -= 1;
         *to += 1;
@@ -62,7 +62,7 @@ impl MarkdownDocument {
         Some(Rc::new(move |n, _, cx| {
             let flipped = document.update(cx, |document, cx| document.flip(&parsed, ix, n, cx));
             if flipped.is_err() {
-                log::warn!("markdown document: a task box outlived its document");
+                crate::warn!("markdown document: a task box outlived its document");
             }
         }))
     }
@@ -70,27 +70,37 @@ impl MarkdownDocument {
     /// Task `n` of block `ix`, as `parsed` drew it, flipped in one step.
     fn flip(&mut self, parsed: &Arc<Parsed>, ix: usize, n: usize, cx: &mut Context<Self>) {
         if !Arc::ptr_eq(parsed, &self.parsed) || !self.read_now(cx) {
-            return log::warn!("markdown document: a task box pressed on an older read");
+            return crate::warn!("markdown document: a task box pressed on an older read");
         }
         if self.editor.read(cx).is_read_only() {
-            return log::info!("markdown document: a task box pressed while read only");
+            return crate::info!("markdown document: a task box pressed while read only");
         }
         let Some(&at) = parsed.blocks.get(ix).and_then(|block| block.tasks.get(n)) else {
-            return log::error!("markdown document: block {ix} draws no task {n}");
+            return crate::error!("markdown document: block {} draws no task {}", ix, n);
         };
         let text = self.editor.read(cx).text();
         let mark = match text.get(at..at + 1) {
             // Blank as the parser reads a box: space, tab, vertical tab, form feed.
             Some(" " | "\t" | "\u{b}" | "\u{c}") => "x",
             Some("x" | "X") => " ",
-            _ => return log::error!("markdown document: task {n} of block {ix} holds no mark"),
+            _ => {
+                return crate::error!(
+                    "markdown document: task {} of block {} holds no mark",
+                    n,
+                    ix
+                );
+            }
         };
         // Open typing is its own step, so undo takes the flip first.
         let written = self.write_open(cx);
         let Some(shown) = moved(at, &written) else {
-            return log::warn!("markdown document: task {n} of block {ix} was typed over");
+            return crate::warn!(
+                "markdown document: task {} of block {} was typed over",
+                n,
+                ix
+            );
         };
-        log::info!("markdown document: task {n} of block {ix} flipped");
+        crate::info!("markdown document: task {} of block {} flipped", n, ix);
         self.replaced(vec![(shown..shown + 1, mark.to_string())], cx);
         if self.mode == MarkdownMode::Preview {
             let undo = if self.flips.at == self.edits {

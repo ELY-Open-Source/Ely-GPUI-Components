@@ -186,7 +186,7 @@ impl BlockEditor {
         };
         self.revealed = Some(at);
         if bring_into_view(&self.scroll, caret, Axis::Vertical) {
-            log::debug!("block editor: the caret came into view");
+            crate::debug!("block editor: the caret came into view");
             window.request_animation_frame();
         }
     }

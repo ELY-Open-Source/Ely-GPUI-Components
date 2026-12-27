@@ -40,7 +40,7 @@ impl BlockData {
                 ),
             );
         }
-        log::debug!(
+        crate::debug!(
             "block editor: {} blocks read from markdown",
             reader.out.len()
         );

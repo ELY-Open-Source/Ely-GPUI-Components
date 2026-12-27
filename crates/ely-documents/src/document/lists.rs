@@ -171,7 +171,7 @@ impl MarkdownDocument {
             self.reparse(true, cx);
         }
         if !self.read_now(cx) {
-            log::info!("markdown document: Enter while a long text is read");
+            crate::info!("markdown document: Enter while a long text is read");
             return false;
         }
         let editor = self.editor.read(cx);
@@ -190,7 +190,7 @@ impl MarkdownDocument {
         let range = range.start + block.start..range.end + block.start;
         let after = range.start + typed.len();
         let edit = (range, typed);
-        log::info!("markdown document: a list goes on in source");
+        crate::info!("markdown document: a list goes on in source");
         self.editor.update(cx, |editor, cx| {
             editor.edit([edit], cx);
             editor.select(std::iter::once(after..after), cx);
@@ -214,7 +214,7 @@ impl MarkdownDocument {
         let Some((range, typed)) = enter(&text, caret.start) else {
             return false;
         };
-        log::info!("markdown document: a list goes on in a block");
+        crate::info!("markdown document: a list goes on in a block");
         input.update(cx, |input, cx| {
             input.select(range, cx);
             input.insert(&typed, cx);
@@ -239,7 +239,7 @@ impl MarkdownDocument {
             let text = self.editor.read(cx).text();
             match beside(text, block, at, by) {
                 Some(to) => self.open(Some(here), Landing::Cell(Aim::At(to)), true, window, cx),
-                None => log::info!("markdown document: no cell {by:?} of {at:?}"),
+                None => crate::info!("markdown document: no cell {:?} of {:?}", by, at),
             }
             return;
         }

@@ -176,7 +176,7 @@ impl Reader<'_> {
     /// A toggle the source never closes keeps the rest as its body.
     pub(super) fn unclosed(&mut self) {
         if let Some(toggle) = &self.toggle {
-            log::error!(
+            crate::error!(
                 "block editor: the <details> at byte {} never closes; its body runs to the end",
                 toggle.body
             );

@@ -37,7 +37,7 @@ impl MarkdownDocument {
         }) else {
             return false;
         };
-        log::info!("markdown document: a picture pasted");
+        crate::info!("markdown document: a picture pasted");
         cx.emit(Attachment::Picture(picture));
         true
     }

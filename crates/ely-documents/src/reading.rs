@@ -330,7 +330,7 @@ impl RenderOnce for ZenMode {
                     && let Some(exit) = &exit
                 {
                     cx.stop_propagation();
-                    log::info!("zen mode: leaves");
+                    crate::info!("zen mode: leaves");
                     hand_back(&held, window, cx);
                     exit(window, cx);
                 }

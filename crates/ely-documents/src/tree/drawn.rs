@@ -194,7 +194,7 @@ impl<'a> Draw<'a> {
         self.lead = matches!(name, "pre" | "listing").then_some(false);
         if let Some(index) = dom.attribute(node, IMAGE) {
             let Ok(index) = index.parse() else {
-                log::error!("markdown: an image placeholder lost its number");
+                crate::error!("markdown: an image placeholder lost its number");
                 return None;
             };
             if self.split {
@@ -275,14 +275,14 @@ impl<'a> Draw<'a> {
                             let at = self.text.text.len();
                             self.text.sources.push((at, span.clone(), *escapes));
                         }
-                        None => log::error!("markdown: a mark names no chunk"),
+                        None => crate::error!("markdown: a mark names no chunk"),
                     }
                 }
                 (digit, Some(index)) => match DIGITS.iter().position(|d| *d == digit) {
                     Some(value) => self.reading = Some(index * 16 + value),
                     // The source held a noncharacter like ours.
                     None => {
-                        log::warn!("markdown: a noncharacter in the text broke a mark");
+                        crate::warn!("markdown: a noncharacter in the text broke a mark");
                         self.lead = None;
                         self.reading = None;
                         segment.push(digit);

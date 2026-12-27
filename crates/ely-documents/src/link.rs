@@ -113,7 +113,7 @@ impl RenderOnce for LinkEditor {
         );
         let address = editing.read(cx).address.clone();
         if !editing.read(cx).seeded {
-            log::info!("link editor: open over {:?}", linking.range);
+            crate::info!("link editor: open over {:?}", linking.range);
             let written = linking.address.clone().unwrap_or_default();
             address.update(cx, |field, cx| field.set_text(written, cx));
             window.focus(&address.focus_handle(cx), cx);
@@ -123,7 +123,7 @@ impl RenderOnce for LinkEditor {
         let close: Run = {
             let (takeover, on_close) = (takeover.clone(), self.on_close.clone());
             Rc::new(move |window, cx| {
-                log::info!("link editor: closed");
+                crate::info!("link editor: closed");
                 give_back(&takeover, window, cx);
                 on_close(window, cx);
             })
@@ -137,7 +137,11 @@ impl RenderOnce for LinkEditor {
                 if !is_url(&typed) {
                     return;
                 }
-                log::info!("link editor: {typed} over {:?}", linking.range);
+                crate::info!(
+                    "link editor: an address of {} bytes over {:?}",
+                    typed.len(),
+                    linking.range
+                );
                 write(&field, linking.range.clone(), &linking.written(&typed), cx);
                 close(window, cx);
             })
@@ -145,7 +149,7 @@ impl RenderOnce for LinkEditor {
         let remove: Option<Run> = linking.address.as_ref().map(|_| {
             let (field, linking, close) = (self.field.clone(), linking.clone(), close.clone());
             Rc::new(move |window: &mut Window, cx: &mut App| {
-                log::info!("link editor: unlinked {:?}", linking.range);
+                crate::info!("link editor: unlinked {:?}", linking.range);
                 write(&field, linking.range.clone(), &linking.label, cx);
                 close(window, cx);
             }) as Run

@@ -1824,7 +1824,6 @@ dependencies = [
  "html5ever",
  "image",
  "jiff",
- "log",
  "mermaid-rs-renderer",
  "pulldown-cmark",
  "ratex-layout",

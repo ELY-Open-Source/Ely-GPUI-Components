@@ -321,8 +321,9 @@ impl BlockEditor {
                     && let Some((kind, length)) = shortcut(field.read(cx).text())
                     && field.read(cx).cursor() == length
                 {
-                    log::info!(
-                        "block editor: markdown turns block {key} into {}",
+                    crate::info!(
+                        "block editor: markdown turns block {} into {}",
+                        key,
                         kind.key()
                     );
                     field.update(cx, |field, cx| {
@@ -338,7 +339,10 @@ impl BlockEditor {
                         .try_global::<SyncedTexts>()
                         .and_then(|synced| synced.0.get(name));
                     if shared != Some(&text) {
-                        log::info!("block editor: synced {name} written");
+                        crate::info!(
+                            "block editor: a synced text of {} bytes written",
+                            text.len()
+                        );
                         cx.default_global::<SyncedTexts>()
                             .0
                             .insert(name.clone(), text);
@@ -381,7 +385,7 @@ impl BlockEditor {
             .collect();
         for (field, text) in shared {
             if field.read(cx).text() != text {
-                log::debug!("block editor: synced text arrived");
+                crate::debug!("block editor: synced text arrived");
                 field.update(cx, |field, cx| field.set_text(text, cx));
             }
         }
@@ -424,7 +428,7 @@ impl BlockEditor {
         self.before_change(cx);
         let key = self.fresh_key();
         let block = self.build(data, key, window, cx);
-        log::info!("block editor: {} block at {at}", block.kind.key());
+        crate::info!("block editor: {} block at {}", block.kind.key(), at);
         let end = block
             .fields
             .first()
@@ -456,7 +460,7 @@ impl BlockEditor {
         if let Some(text) = texts.first_mut() {
             *text = first;
         }
-        log::info!("block editor: block {key} turns into {}", kind.key());
+        crate::info!("block editor: block {} turns into {}", key, kind.key());
         let block = self.build(BlockData { kind, texts }, key, window, cx);
         self.blocks[ix] = block;
         self.after_change(cx);
@@ -483,7 +487,7 @@ impl BlockEditor {
             return;
         };
         self.before_change(cx);
-        log::info!("block editor: block {key} removed");
+        crate::info!("block editor: block {} removed", key);
         self.blocks.remove(ix);
         self.after_change(cx);
         if let Some(previous) = ix.checked_sub(1).and_then(|ix| self.blocks.get(ix)) {
@@ -508,14 +512,15 @@ impl BlockEditor {
     /// Moves the block at `from` to place `to`.
     pub fn move_block(&mut self, from: usize, to: usize, cx: &mut Context<Self>) {
         if from >= self.blocks.len() {
-            log::error!(
-                "block editor: no block at {from} of {} to move",
+            crate::error!(
+                "block editor: no block at {} of {} to move",
+                from,
                 self.blocks.len()
             );
             return;
         }
         self.before_change(cx);
-        log::info!("block editor: block moved from {from} to {to}");
+        crate::info!("block editor: block moved from {} to {}", from, to);
         let block = self.blocks.remove(from);
         self.blocks.insert(to.min(self.blocks.len()), block);
         self.after_change(cx);

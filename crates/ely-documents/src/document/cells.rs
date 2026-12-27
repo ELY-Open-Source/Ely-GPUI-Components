@@ -28,6 +28,8 @@ pub(super) enum Aim {
     Last,
 }
 
+crate::logged_enum!(Aim { Byte(at), At(cell), First, Last });
+
 /// A way out of a cell.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Move {
@@ -36,6 +38,13 @@ pub(super) enum Move {
     Up,
     Down,
 }
+
+crate::logged_enum!(Move {
+    Next,
+    Previous,
+    Up,
+    Down
+});
 
 /// Each table's rows in drawing order, with their drawn cells: the head's columns.
 fn tables(root: &Node) -> Vec<Vec<(&Node, &[Node])>> {

@@ -49,7 +49,7 @@ pub(crate) fn offers(
             (
                 rows,
                 Rc::new(move |pick: usize, _: &mut Window, cx: &mut App| {
-                    log::info!("mention: @{}", found[pick]);
+                    crate::info!("mention: picked match {} of {}", pick, found.len());
                     replace_trigger(&field, at, caret, &format!("@{} ", found[pick]), cx);
                 }),
             )
@@ -70,7 +70,7 @@ pub(crate) fn offers(
             (
                 rows,
                 Rc::new(move |pick: usize, _: &mut Window, cx: &mut App| {
-                    log::info!("emoji: {}", found[pick].name());
+                    crate::info!("emoji: picked match {} of {}", pick, found.len());
                     replace_trigger(&field, at, caret, found[pick].as_str(), cx);
                 }),
             )

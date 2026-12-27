@@ -470,7 +470,7 @@ struct Picture {
 /// The image numbered `index`, linked by `link`.
 fn image(images: &[Picture], index: usize, link: Option<String>) -> Option<Node> {
     let Some(picture) = images.get(index) else {
-        log::error!("markdown: an image placeholder names no image");
+        crate::error!("markdown: an image placeholder names no image");
         return None;
     };
     let Picture { alt, url, at } = picture.clone();

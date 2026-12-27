@@ -101,9 +101,10 @@ impl BlockEditor {
         self.across.press = None;
         match prior.filter(|_| event.modifiers.shift) {
             Some(prior) => {
-                log::info!(
-                    "block editor: Shift selects from block {} to {key}",
-                    prior.key
+                crate::info!(
+                    "block editor: Shift selects from block {} to {}",
+                    prior.key,
+                    key
                 );
                 self.across.span = Some((prior, here));
                 self.show_span(window, cx);
@@ -146,7 +147,7 @@ impl BlockEditor {
         };
         if self.across.span != Some((press, head)) {
             if self.across.span.is_none() {
-                log::info!("block editor: a drag selects across blocks");
+                crate::info!("block editor: a drag selects across blocks");
             }
             self.across.span = Some((press, head));
             self.show_span(window, cx);
@@ -231,7 +232,7 @@ impl BlockEditor {
         if self.across.span.take().is_none() {
             return;
         }
-        log::debug!("block editor: the selection across blocks lets go");
+        crate::debug!("block editor: the selection across blocks lets go");
         for field in self.blocks.iter().flat_map(|block| &block.fields) {
             let now = field.read(cx).selection();
             if !now.is_empty() && !field.focus_handle(cx).is_focused(window) {
@@ -315,12 +316,12 @@ impl BlockEditor {
             })
             .collect();
         let Some(blocks) = blocks else {
-            log::error!("block editor: the selection across blocks no longer fits its text");
+            crate::error!("block editor: the selection across blocks no longer fits its text");
             return false;
         };
         let markdown = BlockData::to_markdown(&blocks);
         cx.write_to_clipboard(ClipboardItem::new_string(markdown.trim_end().to_string()));
-        log::info!("block editor: {} blocks copied as markdown", blocks.len());
+        crate::info!("block editor: {} blocks copied as markdown", blocks.len());
         true
     }
 }
@@ -340,8 +341,10 @@ impl BlockEditor {
         if self.across.holder.is_some_and(|(at, _)| at == (key, field)) {
             return true;
         }
-        log::info!(
-            "block editor: field {field} of block {key} changed; the selection across blocks lets go"
+        crate::info!(
+            "block editor: field {} of block {} changed; the selection across blocks lets go",
+            field,
+            key
         );
         self.clear_span(window, cx);
         false
@@ -385,7 +388,7 @@ impl BlockEditor {
             None => Some(String::new()),
         });
         let (Some((head, tail)), Some(typed)) = (parts, typed) else {
-            log::error!("block editor: an edit across blocks landed outside its selection");
+            crate::error!("block editor: an edit across blocks landed outside its selection");
             self.clear_span(window, cx);
             return None;
         };
@@ -451,7 +454,7 @@ impl BlockEditor {
         } else {
             first + 1..last.max(first + 1)
         };
-        log::info!(
+        crate::info!(
             "block editor: a selection across {} blocks is replaced",
             last - first + 1
         );

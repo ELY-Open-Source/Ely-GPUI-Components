@@ -283,12 +283,12 @@ impl MarkdownDocument {
     pub(super) fn reveal_at(&mut self, at: usize, window: &mut Window, cx: &mut Context<Self>) {
         let headings = &self.parsed.headings;
         let Some(index) = headings.iter().position(|heading| heading.at == at) else {
-            return log::warn!("markdown document: a heading read away");
+            return crate::warn!("markdown document: a heading read away");
         };
         self.commit(cx);
         let anchors = self.editor.read(cx).anchors();
         let Some(found) = *anchors.get(index).expect("an anchor per heading read") else {
-            return log::warn!("markdown document: the pressed heading changed as one wrote");
+            return crate::warn!("markdown document: the pressed heading changed as one wrote");
         };
         if !self.read_now(cx) {
             self.reparse(true, cx);
@@ -311,7 +311,7 @@ impl MarkdownDocument {
             return;
         };
         if self.editor.read(cx).text() != expected {
-            return log::info!("markdown document: a waiting heading press lapsed with its text");
+            return crate::info!("markdown document: a waiting heading press lapsed with its text");
         }
         self.reveal_heading(found, window, cx);
     }
@@ -324,7 +324,7 @@ impl MarkdownDocument {
             .iter()
             .any(|heading| heading.at == found)
         {
-            return log::warn!("markdown document: the pressed heading reads as no heading now");
+            return crate::warn!("markdown document: the pressed heading reads as no heading now");
         }
         let line = self.editor.read(cx).buffer().line_of(found);
         self.reveal(line, window, cx);

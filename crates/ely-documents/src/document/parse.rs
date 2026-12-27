@@ -84,7 +84,7 @@ fn tasks(text: &str, block: &mdast::Node) -> Vec<usize> {
         match at.filter(|at| text.get(*at + 1..*at + 2) == Some("]")) {
             Some(at) => out.push(at),
             None => {
-                log::error!(
+                crate::error!(
                     "markdown document: a task box at {} has no source",
                     span(node).start
                 );

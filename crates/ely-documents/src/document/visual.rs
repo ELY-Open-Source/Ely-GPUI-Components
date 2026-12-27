@@ -377,7 +377,7 @@ impl Render for MarkdownDocument {
             .bg(colors.surface)
             .font_weight(FontWeight::NORMAL)
             .on_drop(cx.listener(|_, dropped: &ExternalPaths, _, cx| {
-                log::info!("markdown document: {} files dropped", dropped.paths().len());
+                crate::info!("markdown document: {} files dropped", dropped.paths().len());
                 cx.emit(super::Attachment::Files(dropped.paths().to_vec()));
             }));
         self.center_current(cx);
@@ -485,7 +485,7 @@ impl Render for MarkdownDocument {
                     }
                     match cx.read_from_clipboard().and_then(|item| item.text()) {
                         Some(text) => _ = document.insert(&text, cx),
-                        None => log::info!("markdown document: nothing to paste"),
+                        None => crate::info!("markdown document: nothing to paste"),
                     }
                 }))
                 .capture_action(cx.listener(|document, _: &forms::Backspace, window, cx| {

@@ -11,7 +11,7 @@ use super::{
     format::{Change, EditRefusal, InlineFormat, drop_image, toggle},
     tables::{self, TableEdit},
 };
-use crate::{MarkdownMode, modes::joint};
+use crate::{MarkdownMode, modes::joint, primitives::Logged};
 
 /// The text read, the open block's offset, the selection.
 type Snapshot = (String, usize, Range<usize>);
@@ -24,7 +24,7 @@ impl MarkdownDocument {
         cx: &mut Context<Self>,
     ) -> Result<(), EditRefusal> {
         self.apart(
-            format!("format {format:?}"),
+            ("format", format),
             move |full, selection| toggle(full, selection, format),
             cx,
         )
@@ -33,7 +33,7 @@ impl MarkdownDocument {
     /// Removes the picture at source byte `at`, read apart.
     pub fn delete_image(&mut self, at: usize, cx: &mut Context<Self>) -> Result<(), EditRefusal> {
         let drop = move |full: &str, _| drop_image(full, at);
-        self.apart("delete image".to_string(), drop, cx)
+        self.apart("delete image", drop, cx)
     }
 
     /// `command` at the caret, read apart; refusals by event.
@@ -43,7 +43,7 @@ impl MarkdownDocument {
         cx: &mut Context<Self>,
     ) -> Result<(), EditRefusal> {
         self.apart(
-            format!("block {command:?}"),
+            ("block", command),
             move |full, selection| block::run(full, selection, command),
             cx,
         )
@@ -56,7 +56,7 @@ impl MarkdownDocument {
         cx: &mut Context<Self>,
     ) -> Result<(), EditRefusal> {
         self.apart(
-            format!("table edit {edit:?}"),
+            ("table edit", edit),
             move |full, selection| match edit {
                 TableEdit::Delete => tables::delete(full, selection.start),
                 _ => tables::edit_table(full, selection.start, edit).map_err(EditRefusal::Cells),
@@ -68,7 +68,7 @@ impl MarkdownDocument {
     /// Reads `read` off the UI thread, then writes its change.
     fn apart(
         &mut self,
-        name: String,
+        name: impl Logged + 'static,
         read: impl FnOnce(&str, Range<usize>) -> Result<Change, EditRefusal> + Send + 'static,
         cx: &mut Context<Self>,
     ) -> Result<(), EditRefusal> {
@@ -77,14 +77,18 @@ impl MarkdownDocument {
         }
         let (full, offset, selection) = self.snapshot(cx);
         if full.len() > LARGEST_READ {
-            log::info!("markdown document: {name} refused: {} bytes", full.len());
+            crate::info!("markdown document: {} refused: {} bytes", name, full.len());
             return Err(EditRefusal::TooLong);
         }
         if self.editing {
-            log::info!("markdown document: {name} refused: one runs");
+            crate::info!("markdown document: {} refused: one runs", name);
             return Err(EditRefusal::Busy);
         }
-        log::info!("markdown document: {name} reads {} bytes apart", full.len());
+        crate::info!(
+            "markdown document: {} reads {} bytes apart",
+            name,
+            full.len()
+        );
         let taken = (full.clone(), offset, selection.clone());
         self.editing = true;
         cx.spawn(async move |document, cx| {
@@ -103,7 +107,7 @@ impl MarkdownDocument {
                             .and_then(|change| document.apply(&name, change, &taken.0, taken.1, cx))
                     };
                     if let Err(why) = done {
-                        log::info!("markdown document: {name} refused: {why:?}");
+                        crate::info!("markdown document: {} refused: {:?}", name, why);
                         cx.emit(DocumentEvent::EditRefused(why));
                     }
                 })
@@ -147,13 +151,13 @@ impl MarkdownDocument {
     /// Writes `change`: into the open block while it stays inside.
     fn apply(
         &mut self,
-        name: &str,
+        name: &impl Logged,
         (edits, selected): Change,
         full: &str,
         offset: usize,
         cx: &mut Context<Self>,
     ) -> Result<(), EditRefusal> {
-        log::info!("markdown document: {name}");
+        crate::info!("markdown document: {}", name);
         if let Some(open) = &self.open {
             let typed = open.input.read(cx).text();
             // Offsets read the escaped cell; its field holds it raw.
@@ -189,10 +193,13 @@ impl MarkdownDocument {
                 });
                 return Ok(());
             }
-            log::info!("markdown document: {name} reaches past the open block");
+            crate::info!("markdown document: {} reaches past the open block", name);
             self.commit(cx);
             if self.editor.read(cx).text() != full {
-                log::error!("markdown document: {name}: the write-back is not the text read");
+                crate::error!(
+                    "markdown document: {}: the write-back is not the text read",
+                    name
+                );
                 return Err(EditRefusal::Changed);
             }
         }

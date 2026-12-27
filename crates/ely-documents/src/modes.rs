@@ -33,6 +33,13 @@ pub enum MarkdownMode {
     Preview,
 }
 
+crate::logged_enum!(MarkdownMode {
+    Visual,
+    Source,
+    Split,
+    Preview,
+});
+
 impl MarkdownMode {
     const ALL: [(Self, &'static str); 4] = [
         (Self::Visual, "Visual"),
@@ -102,7 +109,7 @@ fn commit(
     let written = open.input.read(cx).text().to_string();
     let document = field.read(cx).text().to_string();
     if document != open.document {
-        log::error!(
+        crate::error!(
             "markdown editor: the text changed under block {:?}; its edit is dropped",
             open.range
         );
@@ -114,7 +121,7 @@ fn commit(
         false => written,
     };
     if document[open.range.clone()] != written {
-        log::info!("markdown editor: block {:?} written back", open.range);
+        crate::info!("markdown editor: block {:?} written back", open.range);
         field.update(cx, |document, cx| {
             document.select(open.range.clone(), cx);
             document.insert(&written, cx);
@@ -135,7 +142,7 @@ fn open(
 ) {
     let document = field.read(cx).text().to_string();
     let source = document[range.clone()].to_string();
-    log::info!("markdown editor: block {range:?} opens");
+    crate::info!("markdown editor: block {:?} opens", range);
     let input = cx.new(|cx| {
         TextInput::new(window, cx)
             .multi_line(1, usize::MAX)
@@ -244,7 +251,7 @@ impl RenderOnce for MarkdownEditor {
                         .find(|(_, named)| *named == name.as_ref())
                         .expect("a segment names a mode");
                     commit(&state, &field, cx);
-                    log::info!("markdown editor: {name}");
+                    crate::info!("markdown editor: {:?}", mode);
                     if let Some(on_mode) = &on_mode {
                         on_mode(mode, window, cx);
                     }
@@ -348,8 +355,9 @@ fn visual(
                     window.prevent_default();
                     cx.stop_propagation();
                     if field.read(cx).text() != painted.as_ref() {
-                        log::error!(
-                            "markdown editor: block {pressed:?} left with the text; press dropped"
+                        crate::error!(
+                            "markdown editor: block {:?} left with the text; press dropped",
+                            pressed
                         );
                         return;
                     }

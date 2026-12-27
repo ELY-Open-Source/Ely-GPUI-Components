@@ -48,7 +48,7 @@ pub(super) fn html_block_text(written: &str, source: &str, span: Range<usize>) -
         if !text.chars().all(html::spacing) {
             match at(from).zip(at(from + text.len())) {
                 Some((start, end)) => out.chunk(start..end, Escapes::Html),
-                None => log::warn!("markdown: an HTML block's text lost its source"),
+                None => crate::warn!("markdown: an HTML block's text lost its source"),
             }
         }
         out.html.push_str(&guarded(text));

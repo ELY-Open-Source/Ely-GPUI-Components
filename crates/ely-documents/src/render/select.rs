@@ -102,7 +102,7 @@ impl Selection {
     fn seat_mut(
         &mut self,
         (at, frame): (usize, u64),
-        action: &str,
+        action: &'static str,
         stage: fn(&Stage) -> bool,
     ) -> Option<&mut Drawn> {
         let now = self.frame;
@@ -112,8 +112,12 @@ impl Selection {
             .and_then(|drawn| drawn.seat.as_ref())
             .is_some_and(|seat| stage(&seat.stage));
         if !ready {
-            log::error!(
-                "markdown: code {action} seat {at} of frame {frame} refused in frame {now}"
+            crate::error!(
+                "markdown: code {} seat {} of frame {} refused in frame {}",
+                action,
+                at,
+                frame,
+                now
             );
             return None;
         }
@@ -236,7 +240,7 @@ fn copied(texts: &[Drawn], (from, to): (Spot, Spot)) -> Option<String> {
         let range = part(k, drawn.text.len(), (from, to));
         let led = range.start == 0 && !range.is_empty();
         let Some(text) = drawn.text.get(range) else {
-            log::error!("markdown: a selection fell inside a character");
+            crate::error!("markdown: a selection fell inside a character");
             return None;
         };
         parts.push(match led {
@@ -540,7 +544,7 @@ pub(crate) fn selectable(body: Div, state: Entity<Selection>, on_menu: OnMenu, c
                     let Some(text) = state.read(cx).selected() else {
                         return;
                     };
-                    log::info!("markdown: a selection copied");
+                    crate::info!("markdown: a selection copied");
                     cx.write_to_clipboard(ClipboardItem::new_string(text));
                     cx.stop_propagation();
                 }

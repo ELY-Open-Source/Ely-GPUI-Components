@@ -81,7 +81,7 @@ impl RenderOnce for PageThumbnailList {
                     .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
                     .when_some(pick, |thumb, pick| {
                         thumb.on_click(move |_, window, cx| {
-                            log::info!("page thumbnails: page {ix}");
+                            crate::info!("page thumbnails: page {}", ix);
                             pick(ix, window, cx)
                         })
                     })

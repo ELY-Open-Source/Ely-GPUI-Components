@@ -297,7 +297,7 @@ fn drawn(
                 .into_any_element()
         }
         Some(Err(why)) => {
-            log::warn!("markdown: a picture did not load");
+            crate::warn!("markdown: a picture did not load");
             note(alt, why, colors.danger, cx)
         }
         None => note(alt, url.to_string().into(), colors.fg_subtle, cx),

@@ -148,7 +148,7 @@ pub(super) fn rewrite(text: &str, options: Options) -> Flow {
             }
             return flow;
         }
-        log::debug!(
+        crate::debug!(
             "markdown: {} of {} `$$` lines fence math",
             kept.len(),
             active.len()

@@ -85,7 +85,7 @@ impl RenderOnce for PageCover {
                                         .overflow_hidden()
                                         .cursor_pointer()
                                         .on_click(move |_, window, cx| {
-                                            log::info!("page cover: {choice}");
+                                            crate::info!("page cover: choice {}", ix);
                                             pick(Some(choice.clone()), window, cx)
                                         })
                                         .child(
@@ -106,7 +106,7 @@ impl RenderOnce for PageCover {
                             .variant(ButtonVariant::Secondary)
                             .size(ControlSize::Sm)
                             .on_click(move |_, window, cx| {
-                                log::info!("page cover: removed");
+                                crate::info!("page cover: removed");
                                 remove(None, window, cx)
                             }),
                     )
@@ -173,7 +173,7 @@ impl RenderOnce for PageIcon {
                         EmojiPicker::new((id.clone(), "picker"))
                             .selected(emoji.clone())
                             .on_change(move |glyph, window, cx| {
-                                log::info!("page icon: {glyph}");
+                                crate::info!("page icon: picked");
                                 on_change(&SharedString::from(glyph.to_string()), window, cx)
                             })
                     })

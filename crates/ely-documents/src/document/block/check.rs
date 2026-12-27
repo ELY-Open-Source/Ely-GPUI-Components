@@ -39,13 +39,17 @@ pub(super) enum Goal {
 }
 
 /// Refuses a result that reads as something else.
-pub(super) fn misread(why: &str) -> EditRefusal {
-    log::warn!("block command: {why}");
+pub(super) fn misread(why: &'static str) -> EditRefusal {
+    crate::warn!("block command: {}", why);
     EditRefusal::Misread
 }
 
 /// Refuses `change` unless `before`'s every mark stays.
-pub(super) fn same(before: &Shown, change: Change, why: &str) -> Result<Change, EditRefusal> {
+pub(super) fn same(
+    before: &Shown,
+    change: Change,
+    why: &'static str,
+) -> Result<Change, EditRefusal> {
     let (written, after) = reread(before.source, &change.0);
     match kept(&before.all(), &Shown::new(&written, &after).all()) {
         true => Ok(change),

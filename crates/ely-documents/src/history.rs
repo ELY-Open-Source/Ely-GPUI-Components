@@ -170,8 +170,9 @@ impl VersionHistory {
     ) -> Self {
         let versions: Vec<Version> = versions.into_iter().collect();
         if selected >= versions.len() {
-            log::error!(
-                "version history: version {selected} of {}; none selected",
+            crate::error!(
+                "version history: version {} of {}; none selected",
+                selected,
                 versions.len()
             );
         }
@@ -281,7 +282,7 @@ impl RenderOnce for VersionHistory {
                     .variant(ButtonVariant::Primary)
                     .size(ControlSize::Sm)
                     .on_click(move |_, window, cx| {
-                        log::info!("version history: restore {at}");
+                        crate::info!("version history: restore {}", at);
                         restore(at, window, cx)
                     })
             });

@@ -36,6 +36,17 @@ pub enum InlineFormat {
     Clear,
 }
 
+crate::logged_enum!(InlineFormat {
+    Strong,
+    Emphasis,
+    Code,
+    Strike,
+    Underline,
+    Link,
+    Image,
+    Clear
+});
+
 /// Why a format or block command did not happen.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EditRefusal {
@@ -70,6 +81,8 @@ pub enum EditRefusal {
     /// A table edit refused, and why.
     Cells(TableRefusal),
 }
+
+crate::logged_enum!(EditRefusal { Preview, Code, Math, Html, FrontMatter, Outside, Table, NoImage, Present, Across, TooLong, Busy, Changed, Misread, Cells(why) });
 
 /// The edits and the selection after them.
 pub(super) type Change = (Vec<(Range<usize>, String)>, Range<usize>);

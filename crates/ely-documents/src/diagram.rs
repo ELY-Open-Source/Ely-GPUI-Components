@@ -99,7 +99,7 @@ fn svg(chart: &Chart) -> Result<String, SharedString> {
         Ok(Ok(svg)) => Ok(svg),
         Ok(Err(error)) => Err(error.to_string().into()),
         Err(_) => {
-            log::error!("diagram: the renderer failed on a parsed diagram");
+            crate::error!("diagram: the renderer failed on a parsed diagram");
             Err("the Mermaid renderer could not draw this diagram".into())
         }
     }
@@ -151,7 +151,12 @@ pub(crate) fn flatten(svg: &str) -> Result<String, SharedString> {
     texts(tree.root(), &mut kept, &mut lost);
     let written = labels(svg)?;
     if kept < written || lost > 0 {
-        log::error!("svg: {kept} of {written} texts set, {lost} letters without a font");
+        crate::error!(
+            "svg: {} of {} texts set, {} letters without a font",
+            kept,
+            written,
+            lost
+        );
         return Err("no installed font has every letter here".into());
     }
     Ok(tree.to_string(&usvg::WriteOptions::default()))
@@ -225,8 +230,10 @@ fn fonts() -> Arc<usvg::fontdb::Database> {
             ] {
                 match ely_core::Assets.load(path) {
                     Ok(Some(data)) => fonts.load_font_data(data.into_owned()),
-                    Ok(None) => log::debug!("diagram: no bundled {path}"),
-                    Err(error) => log::error!("diagram: bundled {path} did not load: {error}"),
+                    Ok(None) => crate::debug!("diagram: no bundled {}", path),
+                    Err(_) => {
+                        crate::error!("diagram: bundled {} did not load", path)
+                    }
                 }
             }
             // As gpui: unanswered generic families take bundled faces.
@@ -253,7 +260,7 @@ fn fonts() -> Arc<usvg::fontdb::Database> {
                     _ => fonts.set_fantasy_family(bundled),
                 }
             }
-            log::info!(
+            crate::info!(
                 "diagram: {} font faces for measuring and export",
                 fonts.len()
             );

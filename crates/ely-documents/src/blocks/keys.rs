@@ -10,10 +10,10 @@ fn paragraph() -> BlockData {
 
 impl BlockEditor {
     /// Where `key` sits, logged and none when the block has left.
-    pub(super) fn found(&self, key: u64, what: &str) -> Option<usize> {
+    pub(super) fn found(&self, key: u64, what: &'static str) -> Option<usize> {
         let at = self.blocks.iter().position(|block| block.key == key);
         if at.is_none() {
-            log::error!("block editor: no block {key} to {what}");
+            crate::error!("block editor: no block {} to {}", key, what);
         }
         at
     }
@@ -33,7 +33,7 @@ impl BlockEditor {
         let ix = self.index(key)?;
         let held = field < self.blocks[ix].fields.len();
         if !held {
-            log::error!("block editor: block {key} has no field {field} now");
+            crate::error!("block editor: block {} has no field {} now", key, field);
         }
         held.then_some(ix)
     }
@@ -157,7 +157,11 @@ impl BlockEditor {
         }
         let order = self.reading_order();
         let Some(at) = order.iter().position(|place| *place == (key, field)) else {
-            log::error!("block editor: field {field} of block {key} is not shown now");
+            crate::error!(
+                "block editor: field {} of block {} is not shown now",
+                field,
+                key
+            );
             return true;
         };
         let target = if down {

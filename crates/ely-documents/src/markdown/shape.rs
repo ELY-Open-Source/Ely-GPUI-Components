@@ -261,7 +261,7 @@ fn definitions(source: &str, gap: Range<usize>) -> Vec<Node> {
             .trim()
             .is_empty()
     {
-        log::error!("markdown: {gap:?} reads as no block");
+        crate::error!("markdown: {:?} reads as no block", gap);
     }
     let mut out = Vec::new();
     for (ix, start) in starts.iter().enumerate() {
@@ -281,7 +281,7 @@ fn definitions(source: &str, gap: Range<usize>) -> Vec<Node> {
         let before = out.len();
         out.extend(read);
         if out.len() == before {
-            log::error!("markdown: {chunk:?} reads as no block");
+            crate::error!("markdown: {:?} reads as no block", chunk);
         }
     }
     out

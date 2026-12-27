@@ -96,7 +96,7 @@ impl RenderOnce for RichTextEditor {
         let set_linking = |open: bool| -> Run {
             let linking = linking.clone();
             Rc::new(move |_, cx| {
-                log::info!(
+                crate::info!(
                     "rich text: link editor {}",
                     if open { "opens" } else { "closes" }
                 );

@@ -137,7 +137,7 @@ impl RenderOnce for Checklist {
                         return;
                     }
                     cx.stop_propagation();
-                    log::info!("checklist {id:?}: add {words}");
+                    crate::info!("checklist {:?}: add {} bytes", id, words.len());
                     typed.update(cx, |input, cx| input.set_text(String::new(), cx));
                     on_add(&words.into(), window, cx);
                 })

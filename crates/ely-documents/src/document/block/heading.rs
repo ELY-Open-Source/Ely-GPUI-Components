@@ -39,7 +39,7 @@ pub(super) fn run(here: &Here, command: BlockCommand) -> Result<Change, EditRefu
             if !matches!(command, BlockCommand::Promote | BlockCommand::Demote) =>
         {
             // Typora gives these an empty paragraph after.
-            log::info!("block command: {:?} takes a paragraph after", refusal(node));
+            crate::info!("block command: {:?} takes a paragraph after", refusal(node));
             return insert::paragraph(here, false);
         }
         Some(node) => return Err(refusal(node)),
