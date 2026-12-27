@@ -97,7 +97,7 @@ impl RenderOnce for RefreshIntervalSelector {
                 IconButton::new((id.clone(), "now"), IconName::RefreshCw)
                     .tooltip("Refresh now")
                     .on_click(move |_, window, cx| {
-                        log::info!("refresh: now");
+                        crate::info!("refresh: now");
                         on_refresh(window, cx);
                     }),
             )
@@ -113,7 +113,7 @@ impl RenderOnce for RefreshIntervalSelector {
                     .selected(self.every.unwrap_or(0).to_string())
                     .on_change(move |value, window, cx| {
                         let every = interval(value);
-                        log::info!("refresh: every {every:?}");
+                        crate::info!("refresh: every {:?}", every);
                         on_change(every, window, cx);
                     }),
                 ),
@@ -255,7 +255,7 @@ impl RenderOnce for DashboardFilterBar {
             .filter(|filter| filter.picked.is_some())
             .map(|filter| filter.key.clone())
             .collect();
-        let selects = self.filters.iter().map(|filter| {
+        let selects = self.filters.iter().enumerate().map(|(ix, filter)| {
             let (key, on_filter) = (filter.key.clone(), on_filter.clone());
             let mut select = Select::new(
                 (id.clone(), format!("filter-{}", filter.key)),
@@ -263,7 +263,7 @@ impl RenderOnce for DashboardFilterBar {
             )
             .placeholder(filter.name.clone())
             .on_change(move |value, window, cx| {
-                log::info!("filter bar: {key} is {value}");
+                crate::info!("filter bar: filter {} is picked", ix);
                 on_filter(&key, Some(value.clone()), window, cx);
             });
             if let Some(value) = &filter.picked {
@@ -276,7 +276,7 @@ impl RenderOnce for DashboardFilterBar {
             Button::new((id.clone(), "clear"), "Clear")
                 .variant(ButtonVariant::Ghost)
                 .on_click(move |_, window, cx| {
-                    log::info!("filter bar: clear");
+                    crate::info!("filter bar: clear");
                     for key in &picked {
                         on_filter(key, None, window, cx);
                     }
@@ -302,7 +302,7 @@ impl RenderOnce for DashboardFilterBar {
                             .iter()
                             .find(|each| each.key() == value.as_ref())
                             .expect("a window the select offers");
-                        log::info!("filter bar: window {}", chosen.key());
+                        crate::info!("filter bar: window {}", chosen.key());
                         on_window(chosen, window, cx);
                     }),
                 ),

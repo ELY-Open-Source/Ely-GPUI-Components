@@ -224,8 +224,8 @@ impl RenderOnce for RadarChart {
                     if !radar.hidden.remove(name) {
                         radar.hidden.insert(name.clone());
                     }
-                    log::info!(
-                        "radar: {name} {}",
+                    crate::info!(
+                        "radar: a series is {}",
                         if radar.hidden.contains(name) {
                             "hidden"
                         } else {

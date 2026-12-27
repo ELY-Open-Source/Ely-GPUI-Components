@@ -92,13 +92,13 @@ pub(super) fn row(id: ElementId, transfer: &Transfer, asks: &Asks, cx: &App) -> 
     let key = transfer.key.clone();
     let action = |name: &'static str, icon: IconName, tip: &'static str, ask: &Option<OnKey>| {
         ask.clone().map(|ask| {
-            let key = key.clone();
+            let (key, row) = (key.clone(), id.clone());
             IconButton::new((id.clone(), name), icon)
                 .variant(ButtonVariant::Ghost)
                 .size(ControlSize::Sm)
                 .tooltip(tip)
                 .on_click(move |_, window, cx| {
-                    log::info!("transfer {key}: {name}");
+                    crate::info!("transfer {}: {}", row, name);
                     ask(&key, window, cx)
                 })
         })
@@ -160,7 +160,7 @@ pub(super) fn row(id: ElementId, transfer: &Transfer, asks: &Asks, cx: &App) -> 
         .border_1()
         .border_color(gpui::transparent_black())
         .when_some(opens, |row, open| {
-            let key = key.clone();
+            let (key, opened) = (key.clone(), id.clone());
             row.role(Role::Button)
                 .aria_label(transfer.name.clone())
                 .cursor_pointer()
@@ -168,7 +168,7 @@ pub(super) fn row(id: ElementId, transfer: &Transfer, asks: &Asks, cx: &App) -> 
                 .focus_ring(cx)
                 .hover(|style| style.bg(colors.hover))
                 .on_click(move |_, window, cx| {
-                    log::info!("transfer {key}: open");
+                    crate::info!("transfer {}: open", opened);
                     open(&key, window, cx)
                 })
         })

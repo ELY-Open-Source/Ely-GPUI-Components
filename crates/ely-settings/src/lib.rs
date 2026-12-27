@@ -5,6 +5,7 @@ use ely_canvas as canvas;
 use ely_core::{
     buttons, data_display, feedback, forms, i18n, lists, primitives, theme, typography,
 };
+pub(crate) use ely_core::{error, info, logged_enum, warn};
 
 mod advanced;
 mod appearance;

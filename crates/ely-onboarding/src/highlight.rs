@@ -60,7 +60,7 @@ impl RenderOnce for FeatureHighlight {
         let try_it = self.on_try;
         let dismiss = self.on_dismiss;
         let theme = cx.theme();
-        let title = self.title.clone();
+        let tried = id.clone();
         let actions = div()
             .flex()
             .flex_wrap()
@@ -71,7 +71,7 @@ impl RenderOnce for FeatureHighlight {
                     .variant(ButtonVariant::Primary)
                     .size(ControlSize::Sm)
                     .on_click(move |_, window, cx| {
-                        log::info!("feature highlight: try {title}");
+                        crate::info!("feature highlight {}: try it", tried);
                         try_it(window, cx)
                     }),
             )

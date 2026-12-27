@@ -282,7 +282,7 @@ impl Tray {
                 route.pick(index);
             }
         });
-        log::info!("tray: shown with {count} items");
+        crate::info!("tray: shown with {} items", count);
         Ok(Self {
             _connection: connection,
             _picks: picked,
@@ -299,7 +299,7 @@ impl Tray {
 
 impl Drop for Tray {
     fn drop(&mut self) {
-        log::info!("tray: removed");
+        crate::info!("tray: removed");
     }
 }
 

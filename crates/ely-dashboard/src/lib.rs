@@ -2,6 +2,7 @@
 #![deny(missing_docs)]
 
 use ely_core::{buttons, data_display, forms, i18n, lists, primitives, theme, typography};
+pub(crate) use ely_core::{error, info};
 
 mod alerts;
 mod card;

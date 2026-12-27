@@ -319,7 +319,11 @@ fn positive(value: f32, what: &'static str) -> Option<f32> {
     if value > 0.0 && (value * value).is_finite() {
         return Some(value);
     }
-    log::error!("diff viewer: {what} {value} is not above zero or is too large; the default stays");
+    crate::error!(
+        "diff viewer: {} {} is not above zero or is too large; the default stays",
+        what,
+        value
+    );
     None
 }
 

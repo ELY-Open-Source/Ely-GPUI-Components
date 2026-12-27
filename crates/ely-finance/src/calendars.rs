@@ -418,7 +418,7 @@ impl RenderOnce for NewsFeed {
                     .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
                     .when_some(open, |row, open| {
                         row.on_click(move |_, window, cx| {
-                            log::info!("news feed: opened story {ix}");
+                            crate::info!("news feed: opened story {}", ix);
                             open(ix, window, cx)
                         })
                     })

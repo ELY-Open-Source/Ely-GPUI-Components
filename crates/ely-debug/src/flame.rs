@@ -53,7 +53,11 @@ pub fn place(root: &ProfileFrame, focus: &[usize]) -> Vec<Placed> {
     let mut kept = focus.len();
     for (depth, ix) in focus.iter().enumerate() {
         let Some(call) = frame.calls.get(*ix) else {
-            log::error!("flame graph: focus {focus:?} leaves the profile at depth {depth}");
+            crate::error!(
+                "flame graph: focus {:?} leaves the profile at depth {}",
+                focus,
+                depth
+            );
             kept = depth;
             break;
         };
@@ -257,7 +261,7 @@ impl RenderOnce for Flamegraph {
                                 &on_focus,
                                 hit(&press_placed, pressed_at.get(), event.position),
                             ) {
-                                log::info!("flamegraph: focus {path:?}");
+                                crate::info!("flamegraph: focus {:?}", path);
                                 on_focus(path, window, cx)
                             }
                         },
@@ -281,10 +285,8 @@ impl RenderOnce for Flamegraph {
                                 let advance =
                                     match window.text_system().advance(resolved, pixels, 'm') {
                                         Ok(advance) => advance.width,
-                                        Err(error) => {
-                                            log::error!(
-                                                "flame graph: no advance for its font: {error:#}"
-                                            );
+                                        Err(_) => {
+                                            crate::error!("flame graph: no advance for its font");
                                             pixels * 0.6
                                         }
                                     };
@@ -338,10 +340,8 @@ impl RenderOnce for Flamegraph {
                                                 window,
                                                 cx,
                                             );
-                                        if let Err(error) = painted {
-                                            log::error!(
-                                                "flame graph: a label failed to paint: {error:#}"
-                                            );
+                                        if painted.is_err() {
+                                            crate::error!("flame graph: a label failed to paint");
                                         }
                                     }
                                 }

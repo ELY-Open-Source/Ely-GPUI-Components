@@ -117,7 +117,11 @@ impl SandboxStatus {
     pub fn memory(mut self, used: u64, limit: u64) -> Self {
         assert!(limit > 0, "memory {used} of no limit");
         if used > limit {
-            log::error!("environment: memory {used} past its limit {limit}; the meter fills");
+            crate::error!(
+                "environment: memory {} past its limit {}; the meter fills",
+                used,
+                limit
+            );
         }
         self.memory = Some((used, limit));
         self
@@ -277,7 +281,7 @@ impl RenderOnce for McpServerList {
         let colors = cx.theme().colors.clone();
         List::new()
             .divided()
-            .children(self.servers.into_iter().map(|server| {
+            .children(self.servers.into_iter().enumerate().map(|(ix, server)| {
                 let (color, live) = match server.state {
                     ServerState::Connected => (colors.success, false),
                     ServerState::Connecting => (colors.warning, true),
@@ -292,7 +296,7 @@ impl RenderOnce for McpServerList {
                     )
                     .name(server.name.clone())
                     .on_change(move |on, window, cx| {
-                        log::info!("mcp server {key}: {}", if on { "on" } else { "off" });
+                        crate::info!("mcp server {}: {}", ix, if on { "on" } else { "off" });
                         toggle(&key, on, window, cx)
                     })
                 });

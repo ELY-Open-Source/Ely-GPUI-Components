@@ -22,7 +22,6 @@ ely-git.workspace = true
 ely-documents.workspace = true
 gpui.workspace = true
 jiff.workspace = true
-log.workspace = true
 smallvec.workspace = true
 
 [lints]

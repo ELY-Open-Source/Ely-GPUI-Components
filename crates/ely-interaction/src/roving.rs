@@ -120,7 +120,7 @@ impl RenderOnce for RovingFocus {
                         held.update(cx, |stop, _| *stop = ix);
                     })
                     .on_click(move |_, window, cx| {
-                        log::info!("roving focus: press {key}");
+                        crate::info!("roving focus: press {}", ix);
                         press(&key, window, cx)
                     })
                     .child(content)

@@ -260,11 +260,7 @@ pub fn read_vscode_theme(text: &str) -> Result<VsCodeTheme> {
             None => kept.push(*token),
         }
     }
-    log::info!(
-        "vscode theme {name:?}: {} named, {} kept",
-        named.len(),
-        kept.len()
-    );
+    crate::info!("vscode theme: {} named, {} kept", named.len(), kept.len());
     Ok(VsCodeTheme {
         name,
         mode,

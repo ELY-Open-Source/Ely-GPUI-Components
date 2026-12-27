@@ -154,13 +154,13 @@ impl RenderOnce for ArchiveViewer {
             .flex_1()
             .min_h_0()
             .on_activate(move |key, window, cx| {
-                let entry = entries
+                let ix = entries
                     .iter()
-                    .find(|entry| entry.path == *key)
+                    .position(|entry| entry.path == *key)
                     .expect("a leaf is a listed file");
-                log::info!("archive viewer {id:?}: open {}", entry.path);
+                crate::info!("archive viewer {}: open entry {}", id, ix);
                 if let Some(on_open) = &on_open {
-                    on_open(entry, window, cx);
+                    on_open(&entries[ix], window, cx);
                 }
             });
         div()

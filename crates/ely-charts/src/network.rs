@@ -165,8 +165,10 @@ impl NetworkGraph {
     /// An edge between two nodes, by their places in the list.
     pub fn edge(mut self, a: usize, b: usize) -> Self {
         if a >= self.nodes.len() || b >= self.nodes.len() || a == b {
-            log::error!(
-                "network: an edge {a} - {b} among {} nodes; skipped",
+            crate::error!(
+                "network: an edge {} - {} among {} nodes; skipped",
+                a,
+                b,
                 self.nodes.len()
             );
             return self;
@@ -190,7 +192,7 @@ impl RenderOnce for NetworkGraph {
         let still = cx.theme().reduced_motion;
         let places = graph.update(cx, |graph, _| {
             if graph.shape != shape || graph.force.is_none() {
-                log::info!(
+                crate::info!(
                     "network graph: {} nodes, {} edges; settling",
                     shape.0,
                     shape.1.len()
@@ -302,12 +304,13 @@ impl RenderOnce for NetworkGraph {
                                     ClickEvent::Keyboard(_) | ClickEvent::Touch(_) => true,
                                 };
                                 if !held {
-                                    log::info!(
-                                        "network graph: label of node {ix} dragged; no click"
+                                    crate::info!(
+                                        "network graph: label of node {} dragged; no click",
+                                        ix
                                     );
                                     return;
                                 }
-                                log::info!("network graph: clicked node {ix}");
+                                crate::info!("network graph: clicked node {}", ix);
                                 handler(ix, window, cx);
                             })
                             .child(name.clone())
@@ -370,7 +373,7 @@ impl RenderOnce for NetworkGraph {
             .on_mouse_down(MouseButton::Left, move |event: &MouseDownEvent, _, cx| {
                 let place = local(event.position, pressed.read(cx).bounds);
                 if let Some(ix) = press_hit(place) {
-                    log::info!("network graph: dragging node {ix}");
+                    crate::info!("network graph: dragging node {}", ix);
                     pressed.update(cx, |graph, cx| {
                         graph.drag = Some(ix);
                         graph.press = Some((ix, place.0, place.1));
@@ -428,7 +431,7 @@ impl RenderOnce for NetworkGraph {
                         }
                     });
                     if let (Some(ix), Some(handler)) = (clicked, click.clone()) {
-                        log::info!("network graph: clicked node {ix}");
+                        crate::info!("network graph: clicked node {}", ix);
                         handler(ix, window, cx);
                     }
                 },

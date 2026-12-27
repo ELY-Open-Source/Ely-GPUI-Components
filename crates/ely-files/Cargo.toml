@@ -19,7 +19,6 @@ ely-core.workspace = true
 gpui.workspace = true
 image.workspace = true
 jiff.workspace = true
-log.workspace = true
 
 [lints]
 workspace = true

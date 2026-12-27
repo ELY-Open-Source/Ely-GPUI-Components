@@ -89,7 +89,13 @@ impl Resizable {
             "resizable {id:?}: limits {min:?} to {max:?} run backwards"
         );
         if fit(size, (min, max)) != size {
-            log::error!("resizable {id:?}: size {size:?} outside {min:?} to {max:?}; pegged");
+            crate::error!(
+                "resizable {:?}: size {:?} outside {:?} to {:?}; pegged",
+                id,
+                size,
+                min,
+                max
+            );
         }
         Self {
             id,
@@ -118,11 +124,11 @@ impl RenderOnce for Resizable {
         let (owner, kept) = (held.entity_id(), held.read(cx).value);
         let now = fit(kept, limits);
         if now != kept {
-            log::info!("resizable: {kept:?} fits the limits at {now:?}");
+            crate::info!("resizable: {:?} fits the limits at {:?}", kept, now);
             held.update(cx, |held, _| held.value = now);
         }
         let report: OnResize = Rc::new(move |next, window, cx| {
-            log::info!("resizable: {:?} by {:?}", next.width, next.height);
+            crate::info!("resizable: {:?} by {:?}", next.width, next.height);
             held.update(cx, |held, cx| {
                 held.value = next;
                 cx.notify();
@@ -160,7 +166,7 @@ impl RenderOnce for Resizable {
                 }
                 let at = event.event.position;
                 let Some(anchor) = *pressed.read(cx) else {
-                    log::error!("resizable: a drag with no press behind it");
+                    crate::error!("resizable: a drag with no press behind it");
                     return;
                 };
                 let next = resized(drag.start, drag.side, at - anchor, limits);

@@ -31,6 +31,21 @@ enum Seen {
     Modifiers(Modifiers),
 }
 
+impl Seen {
+    /// What happened, without the key or the words, for the app's log.
+    fn kind(&self) -> &'static str {
+        match self {
+            Seen::Press(..) => "a press",
+            Seen::Release(..) => "a release",
+            Seen::Move(..) => "a move",
+            Seen::Wheel(_) => "a scroll",
+            Seen::KeyDown(_) => "a key down",
+            Seen::KeyUp(_) => "a key up",
+            Seen::Modifiers(_) => "a modifier change",
+        }
+    }
+}
+
 fn at(point: Point<Pixels>) -> String {
     format!("{:.0}, {:.0}", f32::from(point.x), f32::from(point.y))
 }
@@ -149,7 +164,7 @@ impl RenderOnce for EventLogger {
             let id = id.clone();
             move |seen, cx| {
                 if !matches!(seen, Seen::Move(..)) {
-                    log::debug!("event logger {id}: {seen}");
+                    crate::debug!("event logger {}: {}", id, seen.kind());
                 }
                 let now = cx.background_executor().now();
                 log.update(cx, |log, cx| {

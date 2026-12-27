@@ -92,7 +92,7 @@ impl StatusItem {
         button.setImage(Some(&image));
         button.setToolTip(Some(&NSString::from_str(name)));
         item.setMenu(Some(&menu));
-        log::info!("tray: shown with {} items", entries.len());
+        crate::info!("tray: shown with {} items", entries.len());
         Ok(Self {
             item,
             menu,
@@ -113,7 +113,7 @@ impl StatusItem {
 impl Drop for StatusItem {
     fn drop(&mut self) {
         NSStatusBar::systemStatusBar().removeStatusItem(&self.item);
-        log::info!("tray: removed");
+        crate::info!("tray: removed");
     }
 }
 

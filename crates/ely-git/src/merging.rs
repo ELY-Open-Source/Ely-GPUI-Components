@@ -11,6 +11,8 @@ pub enum Take {
     Both,
 }
 
+crate::logged_enum!(Take { Ours, Theirs, Both });
+
 /// How a merge region stands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RegionKind {
@@ -225,7 +227,7 @@ pub fn marked(text: &str, size: usize) -> Vec<Region> {
 /// `text` with conflict `ix` settled; none if absent.
 pub fn resolve(text: &str, ix: usize, take: Take, size: usize) -> Option<String> {
     let Some(conflict) = conflicts(text, size).get(ix).copied() else {
-        log::error!("no conflict {ix} to resolve in this text");
+        crate::error!("no conflict {} to resolve in this text", ix);
         return None;
     };
     let lines = git_lines(text);
@@ -237,7 +239,7 @@ pub fn resolve(text: &str, ix: usize, take: Take, size: usize) -> Option<String>
         Take::Theirs => theirs,
         Take::Both => ours + &theirs,
     };
-    log::info!("conflict {ix} took {take:?}");
+    crate::info!("conflict {} took {:?}", ix, take);
     Some(
         [
             lines[..conflict.start].concat(),

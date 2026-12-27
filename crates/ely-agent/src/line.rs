@@ -13,7 +13,7 @@ pub(super) type OnText = Rc<dyn Fn(&str, &mut Window, &mut App)>;
 fn send(
     field: &Entity<TextInput>,
     on_send: &OnText,
-    what: &str,
+    what: &'static str,
     window: &mut Window,
     cx: &mut App,
 ) {
@@ -21,7 +21,7 @@ fn send(
     if text.is_empty() {
         return;
     }
-    log::info!("{what}: sent {} characters", text.len());
+    crate::info!("{}: sent {} bytes", what, text.len());
     on_send(&text, window, cx);
     field.update(cx, |input, cx| input.set_text("", cx));
 }

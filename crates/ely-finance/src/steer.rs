@@ -125,7 +125,7 @@ impl Steering {
             .on_mouse_down(MouseButton::Left, move |event: &MouseDownEvent, _, cx| {
                 let place = local(event.position, pressed.read(cx).bounds);
                 if event.click_count == 2 {
-                    log::info!("market chart: back to the newest");
+                    crate::info!("market chart: back to the newest");
                     hold(&pressed, &sync_press, cx, None, None);
                     return;
                 }
@@ -146,7 +146,7 @@ impl Steering {
                 });
                 if let (Some((tool, from, to)), Some(on_draw)) = (sketch, &on_draw) {
                     let drawn = Drawing::of(tool, from, to);
-                    log::info!("market chart: drew {drawn:?}");
+                    crate::info!("market chart: drew {}", tool);
                     on_draw(drawn, window, cx);
                 }
             })

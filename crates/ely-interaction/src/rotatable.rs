@@ -75,7 +75,7 @@ impl RenderOnce for Rotatable {
         let held = use_seeded((id.clone(), "angle"), self.angle, window, cx);
         let (owner, angle) = (held.entity_id(), held.read(cx).value);
         let turn: OnTurn = Rc::new(move |next, window, cx| {
-            log::info!("rotatable: {next:.0}°");
+            crate::info!("rotatable: {:.0}°", next);
             held.update(cx, |held, cx| {
                 held.value = next;
                 cx.notify();

@@ -127,11 +127,12 @@ impl RenderOnce for FileChangeCard {
         let (open, unfolded) = (*state.read(cx), folds.read(cx).clone());
         let folded = folds.clone();
         let (added, removed) = stat(&self.change.old, &self.change.new);
-        let path = self.change.path.clone();
+        let card = self.id.clone();
         let decide = self.on_decide.map(|decide| -> OnFlag {
             Rc::new(move |accepted, window, cx| {
-                log::info!(
-                    "file change {path}: {}",
+                crate::info!(
+                    "file change {}: {}",
+                    card,
                     if accepted { "accepted" } else { "rejected" }
                 );
                 decide(accepted, window, cx)
@@ -167,7 +168,7 @@ impl RenderOnce for FileChangeCard {
                     .on_click(move |_, _, cx| {
                         state.update(cx, |open, cx| {
                             *open = !*open;
-                            log::info!("file change: open {open}");
+                            crate::info!("file change: open {}", *open);
                             cx.notify();
                         })
                     })
@@ -297,7 +298,7 @@ impl RenderOnce for MultiFileDiffReview {
                         .variant(ButtonVariant::Ghost)
                         .size(ControlSize::Sm)
                         .on_click(move |_, window, cx| {
-                            log::info!("file changes: reject all");
+                            crate::info!("file changes: reject all");
                             reject(Decision::RejectAll, window, cx)
                         }),
                 )
@@ -306,7 +307,7 @@ impl RenderOnce for MultiFileDiffReview {
                         .variant(ButtonVariant::Primary)
                         .size(ControlSize::Sm)
                         .on_click(move |_, window, cx| {
-                            log::info!("file changes: accept all");
+                            crate::info!("file changes: accept all");
                             accept(Decision::AcceptAll, window, cx)
                         }),
                 )

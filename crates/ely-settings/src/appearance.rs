@@ -25,6 +25,12 @@ pub enum Appearance {
     System,
 }
 
+crate::logged_enum!(Appearance {
+    Light,
+    Dark,
+    System
+});
+
 impl Appearance {
     /// Each with its value, catalog key and icon.
     const ALL: [(Appearance, &'static str, IconName); 3] = [
@@ -94,7 +100,7 @@ impl RenderOnce for ThemeSelector {
                     .iter()
                     .find(|(_, words, _)| *words == value.as_ref())
                     .expect("an appearance the control offers");
-                log::info!("theme selector: {chosen:?}");
+                crate::info!("theme selector: {:?}", chosen);
                 on_change(*chosen, window, cx);
             })
     }
@@ -144,7 +150,7 @@ impl RenderOnce for AccentColorPicker {
         let (picked, custom) = (on_change.clone(), on_change);
         let report = |on_change: OnColor| {
             move |color: Hsla, window: &mut Window, cx: &mut App| {
-                log::info!("accent: {color:?}");
+                crate::info!("accent: a color is picked");
                 on_change(color, window, cx);
             }
         };
@@ -199,9 +205,14 @@ impl FontSizeControl {
         on_change: impl Fn(f32, &mut Window, &mut App) + 'static,
     ) -> Self {
         assert!(range.0 < range.1, "font sizes {range:?} run backwards");
-        let held = |what: &str, value: f32| {
+        let held = |what: &'static str, value: f32| {
             if !(range.0..=range.1).contains(&value) {
-                log::error!("font size control: {what} {value} outside {range:?}; pegged");
+                crate::error!(
+                    "font size control: {} {} outside {:?}; pegged",
+                    what,
+                    value,
+                    range
+                );
             }
             value.clamp(range.0, range.1)
         };
@@ -325,7 +336,7 @@ impl RenderOnce for DensitySelector {
                     .iter()
                     .find(|(_, words)| *words == value.as_ref())
                     .expect("a density the control offers");
-                log::info!("density: {chosen:?}");
+                crate::info!("density: {:?}", chosen);
                 on_change(*chosen, window, cx);
             })
     }

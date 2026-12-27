@@ -68,10 +68,7 @@ fn compacted(mut tiles: Vec<Tile>) -> Vec<Tile> {
 pub fn arranged(tiles: &[Tile], to: Tile, columns: u32) -> Option<Vec<Tile>> {
     assert!(columns > 0, "a grid of no columns");
     if !tiles.iter().any(|tile| tile.key == to.key) {
-        log::error!(
-            "dashboard grid: no tile {} on the grid; nothing moves",
-            to.key
-        );
+        crate::error!("dashboard grid: the tile to move is not on the grid; nothing moves");
         return None;
     }
     let mut placed = vec![to.clone().fitted(columns)];
@@ -93,7 +90,7 @@ pub fn arranged(tiles: &[Tile], to: Tile, columns: u32) -> Option<Vec<Tile>> {
 /// Where a tile goes on a step down or up: below the next tile under it, or into the place of the next one above; none at the edge. Both overlap its columns.
 pub fn stepped(tiles: &[Tile], key: &str, down: bool) -> Option<Tile> {
     let Some(tile) = tiles.iter().find(|tile| tile.key == key) else {
-        log::error!("dashboard grid: no tile {key} on the grid");
+        crate::error!("dashboard grid: the tile to step is not on the grid");
         return None;
     };
     let beside = |other: &&Tile| {

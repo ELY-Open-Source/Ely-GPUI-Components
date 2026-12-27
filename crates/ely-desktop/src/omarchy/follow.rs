@@ -40,7 +40,7 @@ pub fn follow_omarchy(current: PathBuf, cx: &mut App) -> Result<()> {
                 // Closed once stopped.
                 let _ = sender.unbounded_send(());
             }
-            Err(error) => log::error!("omarchy: watching failed: {error}"),
+            Err(_) => crate::error!("omarchy: watching failed"),
         })
         .context("omarchy: starting the file watcher")?;
     watcher
@@ -61,7 +61,7 @@ pub fn follow_omarchy(current: PathBuf, cx: &mut App) -> Result<()> {
             cx.update(|cx| reload(false, cx));
         }
     });
-    log::info!("omarchy: following {}", current.display());
+    crate::info!("omarchy: following its theme");
     cx.set_global(Following {
         current,
         worn: None,
@@ -80,11 +80,11 @@ pub fn follow_omarchy(current: PathBuf, cx: &mut App) -> Result<()> {
 /// Platforms: macOS, Windows, Linux.
 pub fn stop_omarchy(cx: &mut App) {
     if !cx.has_global::<Following>() {
-        log::info!("omarchy: not following, nothing to stop");
+        crate::info!("omarchy: not following, nothing to stop");
         return;
     }
-    let following = cx.remove_global::<Following>();
-    log::info!("omarchy: stopped following {}", following.current.display());
+    cx.remove_global::<Following>();
+    crate::info!("omarchy: stopped following");
     Theme::set_palette(Mode::Light, None, cx);
     Theme::set_palette(Mode::Dark, None, cx);
 }
@@ -98,12 +98,11 @@ fn reload(at_once: bool, cx: &mut App) {
     let following = cx.global_mut::<Following>();
     following.reads += 1;
     let (current, reads) = (following.current.clone(), following.reads);
-    log::debug!("omarchy: reading {}, read {reads}", current.display());
+    crate::debug!("omarchy: read {}", reads);
     match read_omarchy_theme(&current) {
         Ok(Some(theme)) => {
-            let name = theme.name.clone().unwrap_or_else(|| "unnamed".into());
             if cx.global::<Following>().worn.as_ref() == Some(&theme) {
-                log::debug!("omarchy: {name} unchanged");
+                crate::debug!("omarchy: the theme is unchanged");
                 return;
             }
             let other = match theme.mode {
@@ -116,7 +115,7 @@ fn reload(at_once: bool, cx: &mut App) {
                 true => Theme::set_mode_now(theme.mode, cx),
                 false => Theme::set_mode(theme.mode, cx),
             }
-            log::info!("omarchy: wearing {name}, {:?}", theme.mode);
+            crate::info!("omarchy: wearing its theme, {}", theme.mode);
             cx.global_mut::<Following>().worn = Some(theme);
         }
         Ok(None) => {
@@ -124,12 +123,9 @@ fn reload(at_once: bool, cx: &mut App) {
                 Theme::set_palette(Mode::Light, None, cx);
                 Theme::set_palette(Mode::Dark, None, cx);
             }
-            log::info!(
-                "omarchy: {} holds no colors.toml, Ely's palettes show",
-                current.display()
-            );
+            crate::info!("omarchy: no colors.toml, Ely's palettes show");
         }
-        Err(error) => log::error!("{error:#}; the colors stay"),
+        Err(_) => crate::error!("omarchy: the theme did not read; the colors stay"),
     }
 }
 

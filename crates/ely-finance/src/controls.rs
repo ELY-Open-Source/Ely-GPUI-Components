@@ -50,7 +50,7 @@ impl TimeRangeSelector {
     pub fn new(id: impl Into<ElementId>, selected: impl Into<SharedString>) -> Self {
         let selected = selected.into();
         if !RANGES.contains(&selected.as_ref()) {
-            log::error!("time range selector: {selected} is not a range; none marked");
+            crate::error!("time range selector: the selected range is not listed; none marked");
         }
         Self {
             id: id.into(),
@@ -103,7 +103,7 @@ impl IntervalSelector {
     pub fn new(id: impl Into<ElementId>, selected: impl Into<SharedString>) -> Self {
         let selected = selected.into();
         if !INTERVALS.iter().any(|(key, _)| *key == selected.as_ref()) {
-            log::error!("interval selector: {selected} is not an interval; none chosen");
+            crate::error!("interval selector: the selected interval is not listed; none chosen");
         }
         Self {
             id: id.into(),
@@ -237,6 +237,13 @@ pub enum Arrangement {
     Four,
 }
 
+crate::logged_enum!(Arrangement {
+    One,
+    Across,
+    Down,
+    Four
+});
+
 impl Arrangement {
     const ALL: [(Arrangement, &'static str, IconName); 4] = [
         (Arrangement::One, "one", IconName::Square),
@@ -307,9 +314,10 @@ impl RenderOnce for MultiChartLayout {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let wanted = self.arrangement.cells();
         if self.cells.len() < wanted {
-            log::error!(
-                "multi-chart layout: {:?} holds {wanted} charts; {} given, the rest empty",
+            crate::error!(
+                "multi-chart layout: {:?} holds {} charts; {} given, the rest empty",
                 self.arrangement,
+                wanted,
                 self.cells.len()
             );
         }
@@ -330,7 +338,7 @@ impl RenderOnce for MultiChartLayout {
                     .find(|(_, listed, _)| *listed == key.as_ref())
                     .map(|(arrangement, ..)| *arrangement)
                     .expect("listed");
-                log::info!("multi-chart layout: {arrangement:?}");
+                crate::info!("multi-chart layout: {:?}", arrangement);
                 on_arrange(arrangement, window, cx)
             }),
             None => switcher,

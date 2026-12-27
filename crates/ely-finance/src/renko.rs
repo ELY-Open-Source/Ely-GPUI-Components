@@ -35,7 +35,7 @@ struct Mark {
 
 /// A box size too fine for the candles: logged, and said in the chart's place.
 fn too_fine(id: &ElementId, size: f64, cx: &App) -> AnyElement {
-    log::error!("{id:?}: boxes of {size} are too fine for these prices");
+    crate::error!("{:?}: boxes of {} are too fine for these prices", id, size);
     let theme = cx.theme();
     div()
         .text_size(theme.text_size(TextSize::Sm))

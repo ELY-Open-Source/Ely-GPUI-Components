@@ -4,6 +4,7 @@
 use ely_core::{
     buttons, data_display, forms, i18n, layout, lists, overlays, primitives, theme, typography,
 };
+pub(crate) use ely_core::{error, info, warn};
 
 mod agenda;
 mod allday;
@@ -57,11 +58,15 @@ pub fn within(day: jiff::civil::Date) -> bool {
 pub(crate) fn stepped(
     at: jiff::civil::Date,
     by: jiff::Span,
-    owner: &str,
+    owner: &'static str,
 ) -> Option<jiff::civil::Date> {
     let next = at.checked_add(by).ok().filter(|day| within(*day));
     if next.is_none() {
-        log::warn!("{owner}: {at} moved {by} leaves the calendar; it stays");
+        crate::warn!(
+            "{}: a step from {} leaves the calendar; it stays",
+            owner,
+            at
+        );
     }
     next
 }

@@ -183,7 +183,7 @@ impl RenderOnce for MapView {
             let (local, on_viewport) = (local.clone(), self.on_viewport.clone());
             let (regrouped, map) = (stage.clone(), focus.clone());
             Rc::new(move |next, window, cx| {
-                log::debug!(
+                crate::debug!(
                     "map: {:.4}, {:.4} at zoom {:.2}",
                     next.center.lat,
                     next.center.lon,
@@ -196,7 +196,7 @@ impl RenderOnce for MapView {
                     .iter()
                     .any(|pin| pin.is_focused(window));
                 if zoomed && held {
-                    log::info!("map: a zoom regroups the pins; focus goes to the map");
+                    crate::info!("map: a zoom regroups the pins; focus goes to the map");
                     window.focus(&map, cx);
                 }
                 local.update(cx, |local, cx| {

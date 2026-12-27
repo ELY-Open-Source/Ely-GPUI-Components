@@ -81,8 +81,8 @@ pub(super) fn toggled(when: When, zone: &TimeZone) -> Option<When> {
         When::AllDay { first, .. } => {
             let at = |hour| match first.at(hour, 0, 0, 0).to_zoned(zone.clone()) {
                 Ok(at) => Some(at.timestamp()),
-                Err(error) => {
-                    log::error!("event editor: {first} at {hour}:00 has no moment: {error}");
+                Err(_) => {
+                    crate::error!("event editor: {} at {}:00 has no moment", first, hour);
                     None
                 }
             };
@@ -97,14 +97,18 @@ pub(super) fn toggled(when: When, zone: &TimeZone) -> Option<When> {
 /// `when` with its start moved to `start`, its length kept; none for an all-day event or an end past what jiff holds.
 pub(super) fn moved(when: When, start: Timestamp) -> Option<When> {
     let When::Timed { start: was, end } = when else {
-        log::error!("event editor: an all-day event does not move by the hour");
+        crate::error!("event editor: an all-day event does not move by the hour");
         return None;
     };
     let length: SignedDuration = end.duration_since(was);
     match start.checked_add(length) {
         Ok(end) => Some(When::Timed { start, end }),
-        Err(error) => {
-            log::error!("event editor: no end {length} after {start}: {error}");
+        Err(_) => {
+            crate::error!(
+                "event editor: no end {} seconds after {}",
+                length.as_secs(),
+                start
+            );
             None
         }
     }
@@ -246,7 +250,7 @@ impl RenderOnce for EventEditor {
             },
         );
         if editing.read(cx).seed != self.draft {
-            log::info!("event editor {:?}: started over", self.id);
+            crate::info!("event editor {:?}: started over", self.id);
             editing.update(cx, |editing, cx| editing.fill(self.draft.clone(), cx));
         }
         let draft = editing.read(cx).current(cx);
@@ -267,8 +271,8 @@ impl RenderOnce for EventEditor {
             let zone = zone.clone();
             move |at: DateTime| match at.to_zoned(zone.clone()) {
                 Ok(at) => Some(at.timestamp()),
-                Err(error) => {
-                    log::error!("event editor: {at} has no moment in its zone: {error}");
+                Err(_) => {
+                    crate::error!("event editor: {} has no moment in its zone", at);
                     None
                 }
             }
@@ -326,7 +330,11 @@ impl RenderOnce for EventEditor {
                         move |day, _, cx| {
                             let length = last - first;
                             let Ok(last) = day.checked_add(length) else {
-                                log::error!("event editor: no day {length} after {day}");
+                                crate::error!(
+                                    "event editor: no day {} days after {}",
+                                    length.get_days(),
+                                    day
+                                );
                                 return;
                             };
                             edit(Rc::new(move |draft| {
@@ -367,7 +375,11 @@ impl RenderOnce for EventEditor {
                 .disabled(fault.is_some())
                 .on_click(move |_, window, cx| {
                     let draft = editing.read(cx).current(cx);
-                    log::info!("event editor {id:?}: save {}", draft.title);
+                    crate::info!(
+                        "event editor {}: save, title of {} bytes",
+                        id,
+                        draft.title.len()
+                    );
                     if let Some(on_save) = &on_save {
                         on_save(&draft, window, cx);
                     }

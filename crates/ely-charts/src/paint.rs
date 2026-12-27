@@ -116,7 +116,7 @@ pub(crate) fn trace(
 pub fn finish(path: PathBuilder, color: Hsla, window: &mut Window) {
     match path.build() {
         Ok(path) => window.paint_path(path, color),
-        Err(error) => log::error!("chart: a path failed to build: {error:#}"),
+        Err(_) => crate::error!("chart: a path failed to build"),
     }
 }
 

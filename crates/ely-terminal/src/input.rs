@@ -148,7 +148,7 @@ impl Terminal {
 
     fn copy(&mut self, cx: &mut Context<Self>) {
         if let Some(text) = self.term.lock().selection_to_string() {
-            log::info!("terminal: copied {} characters", text.chars().count());
+            crate::info!("terminal: copied {} characters", text.chars().count());
             cx.write_to_clipboard(ClipboardItem::new_string(text));
         }
     }
@@ -219,7 +219,13 @@ impl Terminal {
         if event.modifiers.platform
             && let Some((_, _, target)) = self.link_at(row, cell.column.0)
         {
-            log::info!("terminal: open {target:?}");
+            crate::info!(
+                "terminal: open {}",
+                match &target {
+                    Target::Url(_) => "an address",
+                    Target::Path { .. } => "a file",
+                }
+            );
             match &target {
                 Target::Url(url) => cx.open_url(url),
                 Target::Path { .. } => cx.emit(TerminalEvent::Open(target)),

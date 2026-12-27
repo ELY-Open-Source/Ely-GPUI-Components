@@ -121,7 +121,7 @@ impl RenderOnce for MemoryPanel {
             .when(count == 0, |panel| {
                 panel.child(div().text_color(colors.fg_subtle).child("Nothing kept yet"))
             })
-            .children(self.memories.into_iter().map(|memory| {
+            .children(self.memories.into_iter().enumerate().map(|(ix, memory)| {
                 let forget = self.on_forget.clone().map(|forget| {
                     let key = memory.key.clone();
                     IconButton::new(
@@ -132,7 +132,7 @@ impl RenderOnce for MemoryPanel {
                     .size(ControlSize::Sm)
                     .tooltip("Forget")
                     .on_click(move |_, window, cx| {
-                        log::info!("memory: forget {key}");
+                        crate::info!("memory: forget memory {}", ix);
                         forget(&key, window, cx)
                     })
                 });
@@ -212,8 +212,9 @@ impl CheckpointList {
         let checkpoints: Vec<Checkpoint> = checkpoints.into_iter().collect();
         let held = current < checkpoints.len();
         if !held {
-            log::error!(
-                "checkpoints: checkpoint {current} of {}; none current",
+            crate::error!(
+                "checkpoints: checkpoint {} of {}; none current",
+                current,
                 checkpoints.len()
             );
         }
@@ -251,7 +252,7 @@ impl RenderOnce for CheckpointList {
                             .size(ControlSize::Sm)
                             .icon(IconName::RotateCcw)
                             .on_click(move |_, window, cx| {
-                                log::info!("checkpoints: rewind to {ix}");
+                                crate::info!("checkpoints: rewind to {}", ix);
                                 rewind(ix, window, cx)
                             })
                     });

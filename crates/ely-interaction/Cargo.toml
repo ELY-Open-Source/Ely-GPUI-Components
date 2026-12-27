@@ -17,7 +17,6 @@ test-support = ["ely-core/test-support", "gpui/test-support", "gpui/leak-detecti
 [dependencies]
 ely-core.workspace = true
 gpui.workspace = true
-log.workspace = true
 smallvec.workspace = true
 
 [lints]

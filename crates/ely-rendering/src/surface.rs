@@ -95,27 +95,20 @@ impl RenderOnce for RenderSurface {
                                 })
                             });
                             if let Some(old) = old
-                                && let Err(error) = window.drop_image(old.frame)
+                                && window.drop_image(old.frame).is_err()
                             {
-                                log::error!("render surface {id}: the atlas kept a frame: {error}");
+                                crate::error!("render surface {}: the atlas kept a frame", id);
                             }
                         }
                         shown.read(cx).as_ref().map(|drawn| drawn.frame.clone())
                     },
                     move |bounds: Bounds<Pixels>, frame, window, _| {
                         if let Some(frame) = frame
-                            && let Err(error) = window.paint_image(
-                                bounds,
-                                bounds,
-                                Corners::default(),
-                                frame,
-                                0,
-                                false,
-                            )
+                            && window
+                                .paint_image(bounds, bounds, Corners::default(), frame, 0, false)
+                                .is_err()
                         {
-                            log::error!(
-                                "render surface {painted}: the frame did not paint: {error}"
-                            );
+                            crate::error!("render surface {}: the frame did not paint", painted);
                         }
                     },
                 )
@@ -147,10 +140,12 @@ fn drawn(
         size,
         "render surface {id}: the host drew the wrong size"
     );
-    log::debug!(
-        "render surface {id}: drew {}x{} at revision {revision} in {:?}",
+    crate::debug!(
+        "render surface {}: drew {}x{} at revision {} in {:?}",
+        id,
         size.width.0,
         size.height.0,
+        revision,
         start.elapsed()
     );
     Arc::new(frame)

@@ -159,7 +159,7 @@ impl RenderOnce for ProcessList {
                             .size(ControlSize::Sm)
                             .disabled(chosen.is_empty())
                             .on_click(move |_, window, cx| {
-                                log::info!("process list: end {chosen:?}");
+                                crate::info!("process list: end {} processes", chosen.len());
                                 on_end(chosen.clone(), window, cx)
                             })
                     })),

@@ -127,7 +127,7 @@ impl RenderOnce for FileSearch {
                             .iter()
                             .find(|file| file.place() == *key)
                             .expect("a listed file");
-                        log::info!("file search {id:?}: open {}", file.name);
+                        crate::info!("file search {}: a file opens", id);
                         if let Some(on_open) = &on_open {
                             on_open(file, window, cx);
                         }

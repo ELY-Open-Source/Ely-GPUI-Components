@@ -95,8 +95,9 @@ impl BrowserPreview {
         let frames: Vec<SharedString> = frames.into_iter().map(Into::into).collect();
         let held = shown < frames.len();
         if !held {
-            log::error!(
-                "browser preview: frame {shown} of {}; none shown",
+            crate::error!(
+                "browser preview: frame {} of {}; none shown",
+                shown,
                 frames.len()
             );
         }
@@ -210,7 +211,7 @@ impl RenderOnce for BrowserPreview {
                                 window.prevent_default()
                             })
                             .on_click(move |_, window, cx| {
-                                log::info!("browser preview: frame {ix}");
+                                crate::info!("browser preview: frame {}", ix);
                                 show(ix, window, cx)
                             })
                     })
@@ -427,7 +428,7 @@ impl RenderOnce for LivePreview {
                 .size(ControlSize::Sm)
                 .tooltip("Reload")
                 .on_click(move |_, window, cx| {
-                    log::info!("live preview: reload");
+                    crate::info!("live preview: reload");
                     reload(window, cx)
                 })
                 .into_any_element()

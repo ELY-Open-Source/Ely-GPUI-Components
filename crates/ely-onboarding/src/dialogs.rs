@@ -55,7 +55,7 @@ impl RenderOnce for KeyboardShortcutCheatsheet {
         let first = self.search.read(cx).focus().clone();
         let on_close = self.on_close;
         Dialog::new(self.id, "Keyboard shortcuts", move |window, cx| {
-            log::info!("shortcut cheatsheet: closed");
+            crate::info!("shortcut cheatsheet: closed");
             on_close(window, cx)
         })
         .focus_first(first)
@@ -113,7 +113,7 @@ impl RenderOnce for WhatsNewDialog {
         let on_close = self.on_close;
         let done = (id.clone(), "done");
         Dialog::new(id, "What's new", move |window, cx| {
-            log::info!("what's new: closed");
+            crate::info!("what's new: closed");
             on_close(window, cx)
         })
         .child(

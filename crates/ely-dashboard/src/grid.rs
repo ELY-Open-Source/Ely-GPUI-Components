@@ -135,9 +135,11 @@ fn stacked(
         .into_iter()
         .filter_map(|tile| {
             let Some(at) = cards.iter().position(|(key, _)| *key == tile.key) else {
-                log::error!(
-                    "dashboard grid {id:?}: no card for tile {}; left out",
-                    tile.key
+                crate::error!(
+                    "dashboard grid {}: no card for the tile at {}, {}; left out",
+                    id,
+                    tile.x,
+                    tile.y
                 );
                 return None;
             };
@@ -152,8 +154,10 @@ fn stacked(
         })
         .collect();
     if !cards.is_empty() {
-        let keys: Vec<_> = cards.iter().map(|(key, _)| key).collect();
-        log::error!("dashboard grid: cards with no tile {keys:?}; left out");
+        crate::error!(
+            "dashboard grid: {} cards have no tile; left out",
+            cards.len()
+        );
     }
     div()
         .id(id)
@@ -200,9 +204,11 @@ impl RenderOnce for DashboardGrid {
             .iter()
             .filter_map(|tile| {
                 let Some(at) = cards.iter().position(|(key, _)| *key == tile.key) else {
-                    log::error!(
-                        "dashboard grid {id:?}: no card for tile {}; left out",
-                        tile.key
+                    crate::error!(
+                        "dashboard grid {}: no card for the tile at {}, {}; left out",
+                        id,
+                        tile.x,
+                        tile.y
                     );
                     return None;
                 };
@@ -279,7 +285,15 @@ impl RenderOnce for DashboardGrid {
                                     pulled(tile, Grip::Size, (dx as f32, dy as f32), (1.0, 1.0))
                                 }
                             };
-                            log::info!("dashboard grid: {} to {to:?}", keys);
+                            crate::info!(
+                                "dashboard grid: the tile at {}, {} to {}, {}, {} by {}",
+                                tile.x,
+                                tile.y,
+                                to.x,
+                                to.y,
+                                to.w,
+                                to.h
+                            );
                             if let Some(tiles) = arranged(&keyed_tiles, to, columns) {
                                 keyed_change(tiles, window, cx);
                             }
@@ -321,8 +335,10 @@ impl RenderOnce for DashboardGrid {
             })
             .collect();
         if !cards.is_empty() {
-            let keys: Vec<_> = cards.iter().map(|(key, _)| key).collect();
-            log::error!("dashboard grid: cards with no tile {keys:?}; left out");
+            crate::error!(
+                "dashboard grid: {} cards have no tile; left out",
+                cards.len()
+            );
         }
         let ghost = landing.as_ref().map(|tile| {
             div()
@@ -354,7 +370,13 @@ impl RenderOnce for DashboardGrid {
                 board.landing.take()
             });
             if let Some(to) = landing {
-                log::info!("dashboard grid: {} lands at {to:?}", to.key);
+                crate::info!(
+                    "dashboard grid: a tile lands at {}, {}, {} by {}",
+                    to.x,
+                    to.y,
+                    to.w,
+                    to.h
+                );
                 if let Some(tiles) = arranged(tiles, to, columns) {
                     on_change(tiles, window, cx);
                 }

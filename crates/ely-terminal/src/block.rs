@@ -134,7 +134,7 @@ impl RenderOnce for CommandBlock {
                 .size(ControlSize::Sm)
                 .tooltip(words)
                 .on_click(move |_, _, cx| {
-                    log::info!("command block: {words}");
+                    crate::info!("command block: {}", words);
                     cx.write_to_clipboard(ClipboardItem::new_string(text.clone()))
                 })
         };

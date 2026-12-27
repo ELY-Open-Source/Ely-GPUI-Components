@@ -43,6 +43,7 @@ pub fn read_omarchy_theme(current: &Path) -> Result<Option<OmarchyTheme>> {
         Ok(text) => text,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(error) => {
+            crate::error!("omarchy: colors.toml did not open");
             return Err(error).with_context(|| format!("omarchy: reading {}", file.display()));
         }
     };
@@ -51,18 +52,16 @@ pub fn read_omarchy_theme(current: &Path) -> Result<Option<OmarchyTheme>> {
         Ok(name) => Some(name.trim().to_string()),
         Err(error) if error.kind() == io::ErrorKind::NotFound => None,
         Err(error) => {
+            crate::error!("omarchy: theme.name did not open");
             return Err(error).with_context(|| format!("omarchy: reading {}", name_file.display()));
         }
     };
     let read = parse(&text, name, theme.join("light.mode").is_file())
+        .inspect_err(|_| crate::error!("omarchy: colors.toml does not read as a theme"))
         .with_context(|| format!("omarchy: {}", file.display()))?;
-    let shown = read.name.as_deref().unwrap_or("unnamed");
-    log::info!("omarchy: theme {shown} read, {:?}", read.mode);
-    if !read.missing.is_empty() {
-        log::warn!(
-            "omarchy: theme {shown} lacks {}, Ely's colors stand in",
-            read.missing.join(", ")
-        );
+    crate::info!("omarchy: a theme read, {}", read.mode);
+    for name in &read.missing {
+        crate::warn!("omarchy: the theme lacks {}, Ely's color stands in", *name);
     }
     Ok(Some(read))
 }

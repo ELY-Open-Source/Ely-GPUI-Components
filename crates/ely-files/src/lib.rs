@@ -2,6 +2,7 @@
 #![deny(missing_docs)]
 
 use ely_core::{buttons, forms, i18n, layout, lists, motion, primitives, theme, typography};
+pub(crate) use ely_core::{error, info};
 
 use std::rc::Rc;
 

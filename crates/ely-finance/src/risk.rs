@@ -72,7 +72,7 @@ impl RenderOnce for LeverageSlider {
         let theme = cx.theme();
         let colors = theme.colors.clone();
         if !(1.0..=self.max).contains(&self.value) {
-            log::error!(
+            crate::error!(
                 "leverage {:?}: {} is outside 1..={}",
                 self.id,
                 self.value,

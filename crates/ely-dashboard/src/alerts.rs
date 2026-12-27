@@ -111,9 +111,9 @@ impl RenderOnce for AlertList {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let id = self.id;
         let theme = cx.theme();
-        let list = self.alerts.iter().fold(
+        let list = self.alerts.iter().enumerate().fold(
             SelectableList::new((id.clone(), "alerts")),
-            |list, alert| {
+            |list, (ix, alert)| {
                 let (tone, words) = match alert.state {
                     AlertState::Firing => (Tone::from(alert.severity), "Firing"),
                     AlertState::Acknowledged => (Tone::Neutral, "Acknowledged"),
@@ -130,7 +130,7 @@ impl RenderOnce for AlertList {
                             Button::new((id.clone(), format!("ack-{}", alert.key)), "Acknowledge")
                                 .variant(ButtonVariant::Ghost)
                                 .on_click(move |_, window, cx| {
-                                    log::info!("alert list: acknowledge {key}");
+                                    crate::info!("alert list: acknowledge alert {}", ix);
                                     acknowledge(&key, window, cx);
                                 }),
                         )
@@ -164,7 +164,7 @@ impl RenderOnce for AlertList {
         );
         match self.on_open {
             Some(on_open) => list.on_activate(move |key, window, cx| {
-                log::info!("alert list: open {key}");
+                crate::info!("alert list: an alert opens");
                 on_open(key, window, cx)
             }),
             None => list,

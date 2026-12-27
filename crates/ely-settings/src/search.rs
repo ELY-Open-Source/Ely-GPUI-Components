@@ -117,7 +117,7 @@ impl RenderOnce for SettingsSearch {
             .child(Input::new(&self.search).prefix(Icon::new(IconName::Search).size(IconSize::Sm)))
             .children((!found.is_empty()).then(|| {
                 list.on_activate(move |key, window, cx| {
-                    log::info!("settings search: go to {key}");
+                    crate::info!("settings search: a setting is picked");
                     on_pick(key, window, cx);
                 })
             }))

@@ -283,7 +283,7 @@ crates/ely-editor/src/state.rs	expect_used	self.selections.last().expect("an edi
 crates/ely-editor/src/symbols.rs	expect_used	lines .iter() .find(|(key, _)| key == picked) .map(|(_, line)| *line) .expect("a picked symbol is in the outline")	linux,macos,windows	a picked symbol is in the outline
 crates/ely-editor/src/symbols.rs	expect_used	value.parse().expect("a symbol row carries its line")	linux,macos,windows	a symbol row carries its line
 crates/ely-editor/src/welcome.rs	expect_used	value.parse().expect("a project row carries its place")	linux,macos,windows	a project row carries its place
-crates/ely-files/src/archive.rs	expect_used	entries .iter() .find(|entry| entry.path == *key) .expect("a leaf is a listed file")	linux,macos,windows	a leaf is a listed file
+crates/ely-files/src/archive.rs	expect_used	entries .iter() .position(|entry| entry.path == *key) .expect("a leaf is a listed file")	linux,macos,windows	a leaf is a listed file
 crates/ely-files/src/archive.rs	expect_used	entries .iter() .find(|entry| entry.path.as_ref() == path) .expect("a listed entry")	linux,macos,windows	a listed entry
 crates/ely-files/src/columns.rs	expect_used	opened[depth] .iter() .find(|entry| entry.name() == name) .expect("a listed entry")	linux,macos,windows	a listed entry
 crates/ely-files/src/columns.rs	expect_used	picked[depth] .iter() .find(|entry| entry.name() == name) .expect("a listed entry")	linux,macos,windows	a listed entry

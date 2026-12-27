@@ -122,7 +122,10 @@ impl RenderOnce for FeatureFlags {
                         .child(
                             Switch::new((self.id.clone(), format!("flag-{}", flag.key)), flag.on)
                                 .on_change(move |on, window, cx| {
-                                    log::info!("feature flag: {key} {on}");
+                                    crate::info!(
+                                        "feature flag: a flag is {}",
+                                        if on { "on" } else { "off" }
+                                    );
                                     on_toggle(&key, on, window, cx);
                                 }),
                         ),
@@ -187,7 +190,7 @@ impl RenderOnce for DeveloperModeToggle {
                     .description("Shows the inspector, logs and debug menus.")
                     .control(
                         Switch::new(self.id, self.on).on_change(move |on, window, cx| {
-                            log::info!("developer mode: {on}");
+                            crate::info!("developer mode: {}", on);
                             on_change(on, window, cx);
                         }),
                     ),

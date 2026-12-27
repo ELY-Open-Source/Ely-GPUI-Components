@@ -104,7 +104,12 @@ impl RenderOnce for OnboardingWizard {
         let (current, count) = (self.current, self.steps.len());
         let step = self.steps.get(current);
         if step.is_none() {
-            log::error!("onboarding wizard {id:?}: step {current} of {count}; none current");
+            crate::error!(
+                "onboarding wizard {:?}: step {} of {}; none current",
+                id,
+                current,
+                count
+            );
         }
         let reached = step.map_or(0, |_| current + 1);
         let place = match step {
@@ -116,7 +121,7 @@ impl RenderOnce for OnboardingWizard {
                 .variant(ButtonVariant::Ghost)
                 .size(ControlSize::Sm)
                 .on_click(move |_, window, cx| {
-                    log::info!("onboarding wizard: skipped at step {current}");
+                    crate::info!("onboarding wizard: skipped at step {}", current);
                     run(window, cx)
                 })
         });

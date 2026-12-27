@@ -132,7 +132,7 @@ impl RenderOnce for SymbolSearch {
         let search = Combobox::new(self.id, &self.field, choices);
         match self.on_pick {
             Some(on_pick) => search.on_change(move |symbol, window, cx| {
-                log::info!("symbol search: {symbol}");
+                crate::info!("symbol search: a symbol is picked");
                 on_pick(symbol, window, cx)
             }),
             None => search,
@@ -281,7 +281,7 @@ impl RenderOnce for Watchlist {
         match self.on_select {
             Some(on_select) => list.on_change(move |keys, window, cx| {
                 if let Some(symbol) = keys.first() {
-                    log::info!("watchlist: {symbol}");
+                    crate::info!("watchlist: a symbol is picked");
                     on_select(symbol, window, cx);
                 }
             }),

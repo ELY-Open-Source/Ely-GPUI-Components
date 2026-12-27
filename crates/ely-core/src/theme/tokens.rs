@@ -14,6 +14,12 @@ pub enum Density {
     Comfortable,
 }
 
+crate::logged_enum!(Density {
+    Compact,
+    Standard,
+    Comfortable
+});
+
 /// How large a control is.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ControlSize {

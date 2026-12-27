@@ -169,7 +169,7 @@ impl Recurrence {
                     }),
             };
             let Some(candidates) = candidates else {
-                log::warn!(
+                crate::warn!(
                     "recurrence: it runs past the last day jiff holds after {} days",
                     days.len()
                 );

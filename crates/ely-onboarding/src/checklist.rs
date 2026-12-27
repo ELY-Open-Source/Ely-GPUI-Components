@@ -141,7 +141,7 @@ impl RenderOnce for SetupChecklist {
                     .variant(ButtonVariant::Ghost)
                     .size(ControlSize::Sm)
                     .on_click(move |_, window, cx| {
-                        log::info!("setup checklist: start {key}");
+                        crate::info!("setup checklist: start task {}", ix);
                         start(&key, window, cx)
                     })
                 });
@@ -195,7 +195,7 @@ impl RenderOnce for SetupChecklist {
                     Button::new((id.clone(), "hide"), hide_label)
                         .size(ControlSize::Sm)
                         .on_click(move |_, window, cx| {
-                            log::info!("setup checklist: hidden");
+                            crate::info!("setup checklist: hidden");
                             run(window, cx)
                         })
                 }))

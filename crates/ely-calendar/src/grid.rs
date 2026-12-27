@@ -226,7 +226,7 @@ impl Frame<'_> {
                 block.from,
                 block.to,
             );
-            let (drag, column) = (key.clone(), column.clone());
+            let (drag, column, ix) = (key.clone(), column.clone(), block.event);
             div()
                 .id((self.id.clone(), format!("end-{key}-{day}")))
                 .debug_selector({
@@ -258,7 +258,7 @@ impl Frame<'_> {
                     let top = column.read(cx).bounds.top();
                     let end = snap((event.event.position.y - top) / hour * 60.0).max(from + SNAP);
                     if end != to {
-                        log::info!("time grid: {drag} ends at minute {end} of {day}");
+                        crate::info!("time grid: event {} ends at minute {} of {}", ix, end, day);
                         on_resize(&drag, moment(day, end, &zone), window, cx);
                     }
                 })
@@ -364,7 +364,7 @@ impl TimeGrid {
         let (zone, hour) = (frame.zone.clone(), frame.hour);
         pen(pad, &drawing, move |stroke, window, cx| {
             if let Some((from, to)) = stretch(&stroke, hour) {
-                log::info!("time grid: made minutes {from} to {to} of {day}");
+                crate::info!("time grid: made minutes {} to {} of {}", from, to, day);
                 on_create(moment(day, from, &zone), moment(day, to, &zone), window, cx);
             }
         })

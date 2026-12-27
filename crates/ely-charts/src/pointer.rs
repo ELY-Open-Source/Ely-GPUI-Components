@@ -224,7 +224,7 @@ pub(crate) fn answer(
                 && to > from
             {
                 state.span = Some((from, to));
-                log::info!("chart: zoomed to {from}..={to}");
+                crate::info!("chart: zoomed to {}..={}", from, to);
             }
             cx.notify();
         })
@@ -263,7 +263,7 @@ pub(crate) fn answer(
                 pressed.update(cx, |state, cx| {
                     if event.click_count == 2 {
                         state.span = None;
-                        log::info!("chart: zoom reset");
+                        crate::info!("chart: zoom reset");
                     } else if rect.contains(place) {
                         state.brush = Some((place.0, place.0));
                     }

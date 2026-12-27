@@ -46,7 +46,7 @@ impl SettingsLayout {
             .collect();
         let selected = selected.into();
         if !sections.iter().any(|(key, _, _)| *key == selected) {
-            log::error!("settings layout: no section {selected}; none open");
+            crate::error!("settings layout: the selected section is not listed; none open");
         }
         Self {
             id: id.into(),
@@ -83,7 +83,7 @@ impl RenderOnce for SettingsLayout {
         let list = list
             .on_change(move |keys, window, cx| {
                 if let Some(key) = keys.first() {
-                    log::info!("settings: open {key}");
+                    crate::info!("settings: a section opens");
                     picked(key, window, cx);
                 }
             })

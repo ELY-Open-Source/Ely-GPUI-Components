@@ -121,9 +121,9 @@ impl GanttChart {
     pub fn task(mut self, mut task: Task) -> Self {
         let known = self.tasks.len();
         if task.after.iter().any(|ix| *ix >= known) {
-            log::error!(
+            crate::error!(
                 "gantt: task {} waits for one not given; that wait is dropped",
-                task.name
+                known
             );
             task.after.retain(|ix| *ix < known);
         }

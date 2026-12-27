@@ -309,7 +309,7 @@ impl AgentProgress {
     ) -> Self {
         assert!(total > 0, "progress of {done} in none");
         if done > total {
-            log::error!("agent progress: {done} done of {total}; the bar fills");
+            crate::error!("agent progress: {} done of {}; the bar fills", done, total);
         }
         Self {
             id: id.into(),

@@ -89,15 +89,15 @@ impl DuplicateFinder {
         paths.retain(|path| {
             let listed = self.groups.iter().any(|group| group.paths.contains(path));
             if !listed {
-                log::error!("duplicate finder: no copy {path}; its mark is dropped");
+                crate::error!("duplicate finder: a mark names no copy; it is dropped");
             }
             listed
         });
-        for group in &self.groups {
+        for (ix, group) in self.groups.iter().enumerate() {
             if group.paths.iter().all(|path| paths.contains(path)) {
-                log::error!(
-                    "duplicate finder: every copy of {} is marked; none of them stays marked",
-                    group.name
+                crate::error!(
+                    "duplicate finder: every copy in group {} is marked; none of them stays marked",
+                    ix
                 );
                 paths.retain(|path| !group.paths.contains(path));
             }
@@ -140,7 +140,7 @@ impl RenderOnce for DuplicateFinder {
             Some(on_remove) => {
                 let (id, marked) = (self.id.clone(), marked.clone());
                 remove.on_click(move |_, window, cx| {
-                    log::info!("duplicate finder {id:?}: remove {} copies", marked.len());
+                    crate::info!("duplicate finder {:?}: remove {} copies", id, marked.len());
                     on_remove(&marked, window, cx)
                 })
             }
@@ -190,7 +190,13 @@ impl RenderOnce for DuplicateFinder {
                     Some(on_mark) => {
                         let (id, path) = (self.id.clone(), path.clone());
                         check.on_change(move |to, window, cx| {
-                            log::info!("duplicate finder {id:?}: {path} marked {to}");
+                            crate::info!(
+                                "duplicate finder {}: copy {} of group {} marked {}",
+                                id,
+                                c,
+                                g,
+                                to
+                            );
                             on_mark(&path, to, window, cx)
                         })
                     }

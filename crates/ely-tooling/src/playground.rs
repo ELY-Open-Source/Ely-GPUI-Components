@@ -97,12 +97,12 @@ impl Settings {
 
     /// Sets the knob named `name`; a knob painted before the owner's knobs changed sets nothing.
     fn set(&mut self, name: &str, setting: Setting) {
-        let Some(slot) = self.0.iter_mut().find(|(each, _)| each.as_ref() == name) else {
-            log::error!("playground: no knob named {name} now; {setting:?} is dropped");
+        let Some(ix) = self.0.iter().position(|(each, _)| each.as_ref() == name) else {
+            crate::error!("playground: a setting names no knob now; it is dropped");
             return;
         };
-        log::info!("playground: {name} is {setting:?}");
-        slot.1 = setting;
+        crate::info!("playground: knob {} is set", ix);
+        self.0[ix].1 = setting;
     }
 }
 

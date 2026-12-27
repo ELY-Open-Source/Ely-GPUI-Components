@@ -109,8 +109,8 @@ pub(crate) fn grid(
                     window,
                     cx,
                 );
-                if let Err(error) = ground {
-                    log::error!("terminal: row {ix}'s ground failed to paint: {error:#}");
+                if ground.is_err() {
+                    crate::error!("terminal: row {}'s ground failed to paint", ix);
                 }
                 for (_, columns, why) in frame.lit.iter().filter(|(row, ..)| *row == ix) {
                     let wash = match why {
@@ -121,10 +121,11 @@ pub(crate) fn grid(
                     let extent = size(cell.width * columns.len() as f32, cell.height);
                     window.paint_quad(fill(Bounds::new(at(ix, columns.start), extent), wash));
                 }
-                if let Err(error) =
-                    shaped.paint(at(ix, 0), cell.height, TextAlign::Left, None, window, cx)
+                if shaped
+                    .paint(at(ix, 0), cell.height, TextAlign::Left, None, window, cx)
+                    .is_err()
                 {
-                    log::error!("terminal: row {ix} failed to paint: {error:#}");
+                    crate::error!("terminal: row {} failed to paint", ix);
                 }
                 for (column, cluster, style) in &row.clusters {
                     let run = TextRun {
@@ -146,8 +147,8 @@ pub(crate) fn grid(
                             window,
                             cx,
                         );
-                    if let Err(error) = painted {
-                        log::error!("terminal: a cluster in row {ix} failed to paint: {error:#}");
+                    if painted.is_err() {
+                        crate::error!("terminal: a cluster in row {} failed to paint", ix);
                     }
                 }
             }

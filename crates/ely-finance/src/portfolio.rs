@@ -166,8 +166,8 @@ impl PerformanceChart {
     ) -> Self {
         let (name, values) = (name.into(), values.into_iter().collect::<Vec<f64>>());
         if values.len() != self.labels.len() {
-            log::error!(
-                "performance chart: {name} has {} values for {} labels; left out",
+            crate::error!(
+                "performance chart: the benchmark has {} values for {} labels; left out",
                 values.len(),
                 self.labels.len()
             );
@@ -189,7 +189,7 @@ impl RenderOnce for PerformanceChart {
             .iter()
             .all(|fall| fall.is_finite() && fall.abs() <= LIMIT);
         let Some(grown) = growth(&self.equity).filter(|_| drawn) else {
-            log::error!(
+            crate::error!(
                 "performance chart {:?}: no growth from {:?}",
                 self.id,
                 self.equity.first()
@@ -206,7 +206,7 @@ impl RenderOnce for PerformanceChart {
             Some((name, values)) => match growth(values) {
                 Some(grown) => curve.series(Series::new(name.clone(), grown)),
                 None => {
-                    log::error!("performance chart {:?}: no growth for {name}", self.id);
+                    crate::error!("performance chart {}: no growth for the benchmark", self.id);
                     curve
                 }
             },

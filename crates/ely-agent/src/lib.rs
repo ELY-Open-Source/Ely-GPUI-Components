@@ -7,6 +7,7 @@ use ely_core::{
     buttons, data_display, forms, i18n, layout, lists, motion, overlays, primitives, theme,
     typography,
 };
+pub(crate) use ely_core::{error, info, logged_enum};
 use ely_documents as documents;
 use ely_git as git;
 

@@ -260,7 +260,7 @@ impl RenderOnce for DomLadder {
                         .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
                         .when_some(trade, |cell, trade| {
                             cell.on_click(move |_, window, cx| {
-                                log::info!("dom ladder: {side:?} at {at}");
+                                crate::info!("dom ladder: {:?} at {}", side, at);
                                 trade(side, at, window, cx)
                             })
                         })

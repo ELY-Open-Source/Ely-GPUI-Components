@@ -46,9 +46,10 @@ impl Raw {
     /// Reads lines as Omarchy's `read` loop does: loose quotes, comments, its key and value characters, and no last line without its newline.
     fn parse(text: &str) -> Self {
         let mut pairs = BTreeMap::new();
-        for line in text
+        for (ix, line) in text
             .split_inclusive('\n')
             .filter_map(|line| line.strip_suffix('\n'))
+            .enumerate()
         {
             let (key, value) = line.split_once('=').unwrap_or((line, ""));
             let key = key.replace(['"', '\'', ' '], "");
@@ -59,7 +60,10 @@ impl Raw {
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
             {
-                log::warn!("omarchy: colors.toml skips {key:?}, its name has other characters");
+                crate::warn!(
+                    "omarchy: colors.toml skips line {}, its name has other characters",
+                    ix + 1
+                );
                 continue;
             }
             let value = match value.find(['"', '\'']) {
@@ -73,7 +77,10 @@ impl Raw {
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || "#(),._+/% -".contains(c))
             {
-                log::warn!("omarchy: colors.toml skips {key:?}, its value has other characters");
+                crate::warn!(
+                    "omarchy: colors.toml skips line {}, its value has other characters",
+                    ix + 1
+                );
                 continue;
             }
             pairs.insert(key, value);

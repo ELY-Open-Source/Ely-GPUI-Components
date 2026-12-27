@@ -121,7 +121,7 @@ impl RenderOnce for ProxySettings {
             fill(&proxy, window, cx)
         });
         if fields.read(cx).seed != proxy {
-            log::info!("proxy settings: refilled");
+            crate::info!("proxy settings: refilled");
             let fresh = fill(&proxy, window, cx);
             fields.update(cx, |fields, _| *fields = fresh);
         }
@@ -195,7 +195,12 @@ impl RenderOnce for ProxySettings {
                         .disabled(read.is_none())
                         .on_click(move |_, window, cx| {
                             let proxy = read.clone().expect("Apply rests until the proxy reads");
-                            log::info!("proxy settings: apply {proxy:?}");
+                            let kind = match &proxy {
+                                Proxy::Off => "none",
+                                Proxy::System => "the system's",
+                                Proxy::Manual { .. } => "one given",
+                            };
+                            crate::info!("proxy settings: apply {}", kind);
                             on_apply(proxy, window, cx);
                         }),
                 ),

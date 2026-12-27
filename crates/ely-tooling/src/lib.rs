@@ -4,6 +4,7 @@
 #[cfg(debug_assertions)]
 use ely_core::buttons;
 use ely_core::{data_display, forms, layout, primitives, theme, typography};
+pub(crate) use ely_core::{debug, error, info};
 use ely_devtools as devtools;
 
 mod a11y;

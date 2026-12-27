@@ -19,7 +19,6 @@ ely-core.workspace = true
 anyhow.workspace = true
 futures.workspace = true
 gpui.workspace = true
-log.workspace = true
 regex.workspace = true
 vte = { version = "0.15", default-features = false, features = ["std", "ansi"] }
 web-time.workspace = true

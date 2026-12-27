@@ -58,15 +58,16 @@ impl ToolApprovalDialog {
 impl RenderOnce for ToolApprovalDialog {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
         let approved = Rc::new(Cell::new(false));
-        let (answer, tool, chosen) = (self.on_answer, self.tool.clone(), approved.clone());
+        let (answer, id, chosen) = (self.on_answer, self.id.clone(), approved.clone());
         let (deny, run) = ((self.id.clone(), "deny"), (self.id.clone(), "run"));
         Dialog::new(
             self.id.clone(),
             format!("Run {}?", self.tool),
             move |window, cx| {
                 let approved = chosen.get();
-                log::info!(
-                    "tool approval: {tool} {}",
+                crate::info!(
+                    "tool approval {}: {}",
+                    id,
                     if approved { "runs" } else { "denied" }
                 );
                 answer(approved, window, cx)
@@ -100,6 +101,8 @@ pub enum Permission {
     /// Refuse it.
     Deny,
 }
+
+crate::logged_enum!(Permission { Once, Always, Deny });
 
 type OnPermission = Rc<dyn Fn(Permission, &mut Window, &mut App)>;
 
@@ -149,7 +152,7 @@ impl RenderOnce for PermissionPrompt {
             Button::new((self.id.clone(), key), label)
                 .variant(variant)
                 .on_click(move |_, window, cx| {
-                    log::info!("permission: {answer:?}");
+                    crate::info!("permission: {:?}", answer);
                     on_answer(answer, window, cx)
                 })
         };

@@ -90,8 +90,9 @@ impl CallStack {
     /// The current frame, by place; one past the frames is logged and none is marked.
     pub fn current(mut self, frame: usize) -> Self {
         if frame >= self.frames.len() {
-            log::error!(
-                "call stack: no frame {frame} of {}; none marked",
+            crate::error!(
+                "call stack: no frame {} of {}; none marked",
+                frame,
                 self.frames.len()
             );
         }

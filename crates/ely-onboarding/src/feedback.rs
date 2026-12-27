@@ -181,7 +181,7 @@ fn form(
                     .on_click(move |_, window, cx| {
                         let chosen = sentiment.expect("Send rests until a face is picked");
                         let words = typed.read(cx).text().trim().to_string();
-                        log::info!("feedback widget: sent {}", chosen.key());
+                        crate::info!("feedback widget: sent {}", chosen.key());
                         on_send(chosen, &words, window, cx);
                         send.update(cx, |draft, cx| {
                             draft.sent = true;

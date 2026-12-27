@@ -84,7 +84,11 @@ impl FileOperationProgress {
     ) -> Self {
         assert!(items > 0, "no items, {moved} of {total} bytes");
         if moved > total {
-            log::error!("file operation: {moved} of {total} bytes; the bar fills");
+            crate::error!(
+                "file operation: {} of {} bytes; the bar fills",
+                moved,
+                total
+            );
         }
         Self {
             id: id.into(),
@@ -158,7 +162,7 @@ impl RenderOnce for FileOperationProgress {
                     .variant(ButtonVariant::Ghost)
                     .size(ControlSize::Sm)
                     .on_click(move |_, window, cx| {
-                        log::info!("file operation: {key}");
+                        crate::info!("file operation: {}", key);
                         run(window, cx)
                     })
             })

@@ -159,7 +159,11 @@ impl RenderOnce for ChoroplethMap {
             window.use_keyed_state((self.id.clone(), "unmatched"), cx, |_, _| BTreeSet::new());
         let unmatched = self.layer.unmatched();
         if !unmatched.is_empty() && *logged.read(cx) != unmatched {
-            log::warn!("choropleth {:?}: no area for {unmatched:?}", self.id);
+            crate::warn!(
+                "choropleth {}: no area for {} values",
+                self.id,
+                unmatched.len()
+            );
             logged.update(cx, |logged, _| *logged = unmatched);
         }
         let theme = cx.theme();

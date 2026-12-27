@@ -214,8 +214,10 @@ impl SankeyChart {
     /// A flow of `value` from node `from` to node `to`, by their places in the list.
     pub fn link(mut self, from: usize, to: usize, value: f64) -> Self {
         if from >= self.nodes.len() || to >= self.nodes.len() || from == to {
-            log::error!(
-                "sankey: a link {from} -> {to} among {} nodes; skipped",
+            crate::error!(
+                "sankey: a link {} -> {} among {} nodes; skipped",
+                from,
+                to,
                 self.nodes.len()
             );
             return self;

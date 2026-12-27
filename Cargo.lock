@@ -1662,7 +1662,6 @@ dependencies = [
  "ely-git",
  "gpui",
  "jiff",
- "log",
  "smallvec",
 ]
 
@@ -1673,7 +1672,6 @@ dependencies = [
  "ely-core",
  "gpui",
  "jiff",
- "log",
 ]
 
 [[package]]
@@ -1691,7 +1689,6 @@ dependencies = [
  "ely-core",
  "gpui",
  "jiff",
- "log",
  "web-time",
 ]
 
@@ -1757,7 +1754,6 @@ dependencies = [
  "ely-core",
  "gpui",
  "jiff",
- "log",
 ]
 
 [[package]]
@@ -1767,7 +1763,6 @@ dependencies = [
  "ely-charts",
  "ely-core",
  "gpui",
- "log",
  "regex",
 ]
 
@@ -1781,7 +1776,6 @@ dependencies = [
  "futures",
  "gpui",
  "image",
- "log",
  "notify",
  "objc2 0.6.4",
  "objc2-app-kit 0.3.2",
@@ -1854,7 +1848,6 @@ dependencies = [
  "gpui",
  "image",
  "jiff",
- "log",
 ]
 
 [[package]]
@@ -1866,7 +1859,6 @@ dependencies = [
  "gpui",
  "iso_currency",
  "jiff",
- "log",
 ]
 
 [[package]]
@@ -1922,7 +1914,6 @@ dependencies = [
  "gpui",
  "gpui_platform",
  "jiff",
- "log",
  "similar",
 ]
 
@@ -1971,7 +1962,6 @@ version = "0.2.0"
 dependencies = [
  "ely-core",
  "gpui",
- "log",
  "smallvec",
 ]
 
@@ -1996,7 +1986,6 @@ dependencies = [
  "gpui",
  "image",
  "isocountry",
- "log",
  "serde_json",
 ]
 
@@ -2049,7 +2038,6 @@ dependencies = [
  "ely-documents",
  "ely-settings",
  "gpui",
- "log",
 ]
 
 [[package]]
@@ -2072,7 +2060,6 @@ dependencies = [
  "ely-core",
  "gpui",
  "image",
- "log",
  "web-time",
 ]
 
@@ -2084,7 +2071,6 @@ dependencies = [
  "ely-canvas",
  "ely-core",
  "gpui",
- "log",
  "serde_json",
 ]
 
@@ -2098,7 +2084,6 @@ dependencies = [
  "ely-editor",
  "futures",
  "gpui",
- "log",
  "regex",
  "rustix",
  "vte",
@@ -2112,7 +2097,6 @@ dependencies = [
  "ely-core",
  "ely-devtools",
  "gpui",
- "log",
  "smallvec",
  "web-time",
 ]

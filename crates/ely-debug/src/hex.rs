@@ -86,8 +86,9 @@ impl HexViewer {
     pub fn selected(mut self, bytes: Range<usize>) -> Self {
         let inside = bytes.start < bytes.end && bytes.end <= self.bytes.len();
         if !inside {
-            log::error!(
-                "hex viewer: no bytes {bytes:?} in {}; none selected",
+            crate::error!(
+                "hex viewer: no bytes {:?} in {}; none selected",
+                bytes,
                 self.bytes.len()
             );
         }

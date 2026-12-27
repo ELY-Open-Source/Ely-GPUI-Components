@@ -46,7 +46,7 @@ fn header(
                 .on_click(move |_, _, cx| {
                     state.update(cx, |open, cx| {
                         *open = !*open;
-                        log::info!("tool call: open {open}");
+                        crate::info!("tool call: open {}", *open);
                         cx.notify();
                     })
                 })

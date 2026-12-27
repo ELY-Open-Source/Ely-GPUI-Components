@@ -288,7 +288,9 @@ fn lanes_cell(
                 path.line_to(to);
                 match path.build() {
                     Ok(path) => window.paint_path(path, color),
-                    Err(error) => log::error!("commit graph: a stroke failed to build: {error:#}"),
+                    Err(_) => {
+                        crate::error!("commit graph: a stroke failed to build")
+                    }
                 }
             }
             let dot = lane * 0.45;
@@ -314,7 +316,7 @@ impl RenderOnce for CommitList {
         if let Some(graph) = &self.graph
             && graph.len() != self.commits.len()
         {
-            log::error!(
+            crate::error!(
                 "commit list: {} graph rows for {} commits; rows past them draw bare",
                 graph.len(),
                 self.commits.len()

@@ -2,6 +2,7 @@
 #![deny(missing_docs)]
 
 use ely_core::{buttons, motion, primitives, theme, typography};
+pub(crate) use ely_core::{error, info};
 
 mod axes;
 mod burndown;

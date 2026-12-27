@@ -19,7 +19,6 @@ ely-core.workspace = true
 ely-settings.workspace = true
 ely-documents.workspace = true
 gpui.workspace = true
-log.workspace = true
 
 [lints]
 workspace = true

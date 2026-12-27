@@ -156,15 +156,16 @@ fn paint_layers(bounds: Bounds<Pixels>, layers: Layers, window: &mut Window, cx:
     );
     let radius = theme.radius(Radius::Sm).to_pixels(window.rem_size());
     window.paint_quad(fill(tag, colors.fg).corner_radii(radius));
-    if let Err(error) = line.paint(
+    let painted = line.paint(
         point(tag.left() + pad, tag.top()),
         height,
         TextAlign::Left,
         None,
         window,
         cx,
-    ) {
-        log::error!("inspector: size tag did not paint: {error:#}");
+    );
+    if painted.is_err() {
+        crate::error!("inspector: size tag did not paint");
     }
 }
 
@@ -352,7 +353,7 @@ fn panel(
                             .size(ControlSize::Sm)
                             .on_click(move |_, window, cx| {
                                 owner.update(cx, |inspector, _| inspector.start_picking());
-                                log::info!("inspector: picking");
+                                crate::info!("inspector: picking");
                                 window.refresh();
                             }),
                     )
@@ -392,7 +393,7 @@ pub fn install_inspector(cx: &mut App) {
             box_model(state, window, cx)
         }
     });
-    log::info!("inspector: installed");
+    crate::info!("inspector: installed");
 }
 
 #[cfg(test)]

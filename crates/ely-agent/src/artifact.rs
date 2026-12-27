@@ -108,7 +108,7 @@ impl RenderOnce for ArtifactPanel {
                 .size(ControlSize::Sm)
                 .tooltip(tip)
                 .on_click(move |_, window, cx| {
-                    log::info!("artifact: {tip}");
+                    crate::info!("artifact: {}", tip);
                     run(window, cx)
                 })
         };
@@ -122,7 +122,10 @@ impl RenderOnce for ArtifactPanel {
             .segment("source", "Source", Some(IconName::Code))
             .on_change(move |key, _, cx| {
                 let source = key.as_ref() == "source";
-                log::info!("artifact: shows {key}");
+                crate::info!(
+                    "artifact: shows the {}",
+                    if source { "source" } else { "preview" }
+                );
                 reading.update(cx, |reading, cx| {
                     *reading = source;
                     cx.notify();

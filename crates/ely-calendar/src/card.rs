@@ -71,7 +71,7 @@ impl RenderOnce for EventCard {
         };
         let key = self.event.key.clone();
         div()
-            .id(self.id)
+            .id(self.id.clone())
             .debug_selector(move || format!("event-card {key}"))
             .relative()
             .size_full()
@@ -88,7 +88,7 @@ impl RenderOnce for EventCard {
             .bg(tint.alpha(0.14))
             .line_height(relative(1.25))
             .when_some(self.on_click, |card, on_click| {
-                let key = self.event.key.clone();
+                let event = self.id.clone();
                 card.role(Role::Button)
                     .aria_label(self.event.title.clone())
                     .tab_index(0)
@@ -99,7 +99,7 @@ impl RenderOnce for EventCard {
                         cx.stop_propagation();
                     })
                     .on_click(move |_, window, cx| {
-                        log::info!("event card: {key}");
+                        crate::info!("event card {}: pressed", event);
                         on_click(window, cx)
                     })
             })

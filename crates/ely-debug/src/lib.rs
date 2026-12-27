@@ -3,6 +3,7 @@
 
 use ely_charts as charts;
 use ely_core::{buttons, forms, primitives, theme, typography};
+pub(crate) use ely_core::{error, info, logged_enum};
 
 use std::rc::Rc;
 

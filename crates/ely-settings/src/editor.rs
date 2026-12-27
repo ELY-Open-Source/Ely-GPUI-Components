@@ -102,7 +102,7 @@ impl RenderOnce for ThemeEditor {
             move |change: &dyn Fn(&mut ThemeDraft), window: &mut Window, cx: &mut App| {
                 let mut next = (*draft).clone();
                 change(&mut next);
-                log::info!("theme editor: changed");
+                crate::info!("theme editor: changed");
                 on_change(&next, window, cx)
             }
         };

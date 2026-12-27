@@ -118,7 +118,7 @@ impl RenderOnce for Hotspot {
                                 .variant(ButtonVariant::Primary)
                                 .size(ControlSize::Sm)
                                 .on_click(move |_, window, cx| {
-                                    log::info!("hotspot: dismissed");
+                                    crate::info!("hotspot: dismissed");
                                     close(window, cx);
                                     dismiss(window, cx)
                                 }),

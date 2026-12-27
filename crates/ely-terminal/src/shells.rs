@@ -64,8 +64,9 @@ impl ShellSelector {
     /// The default shell, by place; one past the list is logged and left as it was.
     pub fn default_shell(mut self, default: usize) -> Self {
         if default >= self.shells.len() {
-            log::error!(
-                "shell selector: no shell {default} of {}; the default stays",
+            crate::error!(
+                "shell selector: no shell {} of {}; the default stays",
+                default,
                 self.shells.len()
             );
             return self;

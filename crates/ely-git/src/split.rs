@@ -31,7 +31,10 @@ pub(super) fn ratio(value: f32) -> f32 {
     if value.is_finite() {
         value.clamp(SPLIT_MIN, SPLIT_MAX)
     } else {
-        log::error!("diff viewer: split ratio {value} is not finite; the default stays");
+        crate::error!(
+            "diff viewer: split ratio {} is not finite; the default stays",
+            value
+        );
         0.5
     }
 }

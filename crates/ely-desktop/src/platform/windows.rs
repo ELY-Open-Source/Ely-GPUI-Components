@@ -135,7 +135,7 @@ impl Tray {
         // SAFETY: the data names this window and icon, both alive.
         let added = unsafe { Shell_NotifyIconW(NIM_ADD, &tray.state.data) };
         anyhow::ensure!(added.as_bool(), "the notification area refused the icon");
-        log::info!("tray: shown with {} items", tray.state.entries.len());
+        crate::info!("tray: shown with {} items", tray.state.entries.len());
         Ok(tray)
     }
 
@@ -150,7 +150,7 @@ impl Drop for Tray {
     fn drop(&mut self) {
         // SAFETY: the data names the icon added in `new`.
         if !unsafe { Shell_NotifyIconW(NIM_DELETE, &self.state.data) }.as_bool() {
-            log::warn!("tray: the notification area kept the icon");
+            crate::warn!("tray: the notification area kept the icon");
         }
         // SAFETY: the window and icon are this tray's; the procedure reads no state once the pointer is cleared.
         unsafe {
@@ -158,7 +158,7 @@ impl Drop for Tray {
             DestroyWindow(self.window).ok();
             DestroyIcon(self.icon).ok();
         }
-        log::info!("tray: removed");
+        crate::info!("tray: removed");
     }
 }
 
@@ -175,8 +175,8 @@ unsafe extern "system" fn procedure(
         if message == state.restarted {
             // SAFETY: the data names this window and its icon.
             match unsafe { Shell_NotifyIconW(NIM_ADD, &state.data) }.as_bool() {
-                true => log::info!("tray: added again after Explorer restarted"),
-                false => log::error!("tray: Explorer restarted and refused the icon"),
+                true => crate::info!("tray: added again after Explorer restarted"),
+                false => crate::error!("tray: Explorer restarted and refused the icon"),
             }
         } else if message == CALLBACK {
             match lparam.0 as u32 {
@@ -210,7 +210,11 @@ fn menu(window: HWND, entries: &[Option<String>]) -> Option<usize> {
             }
         };
         if let Err(error) = added {
-            log::error!("tray: the menu took no item {index}: {error}");
+            crate::error!(
+                "tray: the menu took no item {}, code {}",
+                index,
+                error.code().0
+            );
             // SAFETY: the menu is this function's alone.
             unsafe { DestroyMenu(menu) }.ok();
             return None;

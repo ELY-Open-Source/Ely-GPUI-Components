@@ -124,7 +124,7 @@ impl RenderOnce for EventPopover {
                         .variant(variant)
                         .size(ControlSize::Sm)
                         .on_click(move |_, window, cx| {
-                            log::info!("event popover: {label} {key}");
+                            crate::info!("event popover: {}", label);
                             close(window, cx);
                             handler(&key, window, cx)
                         })

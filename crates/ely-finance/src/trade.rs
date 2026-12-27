@@ -249,7 +249,7 @@ impl RenderOnce for OrderEntry {
         let submit = submit
             .disabled(order.quantity <= 0.0)
             .on_click(move |_, window, cx| {
-                log::info!("order entry: {}", placed.0.words(2));
+                crate::info!("order entry: {} is placed", placed.0.side);
                 if let Some(on_submit) = &placed.1 {
                     on_submit(placed.0.clone(), window, cx);
                 }
@@ -330,7 +330,7 @@ impl RenderOnce for QuickTradeButtons {
                     .size(ControlSize::Lg)
                     .full_width()
                     .on_click(move |_, window, cx| {
-                        log::info!("quick trade: {side:?} at {at}");
+                        crate::info!("quick trade: {:?} at {}", side, at);
                         if let Some(trade) = &trade {
                             trade(side, window, cx);
                         }

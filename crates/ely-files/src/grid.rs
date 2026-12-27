@@ -76,7 +76,10 @@ impl FileGrid {
     pub fn selected(mut self, name: impl Into<SharedString>) -> Self {
         let name = name.into();
         if !self.entries.iter().any(|entry| *entry.name() == name) {
-            log::error!("file grid: no entry {name}; none selected");
+            crate::error!(
+                "file grid {}: the selected entry is not listed; none selected",
+                self.id
+            );
         }
         self.selected = Some(name);
         self
@@ -129,7 +132,7 @@ impl RenderOnce for FileGrid {
                     cursor.value = Some(name.clone());
                     cx.notify();
                 });
-                log::info!("file grid {id:?}: picked {name}");
+                crate::info!("file grid {}: picked entry {}", id, ix);
                 if let Some(on_select) = &on_select {
                     on_select(&name, window, cx);
                 }
@@ -138,7 +141,7 @@ impl RenderOnce for FileGrid {
         let open = {
             let (id, entries, on_open) = (self.id.clone(), entries.clone(), self.on_open);
             Rc::new(move |ix: usize, window: &mut Window, cx: &mut App| {
-                log::info!("file grid {id:?}: open {}", entries[ix].name());
+                crate::info!("file grid {}: open entry {}", id, ix);
                 if let Some(on_open) = &on_open {
                     on_open(&entries[ix], window, cx);
                 }

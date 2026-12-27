@@ -20,7 +20,6 @@ ely-devtools.workspace = true
 anyhow.workspace = true
 futures.workspace = true
 gpui.workspace = true
-log.workspace = true
 web-time.workspace = true
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]

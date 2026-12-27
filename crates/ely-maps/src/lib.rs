@@ -3,6 +3,7 @@
 
 use ely_canvas as canvas;
 use ely_core::{buttons, i18n, layout, primitives, theme, typography};
+pub(crate) use ely_core::{debug, info, warn};
 
 mod choropleth;
 mod cluster;

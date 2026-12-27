@@ -187,7 +187,7 @@ impl RenderOnce for DownloadManager {
                 .variant(ButtonVariant::Ghost)
                 .size(ControlSize::Sm)
                 .on_click(move |_, window, cx| {
-                    log::info!("download manager: cleared the finished");
+                    crate::info!("download manager: cleared the finished");
                     clear(window, cx)
                 })
         });

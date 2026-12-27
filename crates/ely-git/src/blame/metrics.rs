@@ -180,7 +180,7 @@ fn date_text(blame: &Blame, time: BlameTime, now: Timestamp, cx: &App) -> Shared
             match format::datetime(at, &zone, "%Y-%m-%d") {
                 Ok(text) => text.into(),
                 Err(_) => {
-                    log::error!(
+                    crate::error!(
                         "blame view: blame date outside the calendar; shown as a timestamp"
                     );
                     at.to_string().into()

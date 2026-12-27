@@ -1,6 +1,7 @@
 //! Interaction, chapter 38: resizing, turning, roving focus, selection areas and synced scrolling.
 #![deny(missing_docs)]
 
+pub(crate) use ely_core::{error, info};
 use ely_core::{i18n, layout, primitives, theme};
 
 mod resizable;

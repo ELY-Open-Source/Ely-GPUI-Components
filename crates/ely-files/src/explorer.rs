@@ -82,7 +82,10 @@ impl FileExplorer {
                 .iter()
                 .any(|entry| entry.is_folder() && entry.name() == name);
             if !listed {
-                log::error!("file explorer: {name} is no folder in {}", path[depth - 1]);
+                crate::error!(
+                    "file explorer: folder {} of the path is not in the one above it",
+                    depth
+                );
             }
         }
         Self {
@@ -103,7 +106,10 @@ impl FileExplorer {
         let name = name.into();
         let here = self.levels.last().expect("a listed folder");
         if !here.iter().any(|entry| *entry.name() == name) {
-            log::error!("file explorer: no entry {name}; none selected");
+            crate::error!(
+                "file explorer {}: the selected entry is not listed; none selected",
+                self.id
+            );
         }
         self.selected = Some(name);
         self
@@ -147,7 +153,7 @@ impl RenderOnce for FileExplorer {
         let go: OnPath = {
             let (id, on_navigate) = (id.clone(), self.on_navigate);
             Rc::new(move |to, window, cx| {
-                log::info!("file explorer {id:?}: go to {}", to.join("/"));
+                crate::info!("file explorer {}: go to a folder {} deep", id, to.len());
                 if let Some(on_navigate) = &on_navigate {
                     on_navigate(to, window, cx);
                 }
@@ -165,7 +171,7 @@ impl RenderOnce for FileExplorer {
                         path.iter().cloned().chain([entry.name().clone()]).collect();
                     return go(&inside, window, cx);
                 }
-                log::info!("file explorer {id:?}: open {}", entry.name());
+                crate::info!("file explorer {}: a file opens", id);
                 if let Some(on_open) = &on_open {
                     on_open(entry, window, cx);
                 }
@@ -174,7 +180,7 @@ impl RenderOnce for FileExplorer {
         let select: OnValue = {
             let (id, on_select) = (id.clone(), self.on_select);
             Rc::new(move |name, window, cx| {
-                log::info!("file explorer {id:?}: picked {name}");
+                crate::info!("file explorer {}: an entry is picked", id);
                 if let Some(on_select) = &on_select {
                     on_select(name, window, cx);
                 }

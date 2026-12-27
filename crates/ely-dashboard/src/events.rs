@@ -133,7 +133,7 @@ impl RenderOnce for EventStream {
                     Some(_) => None,
                     None => Some(count),
                 };
-                log::info!(
+                crate::info!(
                     "event stream: {}",
                     if hold.held.is_some() {
                         "paused"

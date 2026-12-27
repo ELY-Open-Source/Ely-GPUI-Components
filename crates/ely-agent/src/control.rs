@@ -81,7 +81,7 @@ impl RenderOnce for HumanInputRequest {
                         .variant(ButtonVariant::Secondary)
                         .size(ControlSize::Sm)
                         .on_click(move |_, window, cx| {
-                            log::info!("human input: picked {ix}");
+                            crate::info!("human input: picked {}", ix);
                             answer(&picked, window, cx)
                         })
                 }))

@@ -16,7 +16,7 @@ pub(crate) struct Listener(UnboundedSender<Event>);
 impl EventListener for Listener {
     fn send_event(&self, event: Event) {
         if self.0.unbounded_send(event).is_err() {
-            log::debug!("terminal: an event after its view closed");
+            crate::debug!("terminal: an event after its view closed");
         }
     }
 }
@@ -109,7 +109,14 @@ pub(crate) fn spawn(launch: &Launch, size: TermSize, cell: (u16, u16)) -> anyhow
     let event_loop = EventLoop::new(term.clone(), listener, pty, true, false)?;
     let pty = Notifier(event_loop.channel());
     event_loop.spawn();
-    log::info!("terminal: started {:?}", launch.program);
+    crate::info!(
+        "terminal: started {}",
+        if launch.program.is_some() {
+            "the program given"
+        } else {
+            "the shell"
+        }
+    );
     Ok(Session {
         term,
         pty: Some(pty),
@@ -123,7 +130,12 @@ pub(crate) fn window_size(size: &TermSize, cell: (u16, u16)) -> WindowSize {
         let most = (i16::MAX as u16).min(u16::MAX / side.max(1));
         let kept = u16::try_from(count).unwrap_or(u16::MAX).min(most);
         if usize::from(kept) < count {
-            log::error!("terminal: {count} cells of {side} px pass what a pty holds; {kept} kept");
+            crate::error!(
+                "terminal: {} cells of {} px pass what a pty holds; {} kept",
+                count,
+                side,
+                kept
+            );
         }
         kept
     };

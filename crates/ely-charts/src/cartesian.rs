@@ -187,7 +187,7 @@ macro_rules! category_chart {
             pub fn note(mut self, ix: usize, label: impl Into<SharedString>) -> Self {
                 let label = label.into();
                 if ix >= self.chart.labels.len() {
-                    log::error!("chart: note {label} at {ix} is past the last label; skipped");
+                    crate::error!("chart: a note at {} is past the last label; skipped", ix);
                     return self;
                 }
                 self.chart.notes.push((ix, label));

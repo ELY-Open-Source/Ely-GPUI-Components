@@ -74,7 +74,7 @@ impl Route {
         expect(dead_code, reason = "no tray takes it")
     )]
     fn pick(&self, index: usize) {
-        log::info!("tray: picked item {index}");
+        crate::info!("tray: picked item {}", index);
         let on_pick = self.on_pick.clone();
         // The app outlives its run loop, the only place this task is polled.
         self.app
@@ -141,7 +141,10 @@ pub fn set_dock_badge(label: Option<&str>) -> anyhow::Result<()> {
     #[cfg(target_os = "macos")]
     {
         crate::platform::mac::set_dock_badge(label);
-        log::info!("dock badge: {label:?}");
+        crate::info!(
+            "dock badge: {}",
+            if label.is_some() { "set" } else { "cleared" }
+        );
         Ok(())
     }
     #[cfg(not(target_os = "macos"))]

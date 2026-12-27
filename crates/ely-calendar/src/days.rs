@@ -234,7 +234,7 @@ impl<const DAYS: usize> RenderOnce for CalendarDays<DAYS> {
                         None => return,
                     },
                 };
-                log::info!("calendar days {id:?}: from {next}");
+                crate::info!("calendar days {:?}: from {}", id, next);
                 first.update(cx, |first, cx| {
                     first.value = next;
                     cx.notify();

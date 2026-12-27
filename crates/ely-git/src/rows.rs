@@ -258,13 +258,15 @@ fn styles(
 }
 
 /// Whether a range a host gave lies in order on the line's character boundaries; an error names it if not.
-fn fits(text: &str, range: &Range<usize>, what: &str) -> bool {
+fn fits(text: &str, range: &Range<usize>, what: &'static str) -> bool {
     let fits = range.start <= range.end
         && text.is_char_boundary(range.start)
         && text.is_char_boundary(range.end);
     if !fits {
-        log::error!(
-            "diff viewer: {what} {range:?} does not fit its {} byte line; it is not washed",
+        crate::error!(
+            "diff viewer: {} {:?} does not fit its {} byte line; it is not washed",
+            what,
+            range,
             text.len()
         );
     }

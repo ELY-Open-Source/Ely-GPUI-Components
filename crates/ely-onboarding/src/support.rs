@@ -76,8 +76,9 @@ impl RenderOnce for ContactSupport {
         let chosen = topic.read(cx).clone().filter(|key| {
             let offered = self.topics.iter().any(|choice| choice.value == *key);
             if !offered {
-                log::error!(
-                    "contact support {id:?}: topic {key} is no longer offered; none chosen"
+                crate::error!(
+                    "contact support {}: the topic is no longer offered; none chosen",
+                    id
                 );
             }
             offered
@@ -100,7 +101,7 @@ impl RenderOnce for ContactSupport {
         }
         let send = move |window: &mut Window, cx: &mut App| {
             let key = chosen.clone().expect("Send rests until a topic is chosen");
-            log::info!("contact support: send about {key}");
+            crate::info!("contact support: send {} bytes", words.len());
             on_send(&key, &words, window, cx);
             emptied.update(cx, |field, cx| field.set_text("", cx));
             window.focus(&field, cx);
@@ -184,7 +185,7 @@ impl RenderOnce for InlineHelp {
                 Button::new((id.clone(), "more"), "Learn more")
                     .variant(ButtonVariant::Link)
                     .on_click(move |_, window, cx| {
-                        log::info!("inline help: learn more");
+                        crate::info!("inline help: learn more");
                         run(window, cx)
                     }),
             )

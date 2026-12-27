@@ -81,7 +81,7 @@ impl RenderOnce for ReminderPicker {
             let (id, on_change) = (self.id.clone(), self.on_change);
             Rc::new(move |next, window, cx| {
                 let next = checked(next);
-                log::info!("reminder picker {id:?}: {next:?}");
+                crate::info!("reminder picker {}: {} reminders", id, next.len());
                 if let Some(on_change) = &on_change {
                     on_change(&next, window, cx);
                 }

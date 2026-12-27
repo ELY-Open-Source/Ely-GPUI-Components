@@ -78,7 +78,7 @@ impl SyntaxThemePicker {
         let themes: Vec<SyntaxTheme> = themes.into_iter().collect();
         let selected = selected.into();
         if !themes.iter().any(|theme| theme.name == selected.as_ref()) {
-            log::error!("syntax theme picker: no theme {selected}; none chosen");
+            crate::error!("syntax theme picker: the selected theme is not listed; none chosen");
         }
         Self {
             id: id.into(),
@@ -103,7 +103,7 @@ impl RenderOnce for SyntaxThemePicker {
             )
             .preview(sample(&theme.of(mode), cx))
             .on_select(move |window, cx| {
-                log::info!("syntax theme picker: {name}");
+                crate::info!("syntax theme picker: {}", name);
                 pick(name, window, cx)
             })
         });

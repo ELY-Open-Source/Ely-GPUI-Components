@@ -99,7 +99,7 @@ impl HelpPanel {
         if let Some(key) = &open
             && !articles.iter().any(|article| &article.key == key)
         {
-            log::error!("help panel: no article {key}; none open");
+            crate::error!("help panel: the open article is not listed; none open");
         }
         Self {
             id: id.into(),
@@ -145,7 +145,7 @@ fn foot_button(
         .size(ControlSize::Sm)
         .icon(icon)
         .on_click(move |_, window, cx| {
-            log::info!("help panel: {key}");
+            crate::info!("help panel: {}", key);
             run(window, cx)
         })
 }
@@ -223,7 +223,7 @@ impl RenderOnce for HelpPanel {
                         .text_size(TextSize::Sm)
                         .on_link(move |url, window, cx| match link(url) {
                             Link::Article(key) => {
-                                log::info!("help panel: link to {key}");
+                                crate::info!("help panel: a link opens an article");
                                 follow(Some(&key.to_string().into()), window, cx)
                             }
                             Link::Web(url) => cx.open_url(url),
@@ -270,7 +270,7 @@ impl RenderOnce for HelpPanel {
                     )
                     .children((!none).then(|| {
                         list.on_activate(move |key, window, cx| {
-                            log::info!("help panel: open {key}");
+                            crate::info!("help panel: an article opens");
                             on_open(Some(key), window, cx)
                         })
                     }))

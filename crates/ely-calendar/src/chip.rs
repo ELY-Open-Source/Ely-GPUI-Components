@@ -120,14 +120,14 @@ impl RenderOnce for EventChip {
                 None => chip.bg(tint.alpha(0.18)).font_weight(FontWeight::MEDIUM),
             })
             .when_some(self.on_click, |chip, on_click| {
-                let key = self.event.key.clone();
+                let event = self.id.clone();
                 chip.cursor_pointer()
                     .on_mouse_down(MouseButton::Left, |_, window, cx| {
                         window.prevent_default();
                         cx.stop_propagation();
                     })
                     .on_click(move |_, window, cx| {
-                        log::info!("event chip: {key}");
+                        crate::info!("event chip {}: pressed", event);
                         on_click(window, cx)
                     })
             })

@@ -21,7 +21,6 @@ anyhow.workspace = true
 gpui.workspace = true
 image.workspace = true
 isocountry.workspace = true
-log.workspace = true
 serde_json.workspace = true
 
 [lints]

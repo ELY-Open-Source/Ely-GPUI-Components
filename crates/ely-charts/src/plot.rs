@@ -198,7 +198,7 @@ pub fn plot(plot: Plot, base: Div, window: &mut Window, cx: &mut App) -> Div {
                 } else {
                     "shown"
                 };
-                log::info!("chart: {name} {now}");
+                crate::info!("chart: a series is {}", now);
                 cx.notify();
             })
         })
@@ -216,7 +216,7 @@ pub fn plot(plot: Plot, base: Div, window: &mut Window, cx: &mut App) -> Div {
             .child(button.on_click(move |_, _, cx| {
                 reset.update(cx, |state, cx| {
                     state.span = None;
-                    log::info!("chart: zoom reset");
+                    crate::info!("chart: zoom reset");
                     cx.notify();
                 })
             }))

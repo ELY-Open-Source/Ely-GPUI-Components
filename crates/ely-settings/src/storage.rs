@@ -68,7 +68,7 @@ impl RenderOnce for StorageSettings {
                 .amounts(|bytes| format::file_size(bytes as u64, true)),
             |bar, store| bar.part(store.name.clone(), store.bytes as f64),
         );
-        let rows = self.stores.iter().map(|store| {
+        let rows = self.stores.iter().enumerate().map(|(ix, store)| {
             let (key, on_clear) = (store.key.clone(), on_clear.clone());
             div()
                 .flex()
@@ -104,7 +104,7 @@ impl RenderOnce for StorageSettings {
                         ConfirmMode::Twice,
                     )
                     .on_confirm(move |window, cx| {
-                        log::info!("storage: clear {key}");
+                        crate::info!("storage: clear store {}", ix);
                         on_clear(&key, window, cx);
                     })
                 }))
@@ -184,7 +184,7 @@ impl RenderOnce for ResetToDefault {
                 .child("Every setting is at its default.")
                 .into_any_element();
         }
-        let rows = self.changed.iter().map(|changed| {
+        let rows = self.changed.iter().enumerate().map(|(ix, changed)| {
             let (key, on_reset) = (changed.key.clone(), on_reset.clone());
             div()
                 .flex()
@@ -221,7 +221,7 @@ impl RenderOnce for ResetToDefault {
                     )
                     .tooltip("Back to the default")
                     .on_click(move |_, window, cx| {
-                        log::info!("reset: {key}");
+                        crate::info!("reset: setting {}", ix);
                         on_reset(&key, window, cx);
                     }),
                 )
@@ -240,7 +240,7 @@ impl RenderOnce for ResetToDefault {
                         ConfirmMode::Twice,
                     )
                     .on_confirm(move |window, cx| {
-                        log::info!("reset: all");
+                        crate::info!("reset: all");
                         on_reset_all(window, cx);
                     }),
                 ),
@@ -294,7 +294,7 @@ impl RenderOnce for ImportExportSettings {
                     Button::new((self.id.clone(), "export"), "Export settings")
                         .variant(ButtonVariant::Secondary)
                         .on_click(move |_, window, cx| {
-                            log::info!("settings: export");
+                            crate::info!("settings: export");
                             on_export(window, cx);
                         }),
                 ),
@@ -304,7 +304,7 @@ impl RenderOnce for ImportExportSettings {
                     let Some(path) = paths.first().cloned() else {
                         return;
                     };
-                    log::info!("settings: import {}", path.display());
+                    crate::info!("settings: import a file");
                     on_import(path, window, cx);
                 },
             ))

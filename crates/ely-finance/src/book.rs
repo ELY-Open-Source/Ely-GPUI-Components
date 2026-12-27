@@ -24,6 +24,8 @@ pub enum Side {
     Sell,
 }
 
+crate::logged_enum!(Side { Buy, Sell });
+
 /// One trade as it printed: when, at what price, how much, and which side took it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Trade {

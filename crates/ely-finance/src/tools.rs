@@ -29,6 +29,13 @@ pub enum Tool {
     Fib,
 }
 
+crate::logged_enum!(Tool {
+    Trend,
+    Level,
+    Box,
+    Fib
+});
+
 /// A mark drawn on a market chart, pinned to candles and prices so it moves with them: each point is a candle, which may fall between two, and a price.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Drawing {
@@ -137,7 +144,7 @@ impl RenderOnce for DrawingToolbar {
                     .first()
                     .and_then(|key| TOOLS.iter().find(|(_, listed, ..)| *listed == key.as_ref()))
                     .and_then(|(tool, ..)| *tool);
-                log::info!("drawing toolbar: {tool:?}");
+                crate::info!("drawing toolbar: {:?}", tool);
                 on_change(tool, window, cx)
             }),
             None => group,
@@ -221,7 +228,11 @@ impl RenderOnce for IndicatorSelector {
                         None => studies.push(study),
                     }
                 }
-                log::info!("indicators: {overlays:?} and {studies:?}");
+                crate::info!(
+                    "indicators: {} overlays and {} studies",
+                    overlays.len(),
+                    studies.len()
+                );
                 if let Some(on_change) = &on_change {
                     on_change(overlays, studies, window, cx);
                 }

@@ -34,8 +34,8 @@ pub(super) fn advance(
         .text_system()
         .advance(resolved, font_size, '0')
         .map(|size| size.width)
-        .unwrap_or_else(|error| {
-            log::error!("diff viewer: no code font advance: {error:#}; gutter guessed");
+        .unwrap_or_else(|_| {
+            crate::error!("diff viewer: no code font advance; gutter guessed");
             font_size * 0.62
         })
 }

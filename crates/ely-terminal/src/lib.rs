@@ -2,6 +2,7 @@
 #![deny(missing_docs)]
 
 use ely_core::{buttons, i18n, menus, motion, navigation, primitives, tables, theme, typography};
+pub(crate) use ely_core::{debug, error, info};
 #[cfg(not(target_family = "wasm"))]
 use ely_editor as editor;
 

@@ -6,6 +6,7 @@ use ely_core::{
     buttons, data_display, forms, i18n, lists, menus, motion, overlays, primitives, tables, theme,
     typography,
 };
+pub(crate) use ely_core::{debug, error, info, logged_enum};
 
 mod blotter;
 mod book;

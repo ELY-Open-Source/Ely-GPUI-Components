@@ -42,6 +42,16 @@ pub enum DebugCommand {
     Stop,
 }
 
+crate::logged_enum!(DebugCommand {
+    Continue,
+    Pause,
+    StepOver,
+    StepInto,
+    StepOut,
+    Restart,
+    Stop
+});
+
 type OnCommand = Rc<dyn Fn(DebugCommand, &mut Window, &mut App)>;
 type OnSwitch = Rc<dyn Fn(usize, bool, &mut Window, &mut App)>;
 
@@ -95,7 +105,7 @@ impl RenderOnce for DebugToolbar {
                     .disabled(!enabled)
                     .when_some(run, |button, run| {
                         button.on_click(move |_, window, cx| {
-                            log::info!("debug toolbar: {command:?}");
+                            crate::info!("debug toolbar: {:?}", command);
                             run(command, window, cx)
                         })
                     })

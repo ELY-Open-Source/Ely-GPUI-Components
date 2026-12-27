@@ -22,6 +22,8 @@ pub enum ToolAccess {
     Deny,
 }
 
+crate::logged_enum!(ToolAccess { Allow, Ask, Deny });
+
 impl ToolAccess {
     const ALL: [(ToolAccess, &'static str, &'static str); 3] = [
         (ToolAccess::Allow, "allow", "Allow"),
@@ -172,7 +174,7 @@ impl RenderOnce for ToolRegistry {
                                     .find(|(_, name, _)| *name == key.as_ref())
                                     .expect("a segment names an access")
                                     .0;
-                                log::info!("tool registry: tool {ix} {next:?}");
+                                crate::info!("tool registry: tool {} {:?}", ix, next);
                                 access(ix, next, window, cx)
                             }),
                             None => control,

@@ -92,7 +92,7 @@ impl Terminal {
             term.reset_damage();
             all
         };
-        log::debug!("terminal: {} matches of {query:?}", all.len());
+        crate::debug!("terminal: {} matches of {} bytes", all.len(), query.len());
         self.search = Search {
             current: all.len().checked_sub(1),
             all,

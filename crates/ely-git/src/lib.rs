@@ -4,6 +4,7 @@
 use ely_core::{
     buttons, data_display, forms, i18n, lists, navigation, primitives, theme, typography,
 };
+pub(crate) use ely_core::{error, info, logged_enum};
 use ely_editor as editor;
 
 mod badges;

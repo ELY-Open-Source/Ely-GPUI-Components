@@ -95,7 +95,7 @@ impl RenderOnce for RecurrenceEditor {
         let set: OnRecurrence = {
             let (id, on_change) = (self.id.clone(), self.on_change);
             Rc::new(move |next, window, cx| {
-                log::info!("recurrence editor {id:?}: {next:?}");
+                crate::info!("recurrence editor {}: repeats {}", id, next.is_some());
                 if let Some(on_change) = &on_change {
                     on_change(next, window, cx);
                 }
@@ -204,8 +204,8 @@ impl RenderOnce for RecurrenceEditor {
                 let ends = match key.as_ref() {
                     "on" => match first.checked_add(1.month()) {
                         Ok(last) => Ends::On(last),
-                        Err(error) => {
-                            log::error!("recurrence: no day a month after {first}: {error}");
+                        Err(_) => {
+                            crate::error!("recurrence: no day a month after {}", first);
                             return;
                         }
                     },

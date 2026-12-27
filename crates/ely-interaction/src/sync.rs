@@ -74,7 +74,7 @@ impl RenderOnce for ScrollSync {
             move |_, _, _| {
                 let Some(lead) = lead else { return };
                 let Some(place) = synced.get(lead).map(|handle| handle.offset()) else {
-                    log::error!("scroll sync: leader pane {lead} of {} left", synced.len());
+                    crate::error!("scroll sync: leader pane {} of {} left", lead, synced.len());
                     return;
                 };
                 for (ix, handle) in synced.iter().enumerate() {
@@ -104,7 +104,7 @@ impl RenderOnce for ScrollSync {
                         .track_scroll(&handle)
                         .on_scroll(move |_, _, cx| {
                             if *wheel.read(cx) != Some(ix) {
-                                log::info!("scroll sync: pane {ix} leads");
+                                crate::info!("scroll sync: pane {} leads", ix);
                                 wheel.update(cx, |lead, _| *lead = Some(ix));
                             }
                         })

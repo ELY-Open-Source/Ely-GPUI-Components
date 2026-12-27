@@ -87,7 +87,7 @@ impl RenderOnce for CurrencyConverter {
                          to: SharedString,
                          window: &mut Window,
                          cx: &mut App| {
-            log::info!("currency converter: {amount} {from} to {to}");
+            crate::info!("currency converter: the amount or a currency changed");
             if let Some(on_change) = &on_change {
                 on_change(amount, from, to, window, cx);
             }
@@ -231,8 +231,11 @@ impl RenderOnce for CryptoWalletCard {
         let colors = theme.colors.clone();
         let code = match QrCode::new(self.address.as_bytes()) {
             Ok(code) => code.size(theme.qr_code() * 0.6).into_any_element(),
-            Err(error) => {
-                log::error!("wallet card: no code for its address: {error:?}");
+            Err(_) => {
+                crate::error!(
+                    "wallet card: no code for its address of {} bytes",
+                    self.address.len()
+                );
                 div()
                     .text_size(theme.text_size(TextSize::Xs))
                     .text_color(colors.danger)
@@ -308,7 +311,7 @@ impl RenderOnce for CryptoWalletCard {
                                     .variant(ButtonVariant::Ghost)
                                     .tooltip("Copy the address")
                                     .on_click(move |_, _, cx| {
-                                        log::info!("wallet card: address copied");
+                                        crate::info!("wallet card: address copied");
                                         cx.write_to_clipboard(ClipboardItem::new_string(
                                             address.to_string(),
                                         ));

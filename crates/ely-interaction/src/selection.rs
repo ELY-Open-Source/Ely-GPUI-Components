@@ -149,7 +149,7 @@ impl RenderOnce for SelectionArea {
             theme.radius(Radius::Md),
         );
         let tell: OnSelect = Rc::new(move |keys, window, cx| {
-            log::info!("selection area: {} selected", keys.len());
+            crate::info!("selection area: {} selected", keys.len());
             on_change(keys, window, cx)
         });
         let items: Vec<_> = self
@@ -241,7 +241,7 @@ impl RenderOnce for SelectionArea {
                 let origin = event.bounds.origin;
                 let at = event.event.position - origin;
                 let Some(press) = moved.read(cx).press else {
-                    log::error!("selection area: a band with no press behind it");
+                    crate::error!("selection area: a band with no press behind it");
                     return;
                 };
                 let start = press - origin;

@@ -326,16 +326,18 @@ impl BlameView {
         let blames: Vec<Blame> = blames.into_iter().collect();
         for (index, blame) in blames.iter().enumerate() {
             if !valid_offset(blame.offset_minutes) {
-                log::error!(
-                    "blame view: blame {index} offset is outside the UTC range; drawn as UTC"
+                crate::error!(
+                    "blame view: blame {} offset is outside the UTC range; drawn as UTC",
+                    index
                 );
             }
         }
         let lines = code.lines().count();
         if owners.len() != lines || owners.iter().flatten().any(|owner| *owner >= blames.len()) {
-            log::error!(
-                "blame view: {} owners for {lines} lines and {} blames; lines without one draw bare",
+            crate::error!(
+                "blame view: {} owners for {} lines and {} blames; lines without one draw bare",
                 owners.len(),
+                lines,
                 blames.len()
             );
         }

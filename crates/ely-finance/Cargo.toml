@@ -20,7 +20,6 @@ ely-charts.workspace = true
 gpui.workspace = true
 iso_currency.workspace = true
 jiff.workspace = true
-log.workspace = true
 
 [lints]
 workspace = true

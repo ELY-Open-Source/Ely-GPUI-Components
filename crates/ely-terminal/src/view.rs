@@ -274,7 +274,7 @@ impl Terminal {
                 .send(alacritty_terminal::event_loop::Msg::Shutdown)
                 .is_err()
         {
-            log::debug!("terminal: the program had already ended");
+            crate::debug!("terminal: the program had already ended");
         }
         self.child = None;
     }
@@ -289,7 +289,7 @@ impl Terminal {
         match &self.pty {
             Some(pty) => pty.notify(bytes),
             None => {
-                log::debug!("terminal: input to a replayed grid");
+                crate::debug!("terminal: input to a replayed grid");
                 #[cfg(test)]
                 {
                     let bytes: Cow<'static, [u8]> = bytes.into();
@@ -313,7 +313,7 @@ impl Terminal {
         if self.pty.is_some() {
             self.write(&b"\x0c"[..]);
         }
-        log::info!("terminal: cleared");
+        crate::info!("terminal: cleared");
         cx.notify();
     }
 
@@ -347,7 +347,7 @@ impl Terminal {
         if let Some(pty) = &mut self.pty {
             pty.on_resize(pty::window_size(&TermSize::new(size.0, size.1), cell));
         }
-        log::debug!("terminal: {columns} by {lines}");
+        crate::debug!("terminal: {} by {}", columns, lines);
     }
 
     pub(crate) fn handle(&mut self, events: Vec<Event>, cx: &mut Context<Self>) {
@@ -401,14 +401,14 @@ impl Terminal {
                 }
                 Event::PtyWrite(text) => self.write(text.into_bytes()),
                 Event::ChildExit(status) => {
-                    log::info!("terminal: the program ended, {status}");
+                    crate::info!("terminal: the program ended, code {:?}", status.code());
                     self.exited = Some(status);
                     self.child = None;
                     cx.emit(TerminalEvent::Exited(status));
                 }
                 Event::Exit => {
                     self.child = None;
-                    log::info!("terminal: the grid closed");
+                    crate::info!("terminal: the grid closed");
                 }
             }
         }
@@ -465,8 +465,8 @@ impl Render for Terminal {
         let resolved = window.text_system().resolve_font(&mono);
         let advance = match window.text_system().advance(resolved, pixels, 'm') {
             Ok(advance) => advance.width,
-            Err(error) => {
-                log::error!("terminal: no advance for the code font: {error:#}; cells guessed");
+            Err(_) => {
+                crate::error!("terminal: no advance for the code font; cells guessed");
                 pixels * 0.6
             }
         };
@@ -542,6 +542,10 @@ fn positive(value: f32, what: &'static str) -> Option<f32> {
     if value > 0.0 && (value * value).is_finite() {
         return Some(value);
     }
-    log::error!("terminal: {what} {value} is not above zero or is too large; the default stays");
+    crate::error!(
+        "terminal: {} {} is not above zero or is too large; the default stays",
+        what,
+        value
+    );
     None
 }

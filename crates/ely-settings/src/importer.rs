@@ -32,11 +32,17 @@ fn read(path: &Path) -> Read {
         .into();
     let text = match std::fs::read_to_string(path) {
         Ok(text) => text,
-        Err(error) => return Read::Fault(format!("{file} did not open: {error}").into()),
+        Err(error) => {
+            crate::warn!("theme importer: the file did not open");
+            return Read::Fault(format!("{file} did not open: {error}").into());
+        }
     };
     match read_vscode_theme(&text) {
         Ok(theme) => Read::Theme(Box::new(theme), file),
-        Err(error) => Read::Fault(format!("{file}: {error:#}").into()),
+        Err(error) => {
+            crate::warn!("theme importer: the file does not read as a color theme");
+            Read::Fault(format!("{file}: {error:#}").into())
+        }
     }
 }
 
@@ -80,9 +86,6 @@ impl RenderOnce for ThemeImporter {
             .on_drop(move |paths, _, cx| {
                 let path = paths.first().expect("a drop brings a file");
                 let result = read(path);
-                if let Read::Fault(why) = &result {
-                    log::warn!("theme importer: {why}");
-                }
                 took.update(cx, |last, cx| {
                     *last = Some(result);
                     cx.notify();
@@ -158,7 +161,7 @@ pub(super) fn read_row(
             Button::new((id.clone(), "apply"), "Apply")
                 .variant(ButtonVariant::Primary)
                 .on_click(move |_, window, cx| {
-                    log::info!("theme importer: apply");
+                    crate::info!("theme importer: apply");
                     apply(&applied, window, cx)
                 }),
         )

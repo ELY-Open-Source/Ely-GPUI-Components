@@ -185,7 +185,11 @@ impl RenderOnce for OptionChain {
                     .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
                     .when_some(pick, |half, pick| {
                         half.on_click(move |_, window, cx| {
-                            log::info!("option chain: {} {at}", if call { "call" } else { "put" });
+                            crate::info!(
+                                "option chain: {} {}",
+                                if call { "call" } else { "put" },
+                                at
+                            );
                             pick(at, call, window, cx)
                         })
                     })
