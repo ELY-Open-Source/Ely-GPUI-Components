@@ -129,7 +129,7 @@ impl RenderOnce for PromptEnhancer {
                 .loading(self.enhancing)
                 .disabled(prompt.is_empty() || self.enhancing)
                 .on_click(move |_, window, cx| {
-                    crate::info!("prompt enhancer: asked with {} characters", prompt.len());
+                    crate::info!("prompt enhancer: asked with {} bytes", prompt.len());
                     enhance(&prompt, window, cx)
                 })
         });

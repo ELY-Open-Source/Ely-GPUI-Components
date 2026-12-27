@@ -42,7 +42,7 @@ pub fn passes(path: &str, include: &str, exclude: &str) -> bool {
                     .inspect_err(|_| {
                         crate::error!(
                             "search filter: a glob of {} bytes matches nothing",
-                            pattern.len()
+                            glob.len()
                         )
                     })
                     .ok()
