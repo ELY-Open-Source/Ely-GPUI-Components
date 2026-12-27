@@ -841,3 +841,4 @@ Issue #80 (scarletkc). Reviewed as the working tree over `d1f40b8b`, by the patc
 
 - Round 1, `c0dafa0b..450401ca`: the log lines, their indices, the control flow and the two hidden functions PASS. FAIL: the task line gave 221 as the calls with an argument; it is every call, 178 with an argument and 43 fixed. Noted, older than the batch: two lines in `ely-generative` called bytes characters, and `filters.rs` gave the pattern's length as the glob's.
 - After it: the count is right, and the three lines say what they measure.
+- Round 2, `450401ca..9ca4ed08`: PASS. The macOS build of `ely-misc` and the full `cargo verify` are still to run.
