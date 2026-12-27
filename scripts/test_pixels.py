@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Tests of what `scripts/pixels.py` refuses: a shot of one colour, on either side or both, and no `--accept` lets it through."""
+import os
 import subprocess
 import sys
 import tempfile
@@ -10,6 +11,8 @@ from PIL import Image
 
 SCRIPT = Path(__file__).with_name("pixels.py")
 SIZE = (40, 30)
+# The made-up failures stay out of the real job's summary.
+ENV = {name: value for name, value in os.environ.items() if name != "GITHUB_STEP_SUMMARY"}
 
 
 def drawn(mark=(0, 0, 0)):
@@ -24,7 +27,7 @@ def compare(base, head, *flags):
             (Path(folder) / side).mkdir()
             shot.save(Path(folder) / side / "page-light.png")
         sides = [str(Path(folder) / name) for name in ("base", "head", "report")]
-        run = subprocess.run([sys.executable, str(SCRIPT), *sides, *flags], capture_output=True, text=True, encoding="utf-8")
+        run = subprocess.run([sys.executable, str(SCRIPT), *sides, *flags], capture_output=True, text=True, encoding="utf-8", env=ENV)
         kept = sorted(path.name for path in (Path(folder) / "report").glob("*.png"))
         return run.returncode, run.stdout + run.stderr, kept
 

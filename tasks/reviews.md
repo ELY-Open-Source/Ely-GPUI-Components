@@ -866,3 +866,8 @@ Issue #80 (scarletkc). Reviewed as the working tree over `d1f40b8b`, by the patc
 - Round 2, `18021688..47c1df23`: the bytecode, the missing tools, T148's rule and round 1's record PASS. FAIL: the job still said more than it checked, since a refused `sudo -n true` leaves out a rule for one command and the list of groups leaves out others; the loop over `id -nG` hid a failure of `id`.
 - The advisor, after it: an account cannot show from inside what it lacks, and T147 asks for something else, that it cannot read the credentials or the checkout. The job prints facts and no conclusion, and fails on `sudo -n true` alone, whose success is evidence; ElyOffice's session reads the rights on the machines. The same fault in four other lines (a tool not on `PATH` read as missing, any failure of `git config`, of the Pillow import or of `dpkg-query` read as absence) goes too: the first now says `not on PATH`, the other three print the exit status.
 - Round 3, `47c1df23..3e156921`: the workflow and T147's record PASS. FAIL on this file alone: it said all four lines print an exit status, and the tools' line prints a path or `not on PATH`; corrected above.
+
+## T148, the one-colour shot, and T147's path, 2026-12-27
+
+- Round 1, `3e156921..36567eb9`: the rule, the look's path to cargo and the records PASS. FAIL: the test's runs took over the job's `GITHUB_STEP_SUMMARY`, so 15 made-up reports, 14 of them failing, would stand in the real job's summary.
+- After it: the test drops that variable for the runs it starts; with it set, the summary file stays empty.
