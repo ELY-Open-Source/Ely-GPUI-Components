@@ -13,6 +13,7 @@ mod display;
 mod find;
 mod folds;
 mod gutter;
+mod gutter_strip;
 mod no_newline;
 mod picking;
 mod selection;
