@@ -189,7 +189,7 @@ impl CodeEditor {
             .font_family
             .clone()
             .unwrap_or_else(|| theme.mono_family.clone());
-        let weight = self.options.font_weight.unwrap_or(gpui::FontWeight::NORMAL);
+        let weight = self.drawn_font(window, cx).weight;
         let measured = Measured::new(&shown, family, self.metrics.size, weight, advance, window);
         self.check_line(line, measured.width(), cx);
         let theme = cx.theme();

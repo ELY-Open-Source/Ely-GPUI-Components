@@ -379,6 +379,88 @@ fn a_match_after_a_note_reveals_the_row_its_glyph_draws_on(cx: &mut TestAppConte
 }
 
 #[gpui::test]
+fn a_match_in_new_text_reveals_its_wrapped_row_before_a_draw(cx: &mut TestAppContext) {
+    let (editor, cx) = wrapped("short", cx);
+    let above = "x\n".repeat(200);
+    let line = format!("{}needle", "word ".repeat(400));
+    let text = format!("{above}{line}");
+    let at = text.find("needle").expect("needle");
+    editor.update(cx, |editor, cx| {
+        editor.set_text(text.clone(), cx);
+        editor.select(iter::once(at..text.len()), cx);
+    });
+    cx.run_until_parked();
+    let row = editor.update(cx, |editor, cx| editor.primary_row(cx));
+    let selector: &'static str = Box::leak(format!("editor-text-{row}").into_boxed_str());
+    assert!(
+        cx.debug_bounds(selector).is_some(),
+        "the match's wrapped row {row} is drawn"
+    );
+}
+
+#[gpui::test]
+fn the_imes_bounds_follow_new_wrapped_rows_before_a_draw(cx: &mut TestAppContext) {
+    let (editor, cx) = wrapped("short", cx);
+    let line = format!("{}end", "word ".repeat(400));
+    let end = line.encode_utf16().count();
+    let bounds = editor.update_in(cx, |editor, window, cx| {
+        editor.set_text(line.clone(), cx);
+        editor
+            .bounds_for_range(end..end, Bounds::default(), window, cx)
+            .expect("the end caret has bounds")
+    });
+    let top = editor.read_with(cx, |editor, _| editor.metrics.top);
+    let line_height = editor.read_with(cx, |editor, _| editor.metrics.line);
+    assert!(
+        bounds.origin.y >= top + line_height,
+        "the wrapped end sits below the first row: {bounds:?} top {top:?}"
+    );
+}
+
+#[gpui::test]
+fn the_imes_bounds_include_typewriter_room_rows_for_wrapped_lines(cx: &mut TestAppContext) {
+    let (editor, cx) = wrapped("short", cx);
+    editor.update(cx, |editor, cx| editor.set_typewriter(true, cx));
+    cx.run_until_parked();
+    let pad = editor.read_with(cx, |editor, _| editor.pad);
+    assert!(pad > 0, "typewriter puts room rows at each end");
+    let line = format!("{}end", "word ".repeat(400));
+    editor.update(cx, |editor, cx| editor.set_text(line.clone(), cx));
+    cx.run_until_parked();
+    let end = line.encode_utf16().count();
+    let bounds = editor.update_in(cx, |editor, window, cx| {
+        editor.bounds_for_range(end..end, Bounds::default(), window, cx)
+    });
+    let bounds = bounds.expect("the end caret has bounds");
+    let (row, y) = editor.read_with(cx, |editor, _| {
+        let column = line.len();
+        let row = editor
+            .frame
+            .rows
+            .iter()
+            .rposition(|row| match *row {
+                Row::Line(0) => true,
+                Row::Wrap(0, start) => start <= column,
+                _ => false,
+            })
+            .expect("the end row is drawn");
+        let scrolled = -editor.scroll_handle().offset().y;
+        (
+            row,
+            editor.metrics.top + editor.metrics.line * row as f32 - scrolled,
+        )
+    });
+    assert!(
+        row > pad,
+        "the wrapped end sits past the padded first row: {row} pad {pad}"
+    );
+    assert!(
+        near(bounds.origin.y, y),
+        "IME bounds account for room rows: {bounds:?} expected y {y:?} row {row}"
+    );
+}
+
+#[gpui::test]
 fn a_match_ending_at_a_wrap_scrolls_its_own_row_into_view(cx: &mut TestAppContext) {
     let above = "x
 "

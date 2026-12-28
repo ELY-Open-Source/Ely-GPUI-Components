@@ -2,7 +2,7 @@ use std::{collections::BTreeSet, ops::Range, time::Duration};
 
 use gpui::{
     App, AppContext as _, Context, EventEmitter, FocusHandle, Focusable, FontWeight, Pixels,
-    SharedString, Subscription, Task, UniformListScrollHandle, Window,
+    ScrollStrategy, SharedString, Subscription, Task, UniformListScrollHandle, Window,
 };
 
 use super::{
@@ -124,6 +124,15 @@ pub(crate) struct Snapshot {
     pub selections: Vec<Selection>,
 }
 
+/// A row to reveal after the next frame has laid out the current text.
+#[derive(Clone, Copy)]
+pub(crate) struct PendingReveal {
+    pub offset: usize,
+    pub glyph: bool,
+    pub strategy: ScrollStrategy,
+    pub strict: bool,
+}
+
 /// Where the code sat when last painted, in window pixels: its left edge, the top of the first row, a character's width and a row's height.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Metrics {
@@ -181,6 +190,8 @@ pub struct CodeEditor {
     pub(crate) extent: Option<Extent>,
     /// A keyboard move or edit reveals the caret after the next layout.
     pub(crate) reveal_x: bool,
+    /// A row reveal waits for the next frame so it reads the current wrap starts.
+    pub(crate) pending_reveal: Option<PendingReveal>,
     /// The caret row, view and line heights last centered.
     pub(crate) centered: Option<(usize, Pixels, Pixels)>,
     /// Typewriter room rows at each end.
@@ -288,6 +299,7 @@ impl CodeEditor {
             metrics: Metrics::default(),
             extent: None,
             reveal_x: false,
+            pending_reveal: None,
             centered: None,
             pad: 0,
             dragging: false,
@@ -431,16 +443,19 @@ impl CodeEditor {
         self
     }
 
-    /// The code family and weight the editor draws with.
-    pub(crate) fn code_font(&self, cx: &App) -> gpui::Font {
-        let family = self
+    /// The font the rows are actually laid out and painted with, including the inherited style,
+    /// features and fallbacks the window carries.
+    pub(crate) fn drawn_font(&self, window: &Window, cx: &App) -> gpui::Font {
+        let mut font = window.text_style().font();
+        font.family = self
             .options
             .font_family
             .clone()
             .unwrap_or_else(|| cx.theme().mono_family.clone());
-        let mut code = gpui::font(family);
-        code.weight = self.options.font_weight.unwrap_or(FontWeight::NORMAL);
-        code
+        if let Some(weight) = self.options.font_weight {
+            font.weight = weight;
+        }
+        font
     }
 
     /// The whole text.
