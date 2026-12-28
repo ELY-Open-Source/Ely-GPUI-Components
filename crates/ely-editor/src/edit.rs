@@ -217,8 +217,7 @@ impl CodeEditor {
                 .selections
                 .iter()
                 .map(|selection| {
-                    let (line, column) = self.buffer.point(selection.range().start);
-                    let column = visual_column(self.buffer.line(line), column, tab);
+                    let column = self.buffer.visual_point(selection.range().start, tab).1;
                     (selection.range(), " ".repeat(tab - column % tab))
                 })
                 .collect();
@@ -499,22 +498,10 @@ impl CodeEditor {
         self.apply(edits, false, cx);
     }
 
-    /// Whether both ends of `range` fall between whole characters of the text.
+    /// Whether both ends of `range` fall between whole grapheme clusters of the text.
     fn whole(&self, range: &Range<usize>) -> bool {
-        let text = self.buffer.text();
-        text.is_char_boundary(range.start) && text.is_char_boundary(range.end)
+        self.buffer.is_grapheme_boundary(range.start) && self.buffer.is_grapheme_boundary(range.end)
     }
-}
-
-/// The visual column of `column` characters on `line`, with tab stops.
-fn visual_column(line: &str, column: usize, tab: usize) -> usize {
-    line.chars().take(column).fold(0, |column, ch| {
-        if ch == '\t' {
-            column + tab - column % tab
-        } else {
-            column + 1
-        }
-    })
 }
 
 /// How many bytes one outdent removes from `line`: up to one tab stop of leading whitespace.

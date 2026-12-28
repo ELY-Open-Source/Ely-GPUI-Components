@@ -1,0 +1,175 @@
+//! Grapheme-safe editing, movement and visual columns.
+
+use std::iter;
+
+use gpui::{
+    Bounds, EntityInputHandler as _, HighlightStyle, Hsla, Pixels, TestAppContext,
+    VisualTestContext, px,
+};
+
+use super::editor;
+use crate::{cursor::Motion, layout::Shown, view::minimap_spans};
+
+#[gpui::test]
+fn arrows_and_deletion_keep_graphemes_whole(cx: &mut TestAppContext) {
+    let emoji = "👩‍👩‍👧‍👦";
+    let text = format!("xe\u{301}{emoji}y");
+    let (editor, cx) = editor(&text, cx);
+    editor.update(cx, |editor, cx| {
+        let cluster_end = 1 + "e\u{301}".len();
+        let emoji_end = cluster_end + emoji.len();
+        editor.motion(Motion::Right, false, cx);
+        assert_eq!(editor.primary().head, 1);
+        editor.motion(Motion::Right, false, cx);
+        assert_eq!(editor.primary().head, cluster_end);
+        editor.motion(Motion::Right, false, cx);
+        assert_eq!(editor.primary().head, emoji_end);
+        editor.motion(Motion::Left, false, cx);
+        assert_eq!(editor.primary().head, cluster_end);
+        editor.motion(Motion::Right, false, cx);
+        editor.delete_by(|buffer, at| buffer.previous(at)..at, cx);
+        assert_eq!(editor.text(), "xe\u{301}y");
+        editor.select(iter::once(1..1), cx);
+        editor.delete_by(|buffer, at| at..buffer.next(at), cx);
+        assert_eq!(editor.text(), "xy");
+    });
+}
+
+#[gpui::test]
+fn indent_follows_visual_columns_of_graphemes(cx: &mut TestAppContext) {
+    let (editor, cx) = editor("😄x", cx);
+    editor.update(cx, |editor, cx| {
+        editor.select(iter::once("😄".len().."😄".len()), cx);
+        editor.indent(cx);
+        assert_eq!(editor.text(), "😄  x");
+    });
+}
+
+#[gpui::test]
+fn word_motion_keeps_grapheme_words_whole(cx: &mut TestAppContext) {
+    let emoji = "👩‍👩‍👧‍👦";
+    let text = format!("e\u{301} {emoji}z");
+    let (editor, cx) = editor(&text, cx);
+    editor.update(cx, |editor, cx| {
+        let emoji_start = "e\u{301} ".len();
+        let emoji_end = emoji_start + emoji.len();
+        editor.select(iter::once(emoji_start..emoji_start), cx);
+        editor.motion(Motion::WordRight, false, cx);
+        assert_eq!(editor.primary().head, emoji_end);
+        editor.motion(Motion::WordLeft, false, cx);
+        assert_eq!(editor.primary().head, emoji_start);
+        editor.motion(Motion::WordLeft, false, cx);
+        assert_eq!(editor.primary().head, 0);
+        editor.select(iter::once("e\u{301}".len().."e\u{301}".len()), cx);
+        editor.delete_by(|buffer, at| buffer.word_start(at)..at, cx);
+        assert_eq!(editor.text(), format!(" {emoji}z"));
+    });
+}
+
+#[gpui::test]
+fn vertical_motion_keeps_visual_columns_across_clusters(cx: &mut TestAppContext) {
+    let first = "a\u{301}\t😄x\n";
+    let second = "abcdefgh\n";
+    let third = "a\u{301}b\n";
+    let fourth = "abcdefgh";
+    let text = format!("{first}{second}{third}{fourth}");
+    let (editor, cx) = editor(&text, cx);
+    editor.update(cx, |editor, cx| {
+        let head = "a\u{301}\t😄".len();
+        editor.select(iter::once(head..head), cx);
+        editor.motion(Motion::Down, false, cx);
+        assert_eq!(editor.primary().head, first.len() + 6);
+        editor.motion(Motion::Down, false, cx);
+        assert_eq!(
+            editor.primary().head,
+            first.len() + second.len() + "a\u{301}b".len()
+        );
+        editor.motion(Motion::Down, false, cx);
+        assert_eq!(
+            editor.primary().head,
+            first.len() + second.len() + third.len() + 6
+        );
+        assert_eq!(editor.primary().goal, Some(6));
+    });
+}
+
+#[gpui::test]
+fn drawn_tab_stops_follow_grapheme_visual_columns(cx: &mut TestAppContext) {
+    let source = "e\u{301}\t😄\tb";
+    let expanded = "e\u{301}   😄  b";
+    let text = format!("{source}\n{expanded}");
+    let (editor, cx) = editor(&text, cx);
+    cx.run_until_parked();
+    let x = |offset: usize, cx: &mut VisualTestContext| -> Pixels {
+        editor.update_in(cx, |editor, window, cx| {
+            editor
+                .bounds_for_range(offset..offset, Bounds::default(), window, cx)
+                .expect("a drawn caret")
+                .origin
+                .x
+        })
+    };
+    let after_combining = "e\u{301}".encode_utf16().count();
+    let after_first_tab = after_combining + 1;
+    let after_emoji = after_first_tab + "😄".encode_utf16().count();
+    let after_second_tab = after_emoji + 1;
+    let expected = format!("{source}\n").encode_utf16().count();
+    let expanded_after_emoji = expected
+        + expanded[..expanded.find('😄').expect("emoji")]
+            .encode_utf16()
+            .count()
+        + "😄".encode_utf16().count();
+    let expanded_after_second_tab = expanded_after_emoji + 2;
+    for (actual, expected) in [
+        (after_combining, expected + after_combining),
+        (after_first_tab, expected + after_combining + 3),
+        (after_emoji, expanded_after_emoji),
+        (after_second_tab, expanded_after_second_tab),
+    ] {
+        let actual = x(actual, cx);
+        let expected = x(expected, cx);
+        assert!(
+            (actual - expected).abs() < px(0.05),
+            "tab stops must render at the same x as their visual spaces: {actual:?} vs {expected:?}"
+        );
+    }
+}
+
+#[gpui::test]
+fn select_and_edit_reject_mid_grapheme_offsets(cx: &mut TestAppContext) {
+    let text = "ae\u{301}b";
+    let (editor, cx) = editor(text, cx);
+    editor.update(cx, |editor, cx| {
+        let range = "ae".len().."ae".len();
+        let before = editor.primary();
+        editor.select(iter::once(range.clone()), cx);
+        assert_eq!(
+            editor.primary(),
+            before,
+            "mid-grapheme selection is refused"
+        );
+        editor.edit(iter::once((range, "x".into())), cx);
+        assert_eq!(editor.text(), text, "mid-grapheme edit is refused");
+    });
+}
+
+#[test]
+fn minimap_spans_use_visual_columns() {
+    let text = "😄a\u{301}b";
+    let emoji = "😄".len();
+    let style = HighlightStyle {
+        color: Some(Hsla::default()),
+        ..HighlightStyle::default()
+    };
+    let shown = Shown::new(
+        text,
+        Vec::new(),
+        vec![(0..emoji, style), (emoji..text.len(), style)],
+    )
+    .with_tabs(4);
+    let spans: Vec<(usize, usize)> = minimap_spans(&shown)
+        .into_iter()
+        .map(|(start, len, _)| (start, len))
+        .collect();
+    assert_eq!(spans, vec![(0, 2), (2, 2)]);
+}
