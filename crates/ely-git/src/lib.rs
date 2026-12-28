@@ -14,6 +14,7 @@ mod code_fold;
 mod commits;
 mod diff;
 mod graph;
+mod graph_view;
 mod history;
 mod merge;
 mod merging;
@@ -35,6 +36,7 @@ pub use changes::{ChangeAction, ChangeSection, Changed, ChangesList, CommitInput
 pub use commits::{Commit, CommitItem, CommitList};
 pub use diff::{DiffLine, LineKind, Stretch, diff, mark_words, pairs, stat};
 pub use graph::{GraphRow, Half, Stroke, lanes};
+pub use graph_view::CommitGraph;
 pub use history::FileHistory;
 pub use merge::{ConflictResolver, ThreeWayMerge};
 pub use merging::{
