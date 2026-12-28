@@ -458,6 +458,51 @@ fn a_gutter_strip_meets_the_code(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn code_inset_reaches_the_code_column(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    let (plain, cx) = editor("a", cx);
+    cx.run_until_parked();
+    let (inset, advance, columns, gutter_inset) = plain.update_in(cx, |editor, window, cx| {
+        (
+            editor.code_inset(window, cx),
+            editor.frame.advance,
+            editor.gutter_columns(),
+            editor.gutter_inset(),
+        )
+    });
+    assert!(inset > px(0.0));
+    assert_eq!(inset, advance * columns as f32 + gutter_inset);
+    let (striped, cx) =
+        cx.add_window_view(|window, cx| CodeEditor::new("a", window, cx).gutter_strip(true));
+    cx.run_until_parked();
+    let (inset, advance, columns) = striped.update_in(cx, |editor, window, cx| {
+        (
+            editor.code_inset(window, cx),
+            editor.frame.advance,
+            editor.gutter_columns(),
+        )
+    });
+    assert!(inset > px(0.0));
+    assert_eq!(inset, advance * columns as f32);
+    let (with_column, cx) = cx
+        .add_window_view(|window, cx| CodeEditor::new("a", window, cx).gutter_column(FixedColumn));
+    cx.run_until_parked();
+    let (inset, advance, columns, gutter_inset) =
+        with_column.update_in(cx, |editor, window, cx| {
+            (
+                editor.code_inset(window, cx),
+                editor.frame.advance,
+                editor.gutter_columns(),
+                editor.gutter_inset(),
+            )
+        });
+    assert_eq!(
+        inset,
+        advance * columns as f32 + (px(40.0) + advance * 2.0 + px(1.0)) + gutter_inset
+    );
+}
+
+#[gpui::test]
 fn gutter_strip_spans_line_rows_and_wrapped_continuations(cx: &mut TestAppContext) {
     cx.update(Theme::init);
     let (editor, cx) = cx.add_window_view(|window, cx| {

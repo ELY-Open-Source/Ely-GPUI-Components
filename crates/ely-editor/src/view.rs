@@ -1,10 +1,11 @@
 use std::{collections::HashMap, mem, ops::Range};
 
 use gpui::{
-    AnyElement, Bounds, Context, ElementInputHandler, FontWeight, InteractiveElement, IntoElement,
-    ListHorizontalSizingBehavior, MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement,
-    Pixels, Render, Role, ScrollHandle, ScrollStrategy, SharedString, StatefulInteractiveElement,
-    Styled, StyledText, Window, canvas, div, fill, point, px, size, uniform_list,
+    AnyElement, App, Bounds, Context, ElementInputHandler, FontWeight, InteractiveElement,
+    IntoElement, ListHorizontalSizingBehavior, MouseButton, MouseDownEvent, MouseMoveEvent,
+    ParentElement, Pixels, Render, Role, ScrollHandle, ScrollStrategy, SharedString,
+    StatefulInteractiveElement, Styled, StyledText, Window, canvas, div, fill, point, px, size,
+    uniform_list,
 };
 
 use super::{
@@ -318,6 +319,50 @@ impl CodeEditor {
     pub fn set_soft_wrap(&mut self, on: bool, cx: &mut Context<Self>) {
         self.options.wrap = on;
         cx.notify();
+    }
+
+    /// From the editor's left edge to the code column: the gutter, any leading gutter column and the inset.
+    pub fn code_inset(&self, window: &Window, cx: &App) -> Pixels {
+        let theme = cx.theme();
+        let pixels = self.options.font_size.map(px).unwrap_or_else(|| {
+            (theme.text_size(TextSize::Sm) * self.options.scale).to_pixels(window.rem_size())
+        });
+        let mono = self.code_font(cx);
+        let resolved = window.text_system().resolve_font(&mono);
+        let advance = match window.text_system().advance(resolved, pixels, 'm') {
+            Ok(advance) => advance.width,
+            Err(_) => {
+                crate::error!("code editor: no advance for the code font; columns guessed");
+                pixels * 0.6
+            }
+        };
+        let rem_size = window.rem_size();
+        let column = match self.column.as_ref() {
+            Some(column) => {
+                let width = column.width(advance, rem_size, window, cx);
+                if width > Pixels::ZERO && f32::from(width).is_finite() {
+                    width
+                } else {
+                    if !f32::from(width).is_finite() {
+                        crate::error!("code editor: gutter column width is not finite; hidden");
+                    }
+                    Pixels::ZERO
+                }
+            }
+            None => Pixels::ZERO,
+        };
+        let column_total = if column <= Pixels::ZERO {
+            Pixels::ZERO
+        } else {
+            column + advance * 2.0 + Pixels::from(1.0_f32)
+        };
+        let gutter = advance * self.gutter_columns() as f32;
+        let inset = if self.options.gutter_strip {
+            Pixels::ZERO
+        } else {
+            advance
+        };
+        gutter + column_total + inset
     }
 
     /// The custom gutter column's width with its inset and divider.
