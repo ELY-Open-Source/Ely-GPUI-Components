@@ -368,6 +368,25 @@ fn gutter_strip_is_opt_in(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn gutter_strip_backdrop_spans_the_editor_height(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    let (_plain, cx) = editor("a\nb", cx);
+    assert!(cx.debug_bounds("editor-gutter-strip").is_none());
+    let (_striped, cx) =
+        cx.add_window_view(|window, cx| CodeEditor::new("a\nb", window, cx).gutter_strip(true));
+    cx.run_until_parked();
+    let backdrop = cx
+        .debug_bounds("editor-gutter-strip")
+        .expect("gutter strip backdrop draws");
+    let gutter = cx
+        .debug_bounds("editor-gutter-0")
+        .expect("gutter row draws");
+    assert_eq!(backdrop.origin.x, gutter.origin.x);
+    assert!((f32::from(backdrop.size.width) - f32::from(gutter.size.width)).abs() <= 1.0);
+    assert!(backdrop.size.height > gutter.size.height * 2.0);
+}
+
+#[gpui::test]
 fn a_gutter_strip_pads_both_edges(cx: &mut TestAppContext) {
     cx.update(Theme::init);
     let (editor, cx) =
