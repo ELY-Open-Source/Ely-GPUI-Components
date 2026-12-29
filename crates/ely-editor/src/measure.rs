@@ -8,7 +8,7 @@ use std::{
 
 use gpui::{
     Bounds, Context, Font, FontStyle, FontWeight, HighlightStyle, Hsla, LineLayout, Pixels,
-    SharedString, TextRun, Window, font,
+    SharedString, TextRun, Window,
 };
 
 use super::{
@@ -34,7 +34,8 @@ impl Measured {
         advance: Pixels,
         window: &Window,
     ) -> Self {
-        let mut base = font(family);
+        let mut base = window.text_style().font();
+        base.family = family;
         base.weight = weight;
         let run = |len: usize, style: Option<&gpui::HighlightStyle>| {
             let mut font = base.clone();
@@ -155,7 +156,7 @@ impl CodeEditor {
         if self.frame.wrap {
             return;
         }
-        let font = self.code_font(cx);
+        let font = self.drawn_font(window, cx);
         let (size, advance, tab) = (self.metrics.size, self.metrics.advance, self.options.tab);
         // A kept line id keeps its width; a host's highlighter that changed shows in `check_line`.
         if self.extent.as_ref().is_some_and(|extent| {
@@ -180,7 +181,6 @@ impl CodeEditor {
             }
             _ => Widths::default(),
         };
-        let ghost_line = (self.marks.ghost.as_ref()).map(|ghost| self.buffer.line_of(ghost.offset));
         let (mut width, mut ghosts) = (Pixels::ZERO, BTreeMap::new());
         for row in &self.frame.rows {
             let shown = match *row {
@@ -191,7 +191,7 @@ impl CodeEditor {
                         .frame
                         .matched
                         .filter(|(open, close)| range.contains(open) || range.contains(close));
-                    let notes = self.notes_fingerprint(&range, ghost_line == Some(line));
+                    let notes = self.notes_fingerprint(line, &range, cx);
                     let line_width = match widths.get(&id) {
                         Some(line_width)
                             if line_width.matched == matched && line_width.notes == notes =>
@@ -258,7 +258,7 @@ impl CodeEditor {
 
     /// A row's own width in the code font.
     fn shown_width(&self, shown: &Shown, window: &Window, cx: &Context<Self>) -> Pixels {
-        let font = self.code_font(cx);
+        let font = self.drawn_font(window, cx);
         let (size, advance) = (self.metrics.size, self.metrics.advance);
         Measured::new(shown, font.family, size, font.weight, advance, window).width()
     }
@@ -338,22 +338,28 @@ impl CodeEditor {
         });
     }
 
-    /// The inlays and ghost a row shows, as `notes` picks them; an edit can move them onto a line it kept.
-    fn notes_fingerprint(&self, range: &std::ops::Range<usize>, ghost: bool) -> u64 {
-        let hints = &self.marks.hints;
-        let first = hints.partition_point(|hint| hint.offset < range.start);
-        let last = hints.partition_point(|hint| hint.offset <= range.end);
-        if first == last && !ghost {
+    /// The inlays and ghost a row shows, including the font styles that reshape them.
+    fn notes_fingerprint(
+        &self,
+        line: usize,
+        range: &std::ops::Range<usize>,
+        cx: &Context<Self>,
+    ) -> u64 {
+        let ghost = self
+            .marks
+            .ghost
+            .as_ref()
+            .is_some_and(|ghost| self.buffer.line_of(ghost.offset) == line);
+        let notes = self.notes(line, cx);
+        if notes.is_empty() && !ghost {
             return 0;
         }
         let mut hasher = DefaultHasher::new();
-        for hint in &hints[first..last] {
-            (hint.offset - range.start).hash(&mut hasher);
-            hint.text.hash(&mut hasher);
-        }
-        if let Some(ghost) = self.marks.ghost.as_ref().filter(|_| ghost) {
-            (ghost.offset - range.start).hash(&mut hasher);
-            ghost.text.split('\n').next().hash(&mut hasher);
+        (range.start, range.end, ghost).hash(&mut hasher);
+        for (at, text, style) in notes {
+            at.hash(&mut hasher);
+            text.hash(&mut hasher);
+            style.hash(&mut hasher);
         }
         hasher.finish()
     }
@@ -453,6 +459,7 @@ impl CodeEditor {
             // Sticky headers were built during render, before these layout bounds existed.
             cx.notify();
         }
+        self.left_edge = bounds.origin.x;
         self.metrics.left = bounds.origin.x
             + advance * self.gutter_columns() as f32
             + self.column_total()

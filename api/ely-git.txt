@@ -166,6 +166,7 @@ impl ely_git::BlameView
 impl ely_git::BranchList
 impl ely_git::BranchSelector
 impl ely_git::ChangesList
+impl ely_git::CommitGraph
 impl ely_git::CommitInput
 impl ely_git::CommitItem
 impl ely_git::CommitList
@@ -184,6 +185,7 @@ impl gpui::element::IntoElement for ely_git::BlameView
 impl gpui::element::IntoElement for ely_git::BranchList
 impl gpui::element::IntoElement for ely_git::BranchSelector
 impl gpui::element::IntoElement for ely_git::ChangesList
+impl gpui::element::IntoElement for ely_git::CommitGraph
 impl gpui::element::IntoElement for ely_git::CommitInput
 impl gpui::element::IntoElement for ely_git::CommitItem
 impl gpui::element::IntoElement for ely_git::CommitList
@@ -202,6 +204,7 @@ impl gpui::element::RenderOnce for ely_git::BlameView
 impl gpui::element::RenderOnce for ely_git::BranchList
 impl gpui::element::RenderOnce for ely_git::BranchSelector
 impl gpui::element::RenderOnce for ely_git::ChangesList
+impl gpui::element::RenderOnce for ely_git::CommitGraph
 impl gpui::element::RenderOnce for ely_git::CommitInput
 impl gpui::element::RenderOnce for ely_git::CommitItem
 impl gpui::element::RenderOnce for ely_git::CommitList
@@ -441,6 +444,12 @@ pub fn ely_git::ChangesList::untracked(self, impl core::iter::traits::collect::I
 pub fn ely_git::Commit::clone(&self) -> Self
 pub fn ely_git::Commit::eq(&self, &Self) -> bool
 pub fn ely_git::Commit::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn ely_git::CommitGraph::height(self, gpui::geometry::Pixels) -> Self
+pub fn ely_git::CommitGraph::into_any_element(self) -> gpui::element::AnyElement
+pub fn ely_git::CommitGraph::into_element(self) -> Self::Element
+pub fn ely_git::CommitGraph::new(ely_git::GraphRow, usize) -> Self
+pub fn ely_git::CommitGraph::render(self, &mut gpui::window::Window, &mut gpui::app::App) -> impl gpui::element::IntoElement
+pub fn ely_git::CommitGraph::width(self, gpui::geometry::Pixels) -> Self
 pub fn ely_git::CommitInput::amend(self, bool) -> Self
 pub fn ely_git::CommitInput::into_any_element(self) -> gpui::element::AnyElement
 pub fn ely_git::CommitInput::into_element(self) -> Self::Element
@@ -628,6 +637,7 @@ pub struct ely_git::BranchSelector
 pub struct ely_git::Changed
 pub struct ely_git::ChangesList
 pub struct ely_git::Commit
+pub struct ely_git::CommitGraph
 pub struct ely_git::CommitInput
 pub struct ely_git::CommitItem
 pub struct ely_git::CommitList
@@ -656,6 +666,7 @@ pub type ely_git::BlameView::Element = gpui::view::ViewElement<ely_git::BlameVie
 pub type ely_git::BranchList::Element = gpui::view::ViewElement<ely_git::BranchList>
 pub type ely_git::BranchSelector::Element = gpui::view::ViewElement<ely_git::BranchSelector>
 pub type ely_git::ChangesList::Element = gpui::view::ViewElement<ely_git::ChangesList>
+pub type ely_git::CommitGraph::Element = gpui::view::ViewElement<ely_git::CommitGraph>
 pub type ely_git::CommitInput::Element = gpui::view::ViewElement<ely_git::CommitInput>
 pub type ely_git::CommitItem::Element = gpui::view::ViewElement<ely_git::CommitItem>
 pub type ely_git::CommitList::Element = gpui::view::ViewElement<ely_git::CommitList>
@@ -688,6 +699,7 @@ pub use ely_git::ChangeSection = ely_git::changes::ChangeSection
 pub use ely_git::Changed = ely_git::changes::Changed
 pub use ely_git::ChangesList = ely_git::changes::ChangesList
 pub use ely_git::Commit = ely_git::commits::Commit
+pub use ely_git::CommitGraph = ely_git::graph_view::CommitGraph
 pub use ely_git::CommitInput = ely_git::changes::CommitInput
 pub use ely_git::CommitItem = ely_git::commits::CommitItem
 pub use ely_git::CommitList = ely_git::commits::CommitList

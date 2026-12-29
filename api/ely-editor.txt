@@ -527,6 +527,7 @@ pub fn ely_editor::CodeEditor::center_again(&mut self)
 pub fn ely_editor::CodeEditor::center_on(&mut self, usize, &mut gpui::app::context::Context<'_, Self>)
 pub fn ely_editor::CodeEditor::character_index_for_point(&mut self, gpui::geometry::Point<gpui::geometry::Pixels>, &mut gpui::window::Window, &mut gpui::app::context::Context<'_, Self>) -> core::option::Option<usize>
 pub fn ely_editor::CodeEditor::chat_line(&self) -> core::option::Option<usize>
+pub fn ely_editor::CodeEditor::code_inset(&self, &gpui::window::Window, &gpui::app::App) -> gpui::geometry::Pixels
 pub fn ely_editor::CodeEditor::cursor_shape(self, ely_editor::CursorShape) -> Self
 pub fn ely_editor::CodeEditor::edit(&mut self, impl core::iter::traits::collect::IntoIterator<Item = (core::ops::range::Range<usize>, alloc::string::String)>, &mut gpui::app::context::Context<'_, Self>)
 pub fn ely_editor::CodeEditor::focus_handle(&self, &gpui::app::App) -> gpui::window::FocusHandle

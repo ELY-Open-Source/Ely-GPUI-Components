@@ -5,8 +5,8 @@ use std::rc::Rc;
 
 use ely_core::layout::{ScrollModel, ScrollPlace, ScrollSource, Scrollbar, ScrollbarVisibility};
 use gpui::{
-    Axis, ElementId, Entity, ParentElement, Pixels, Point, UniformListScrollHandle, Window, div,
-    point, prelude::*,
+    Axis, ElementId, Entity, Hsla, ParentElement, Pixels, Point, UniformListScrollHandle, Window,
+    div, point, prelude::*,
 };
 
 use super::*;
@@ -282,6 +282,76 @@ fn vertical_overlay(
         .into_any_element()
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct GutterStrip {
+    visible: bool,
+    widths: [Pixels; 3],
+    unified_offset: Pixels,
+    color: Hsla,
+}
+
+impl GutterStrip {
+    pub(super) fn new(visible: bool, hairline: Pixels, widths: [Pixels; 3], color: Hsla) -> Self {
+        Self {
+            visible,
+            widths,
+            unified_offset: hairline,
+            color,
+        }
+    }
+}
+
+pub(super) fn gutter_backdrop(
+    geometry: Geometry,
+    track: Pixels,
+    gutter: GutterStrip,
+) -> AnyElement {
+    let backdrop = div().absolute().top_0().bottom(track).left_0().right_0();
+    if !gutter.visible {
+        return backdrop.into_any_element();
+    }
+    if geometry.split {
+        let available = (geometry.row_width - geometry.divider_width).max(Pixels::ZERO);
+        let left_total = available * geometry.split_ratio;
+        let right_left = geometry.row_left + left_total + geometry.divider_width;
+        backdrop
+            .child(
+                div()
+                    .debug_selector(|| "diff-gutter-backdrop-left".into())
+                    .absolute()
+                    .top_0()
+                    .bottom_0()
+                    .left(geometry.row_left)
+                    .w(gutter.widths[1])
+                    .bg(gutter.color),
+            )
+            .child(
+                div()
+                    .debug_selector(|| "diff-gutter-backdrop-right".into())
+                    .absolute()
+                    .top_0()
+                    .bottom_0()
+                    .left(right_left)
+                    .w(gutter.widths[2])
+                    .bg(gutter.color),
+            )
+            .into_any_element()
+    } else {
+        backdrop
+            .child(
+                div()
+                    .debug_selector(|| "diff-gutter-backdrop-unified".into())
+                    .absolute()
+                    .top_0()
+                    .bottom_0()
+                    .left(gutter.unified_offset)
+                    .w(gutter.widths[0])
+                    .bg(gutter.color),
+            )
+            .into_any_element()
+    }
+}
+
 fn bottom_row(
     id: &ElementId,
     state: Rc<HorizontalState>,
@@ -289,6 +359,7 @@ fn bottom_row(
     track: Pixels,
     geometry: Geometry,
     text_left: [Pixels; 3],
+    gutter: GutterStrip,
 ) -> AnyElement {
     let horizontal_cell = |slot: usize| -> AnyElement {
         let id = (
@@ -305,6 +376,25 @@ fn bottom_row(
             .into_any_element()
     };
     let corner = || div().flex_none().w(track).h_full();
+    let gutter_cell =
+        |total: Pixels, offset: Pixels, width: Pixels, slot: &'static str| -> AnyElement {
+            let cell = div().relative().flex_none().w(total).h_full();
+            let cell = if gutter.visible && width > Pixels::ZERO {
+                cell.child(
+                    div()
+                        .debug_selector(move || format!("diff-gutter-fill-{slot}"))
+                        .absolute()
+                        .top_0()
+                        .bottom_0()
+                        .left(offset)
+                        .w(width)
+                        .bg(gutter.color),
+                )
+            } else {
+                cell
+            };
+            cell.into_any_element()
+        };
     if !geometry.split {
         return div()
             .flex()
@@ -312,7 +402,12 @@ fn bottom_row(
             .h(track)
             .min_h_0()
             .w_full()
-            .child(div().flex_none().w(text_left[0]))
+            .child(gutter_cell(
+                text_left[0],
+                gutter.unified_offset,
+                gutter.widths[0],
+                "unified",
+            ))
             .child(horizontal_cell(0))
             .child(corner())
             .into_any_element();
@@ -326,7 +421,12 @@ fn bottom_row(
         .flex_none()
         .w(left_grid)
         .h_full()
-        .child(div().flex_none().w(text_left[1]))
+        .child(gutter_cell(
+            text_left[1],
+            Pixels::ZERO,
+            gutter.widths[1],
+            "left",
+        ))
         .child(horizontal_cell(1))
         .child(corner());
     let divider = div().flex_none().w(gap).h_full();
@@ -335,7 +435,12 @@ fn bottom_row(
         .flex_1()
         .min_w_0()
         .h_full()
-        .child(div().flex_none().w(text_left[2]))
+        .child(gutter_cell(
+            text_left[2],
+            Pixels::ZERO,
+            gutter.widths[2],
+            "right",
+        ))
         .child(horizontal_cell(2))
         .child(corner());
     div()
@@ -368,6 +473,7 @@ pub(super) struct Chrome<'a> {
     pub(super) track: Pixels,
     pub(super) geometry: Geometry,
     pub(super) text_left: [Pixels; 3],
+    pub(super) gutter: GutterStrip,
 }
 
 pub(super) fn frame(chrome: Chrome<'_>) -> (AnyElement, Option<AnyElement>) {
@@ -388,6 +494,7 @@ pub(super) fn frame(chrome: Chrome<'_>) -> (AnyElement, Option<AnyElement>) {
         chrome.track,
         chrome.geometry,
         chrome.text_left,
+        chrome.gutter,
     );
     let body = div()
         .size_full()

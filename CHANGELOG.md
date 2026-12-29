@@ -4,6 +4,13 @@ What changes for an app built on Ely, newest first. An entry names the crates it
 
 ## Unreleased
 
+- `ely-core`: a menu's group heading aligns with its item labels, reserving the same leading icon slot and gap, without changing the heading's height.
+- `ely-core`: ellipsis and `fit_*` cuts choose grapheme clusters rather than scalar characters, so a combining mark or emoji sequence is never split by `…`.
+- `ely-git`: `DiffViewer::gutter_strip(true)` paints full-height gutter backdrops aligned to each pane's gutter and fills the matching gutter cells through the bottom horizontal-scrollbar row in unified and split layouts; `gutter_strip(false)` draws as before.
+- `ely-git`: `CommitGraph` paints one commit row's graph lanes with `new(row, span)` and optional `width` and `height`; `CommitList` draws its rows through it.
+- `ely-editor`: `CodeEditor::gutter_strip(true)` paints a full-height sunken backdrop behind the gutter and any custom gutter column, aligned with their widths; off draws as before.
+- `ely-editor`: `CodeEditor::code_inset(window, cx)` returns the distance from the editor's left edge to the code column, including the gutter, a leading custom gutter column and its inset; default rendering is unchanged.
+- `ely-editor`: wrapped rows measure and cache the inherited window font (style, features, fallbacks) and note font styles, so italic or bold parents and inlay-to-ghost font swaps wrap as drawn; selection, center and keyboard reveals wait for the next frame's current wrap starts, and IME bounds compute current wrapped rows before a draw.
 - `ely-desktop`: patches `zbus` 5.19.0 via `vendor/zbus` in `[patch.crates-io]` so unknown D-Bus header field codes and flags are ignored while the message is delivered and the connection stays open on Linux (RUSTSEC-2026-0724). Because Cargo patches do not reach dependents, an app on Ely must add the same `zbus` `[patch.crates-io]` entry (see "Use" in the README).
 - `ely-editor`: `CodeEditor::can_redo()` returns whether undone edits can be redone (`bool`), pairing with `CodeEditor::can_undo()`; no other behavior changes.
 - `ely-core`: `forms::Combobox` highlights the best match on query or option changes (case-insensitive exact label/value, " · " note segment, or first enabled; empty query: selected or first enabled). Arrow-key moves stick to that item (value+label, else value) until input changes, close, or the item is removed or disabled. Previously it kept row index, so Enter could pick another item.
