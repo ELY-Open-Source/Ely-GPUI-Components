@@ -12,6 +12,7 @@ mod commit;
 mod display;
 mod find;
 mod folds;
+mod graph;
 mod gutter;
 mod gutter_strip;
 mod no_newline;
