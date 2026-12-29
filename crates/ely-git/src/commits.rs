@@ -1,16 +1,16 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Bounds, ElementId, Hsla, InteractiveElement, IntoElement, ParentElement,
-    PathBuilder, Pixels, RenderOnce, Role, SharedString, StatefulInteractiveElement, Styled,
-    Window, canvas, div, point, prelude::*, size, uniform_list,
+    App, ElementId, InteractiveElement, IntoElement, ParentElement, RenderOnce, Role, SharedString,
+    StatefulInteractiveElement, Styled, Window, div, prelude::*, uniform_list,
 };
 
-use super::graph::{GraphRow, Half};
+use super::graph::GraphRow;
 use crate::{
+    CommitGraph,
     data_display::{Avatar, Tag, Tone},
     primitives::FocusRing,
-    theme::{ActiveTheme, AvatarSize, ControlSize, IconSize, Radius, TextSize},
+    theme::{ActiveTheme, AvatarSize, ControlSize, Radius, TextSize},
     typography::SelectableText,
 };
 
@@ -256,61 +256,6 @@ impl CommitList {
 /// Rows from the end that ask for more.
 const NEAR_END: usize = 20;
 
-/// Paints one row's lanes, `span` wide so rows line up.
-fn lanes_cell(
-    row: GraphRow,
-    span: usize,
-    lane: Pixels,
-    height: Pixels,
-    stroke: Pixels,
-    palette: [Hsla; 8],
-) -> AnyElement {
-    let width = lane * span as f32;
-    canvas(
-        |_, _, _| {},
-        move |bounds: Bounds<Pixels>, _, window, _| {
-            let lane = bounds.size.width / span.max(1) as f32;
-            let x = |at: usize| bounds.origin.x + lane * (at as f32 + 0.5);
-            let (top, middle, bottom) = (
-                bounds.origin.y,
-                bounds.origin.y + height / 2.0,
-                bounds.origin.y + height,
-            );
-            for piece in &row.strokes {
-                let (from, to) = match piece.half {
-                    Half::Top => (point(x(piece.from), top), point(x(piece.to), middle)),
-                    Half::Bottom => (point(x(piece.from), middle), point(x(piece.to), bottom)),
-                    Half::Through => (point(x(piece.from), top), point(x(piece.to), bottom)),
-                };
-                let color = palette[piece.from.max(piece.to) % palette.len()];
-                let mut path = PathBuilder::stroke(stroke);
-                path.move_to(from);
-                path.line_to(to);
-                match path.build() {
-                    Ok(path) => window.paint_path(path, color),
-                    Err(_) => {
-                        crate::error!("commit graph: a stroke failed to build")
-                    }
-                }
-            }
-            let dot = lane * 0.45;
-            let center = point(x(row.lane), middle);
-            window.paint_quad(
-                gpui::fill(
-                    Bounds::new(center - point(dot / 2.0, dot / 2.0), size(dot, dot)),
-                    palette[row.lane % palette.len()],
-                )
-                .corner_radii(dot / 2.0),
-            );
-        },
-    )
-    .flex_none()
-    .w(width)
-    .max_w(gpui::relative(0.25))
-    .h(height)
-    .into_any_element()
-}
-
 impl RenderOnce for CommitList {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
         if let Some(graph) = &self.graph
@@ -338,16 +283,10 @@ impl RenderOnce for CommitList {
             on_end,
         } = self;
         let count = commits.len();
-        uniform_list((id.clone(), "rows"), count, move |range, window, cx| {
+        uniform_list((id.clone(), "rows"), count, move |range, _, cx| {
             if let Some(on_end) = on_end.clone().filter(|_| range.end + NEAR_END >= count) {
                 cx.defer(move |cx| on_end(cx));
             }
-            let theme = cx.theme();
-            let rem = window.rem_size();
-            let height = theme.control_height(ControlSize::Lg).to_pixels(rem);
-            let lane = theme.icon_size(IconSize::Md).to_pixels(rem);
-            let stroke = theme.chart().hairline * 1.5;
-            let palette = theme.colors.chart;
             range
                 .map(|ix| {
                     let commit = commits[ix].clone();
@@ -366,9 +305,7 @@ impl RenderOnce for CommitList {
                         .w_full()
                         .flex()
                         .items_center()
-                        .children(
-                            lanes.map(|row| lanes_cell(row, span, lane, height, stroke, palette)),
-                        )
+                        .children(lanes.map(|row| CommitGraph::new(row, span)))
                         .child(item)
                 })
                 .collect()
