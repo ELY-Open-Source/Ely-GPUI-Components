@@ -25,9 +25,9 @@ impl CodeEditor {
                 {
                     return next;
                 }
-                let mut next = moved(&self.buffer, *selection, motion, extend);
+                let mut next = moved(&self.buffer, *selection, motion, extend, self.options.tab);
                 while vertical && hide[self.buffer.line_of(next.head)] {
-                    let again = moved(&self.buffer, next, motion, extend);
+                    let again = moved(&self.buffer, next, motion, extend, self.options.tab);
                     if again.head == next.head {
                         break;
                     }
@@ -53,7 +53,13 @@ impl CodeEditor {
     pub(crate) fn add_cursor(&mut self, below: bool, cx: &mut Context<Self>) {
         let primary = self.primary();
         let motion = if below { Motion::Down } else { Motion::Up };
-        let next = moved(&self.buffer, Selection::caret(primary.head), motion, false);
+        let next = moved(
+            &self.buffer,
+            Selection::caret(primary.head),
+            motion,
+            false,
+            self.options.tab,
+        );
         if next.head == primary.head {
             return;
         }

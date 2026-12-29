@@ -1,8 +1,12 @@
 use std::{collections::BTreeSet, ops::Range};
 
 use gpui::{HighlightStyle, SharedString};
+use unicode_segmentation::UnicodeSegmentation;
 
-use super::{buffer::Buffer, state::Marks};
+use super::{
+    buffer::{Buffer, grapheme_width},
+    state::Marks,
+};
 
 /// Rows an inline chat takes below its line.
 pub(crate) const CHAT_ROWS: usize = 3;
@@ -176,17 +180,19 @@ impl Shown {
         let mut text = String::with_capacity(self.text.len());
         let mut byte_map = Vec::new();
         let mut column = 0;
-        for (original, (at, ch)) in self.text.char_indices().enumerate() {
-            if ch == '\t' {
-                let spaces = size - column % size;
+        let mut char_index = 0;
+        for (at, grapheme) in self.text.grapheme_indices(true) {
+            if grapheme == "\t" {
+                let spaces = grapheme_width(grapheme, column, size);
                 text.extend(std::iter::repeat_n(' ', spaces));
-                self.tabs.push((original, spaces - 1));
+                self.tabs.push((char_index, spaces - 1));
                 byte_map.push((at, spaces - 1));
                 column += spaces;
             } else {
-                text.push(ch);
-                column += 1;
+                text.push_str(grapheme);
+                column += grapheme_width(grapheme, column, size);
             }
+            char_index += grapheme.chars().count();
         }
         let byte = |at: usize| {
             at + byte_map
@@ -366,6 +372,12 @@ mod tests {
             Some(blue),
             "the later span wins where both lie"
         );
+    }
+
+    #[test]
+    fn tabs_follow_wide_and_combining_grapheme_columns() {
+        let shown = Shown::new("e\u{301}\t😄\tb", Vec::new(), Vec::new()).with_tabs(4);
+        assert_eq!(shown.text.as_ref(), "e\u{301}   😄  b");
     }
 
     #[test]

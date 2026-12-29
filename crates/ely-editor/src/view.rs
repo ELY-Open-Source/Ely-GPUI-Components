@@ -1,5 +1,7 @@
 use std::{collections::HashMap, mem, ops::Range};
 
+use unicode_width::UnicodeWidthStr;
+
 use gpui::{
     AnyElement, App, Bounds, Context, ElementInputHandler, FontWeight, InteractiveElement,
     IntoElement, ListHorizontalSizingBehavior, MouseButton, MouseDownEvent, MouseMoveEvent,
@@ -56,6 +58,19 @@ const LEADING: f32 = 1.6;
 const STICKY: usize = 3;
 /// Columns the minimap spans, in code characters.
 const MINIMAP: f32 = 12.0;
+
+/// The column spans of a row's colored tokens, in visual columns.
+pub(crate) fn minimap_spans(shown: &Shown) -> Vec<(usize, usize, gpui::Hsla)> {
+    shown
+        .styles
+        .iter()
+        .filter_map(|(range, style)| {
+            let start = UnicodeWidthStr::width(&shown.text[..range.start]);
+            let len = UnicodeWidthStr::width(&shown.text[range.clone()]);
+            style.color.map(|color| (start, len, color))
+        })
+        .collect()
+}
 
 impl CodeEditor {
     /// The text the primary selection or its word gives, for highlighting where else it appears.
@@ -177,15 +192,7 @@ impl CodeEditor {
                     let text = self.buffer.line(*at);
                     let shown = Shown::new(text, Vec::new(), self.line_colors(text, cx))
                         .with_tabs(self.options.tab);
-                    shown
-                        .styles
-                        .iter()
-                        .filter_map(|(range, style)| {
-                            let start = shown.text[..range.start].chars().count();
-                            let len = shown.text[range.clone()].chars().count();
-                            style.color.map(|color| (start, len, color))
-                        })
-                        .collect()
+                    minimap_spans(&shown)
                 }
                 _ => Vec::new(),
             })
