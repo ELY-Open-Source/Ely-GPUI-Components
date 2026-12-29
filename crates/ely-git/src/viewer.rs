@@ -843,6 +843,19 @@ impl RenderOnce for DiffViewer {
         .absolute()
         .inset_0()
         .into_any_element();
+        let gutter = chrome::GutterStrip::new(
+            gutter_strip,
+            track,
+            hairline,
+            gap,
+            [
+                gutter_geometry.unified_width(unified_blame_width),
+                gutter_geometry.split_width(old_blame_width),
+                gutter_geometry.split_width(new_blame_width),
+            ],
+            colors.sunken,
+        );
+        let gutter_backdrop = chrome::gutter_backdrop(geometry, track, gutter);
         let (body, scrollbars) = chrome::frame(chrome::Chrome {
             id: &self.id,
             content: selection::surface(
@@ -859,6 +872,7 @@ impl RenderOnce for DiffViewer {
             track,
             geometry,
             text_left: scroll_layout.text_left,
+            gutter,
         });
         let horizontal_wheel = chrome::wheel_handler(horizontal, geometry, split_bounds.clone());
         let drag_bounds = split_bounds;
@@ -916,6 +930,7 @@ impl RenderOnce for DiffViewer {
                     .font_family(family)
                     .text_size(font_size)
                     .when_some(font_weight, |view, weight| view.font_weight(weight))
+                    .child(gutter_backdrop)
                     .child(body)
                     .child(area_canvas)
                     .when_some(line_left, |view, left| {
