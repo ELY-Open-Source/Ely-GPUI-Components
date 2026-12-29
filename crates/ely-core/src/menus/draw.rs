@@ -66,6 +66,7 @@ fn row(item: &MenuItem, ix: usize, current: bool, cx: &App) -> Stateful<Div> {
         )
         .child(
             div()
+                .debug_selector(|| format!("menu-label-{}", item.label))
                 .flex_1()
                 .min_w_0()
                 .overflow_hidden()
@@ -179,13 +180,28 @@ pub(super) fn panel(
         .map(|(ix, entry)| match entry {
             Entry::Separator => div().h_px().my_1().bg(colors.border).into_any_element(),
             Entry::Heading(title) => div()
+                .flex()
+                .items_center()
+                .gap_2()
                 .px_2()
                 .pt_1p5()
                 .pb_1()
                 .text_size(theme.text_size(TextSize::Xs))
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(colors.fg_subtle)
-                .child(title.clone())
+                .child(
+                    div()
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .justify_center()
+                        .size(theme.icon_size(IconSize::Sm)),
+                )
+                .child(
+                    div()
+                        .debug_selector(|| format!("menu-heading-{title}"))
+                        .child(title.clone()),
+                )
                 .into_any_element(),
             Entry::Buttons(buttons) => div()
                 .flex()
