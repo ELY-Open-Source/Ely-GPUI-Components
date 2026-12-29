@@ -6,7 +6,7 @@ use super::{
     anchors,
     buffer::Buffer,
     cursor::{Motion, Selection, merged, replace_each},
-    state::CodeEditor,
+    state::{CodeEditor, PendingReveal},
 };
 
 /// Pairs typing an opener closes at once.
@@ -469,12 +469,18 @@ impl CodeEditor {
         self.set_selections(chosen, cx);
         let range = self.primary().range();
         // A range shows by its last character's glyph, which a wrap or a note can set apart from its caret.
-        let row = match range.is_empty() {
-            true => self.row_of(range.end, cx),
-            false => self.glyph_row(self.buffer.previous(range.end), cx),
+        let (offset, glyph) = match range.is_empty() {
+            true => (range.end, false),
+            false => (self.buffer.previous(range.end), true),
         };
-        self.scroll.scroll_to_item(row, ScrollStrategy::Center);
+        self.pending_reveal.set(Some(PendingReveal {
+            offset,
+            glyph,
+            strategy: ScrollStrategy::Center,
+            strict: false,
+        }));
         self.reveal_x = true;
+        cx.notify();
     }
 
     /// Replaces ranges of the text at once, as one undo step; read-only text refuses.

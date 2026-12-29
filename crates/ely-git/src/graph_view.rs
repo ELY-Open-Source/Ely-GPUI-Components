@@ -1,6 +1,6 @@
 use gpui::{
     App, Bounds, InteractiveElement, IntoElement, ParentElement, PathBuilder, Pixels, RenderOnce,
-    Styled, Window, canvas, div, point, size,
+    Styled, Window, canvas, div, point, prelude::FluentBuilder as _, size,
 };
 
 use crate::{
@@ -23,6 +23,7 @@ pub struct CommitGraph {
     span: usize,
     width: Option<Pixels>,
     height: Option<Pixels>,
+    capped: bool,
 }
 
 impl CommitGraph {
@@ -33,6 +34,7 @@ impl CommitGraph {
             span,
             width: None,
             height: None,
+            capped: false,
         }
     }
 
@@ -45,6 +47,12 @@ impl CommitGraph {
     /// Sets the row height; defaults to a large control's height.
     pub fn height(mut self, height: Pixels) -> Self {
         self.height = Some(height);
+        self
+    }
+
+    /// Keeps it to a quarter of the row it shares with a commit's text.
+    pub(crate) fn capped(mut self) -> Self {
+        self.capped = true;
         self
     }
 }
@@ -60,6 +68,7 @@ impl RenderOnce for CommitGraph {
             span,
             width,
             height,
+            capped,
         } = self;
         let width =
             width.unwrap_or_else(|| theme.icon_size(IconSize::Md).to_pixels(rem) * span as f32);
@@ -68,7 +77,7 @@ impl RenderOnce for CommitGraph {
             .debug_selector(|| "commit-graph".into())
             .flex_none()
             .w(width)
-            .max_w(gpui::relative(0.25))
+            .when(capped, |row| row.max_w(gpui::relative(0.25)))
             .h(height)
             .child(
                 canvas(

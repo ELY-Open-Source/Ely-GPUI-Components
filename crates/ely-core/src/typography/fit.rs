@@ -76,6 +76,17 @@ fn fit_middle(text: &str, width: Pixels, window: &mut Window) -> String {
     elide(text, low)
 }
 
+/// `kept` and an ellipsis, less the spaces and stops before it, each a whole grapheme.
+fn front(kept: &[&str]) -> String {
+    let stop = |ch: char| ch.is_whitespace() || matches!(ch, '.' | ',' | ';' | ':');
+    let end = (kept.iter())
+        .rposition(|grapheme| !grapheme.chars().all(stop))
+        .map_or(0, |last| last + 1);
+    let mut out = kept[..end].concat();
+    out.push('…');
+    out
+}
+
 /// Longest front that fits `width` with an ellipsis after it.
 fn fit_end(text: &str, width: Pixels, window: &mut Window) -> String {
     if width_of(text, window) <= width {
@@ -85,24 +96,16 @@ fn fit_end(text: &str, width: Pixels, window: &mut Window) -> String {
         return String::new();
     }
     let graphemes: Vec<&str> = text.graphemes(true).collect();
-    let cut = |kept: usize| {
-        let front = graphemes[..kept].concat();
-        let mut out: String = front
-            .trim_end_matches(|ch: char| ch.is_whitespace() || matches!(ch, '.' | ',' | ';' | ':'))
-            .into();
-        out.push('…');
-        out
-    };
     let (mut low, mut high) = (0, graphemes.len());
     while low < high {
         let mid = (low + high).div_ceil(2);
-        if width_of(&cut(mid), window) <= width {
+        if width_of(&front(&graphemes[..mid]), window) <= width {
             low = mid;
         } else {
             high = mid - 1;
         }
     }
-    cut(low)
+    front(&graphemes[..low])
 }
 
 /// Where a line starts in a box with `free` width to spare.
@@ -277,8 +280,9 @@ impl RenderOnce for EllipsisTooltip {
 #[cfg(test)]
 mod tests {
     use gpui::{TextAlign, px};
+    use unicode_segmentation::UnicodeSegmentation;
 
-    use super::{elide, offset};
+    use super::{elide, front, offset};
 
     #[test]
     fn a_line_starts_by_its_alignment() {
@@ -290,6 +294,18 @@ mod tests {
             px(0.),
             "a cut line fills its box"
         );
+    }
+
+    #[test]
+    fn a_front_drops_whole_graphemes_before_the_ellipsis() {
+        let graphemes: Vec<&str> = "x\u{0600}.,  yyyy".graphemes(true).collect();
+        assert_eq!(
+            graphemes[1], "\u{0600}.",
+            "the stop joins the sign before it"
+        );
+        assert_eq!(front(&graphemes[..2]), "x\u{0600}.…");
+        assert_eq!(front(&graphemes[..5]), "x\u{0600}.…");
+        assert_eq!(front(&[".", " "]), "…");
     }
 
     #[test]

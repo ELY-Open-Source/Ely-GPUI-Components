@@ -3,8 +3,8 @@
 use std::iter;
 
 use gpui::{
-    Bounds, Entity, EntityInputHandler, Modifiers, MouseButton, Pixels, ScrollStrategy,
-    TestAppContext, VisualTestContext, point, px,
+    Bounds, Context, Entity, EntityInputHandler, Modifiers, MouseButton, Pixels, ScrollStrategy,
+    TestAppContext, VisualTestContext, Window, point, px,
 };
 
 use super::{
@@ -379,6 +379,88 @@ fn a_match_after_a_note_reveals_the_row_its_glyph_draws_on(cx: &mut TestAppConte
 }
 
 #[gpui::test]
+fn a_match_in_new_text_reveals_its_wrapped_row_before_a_draw(cx: &mut TestAppContext) {
+    let (editor, cx) = wrapped("short", cx);
+    let above = "x\n".repeat(200);
+    let line = format!("{}needle", "word ".repeat(400));
+    let text = format!("{above}{line}");
+    let at = text.find("needle").expect("needle");
+    editor.update(cx, |editor, cx| {
+        editor.set_text(text.clone(), cx);
+        editor.select(iter::once(at..text.len()), cx);
+    });
+    cx.run_until_parked();
+    let row = editor.update(cx, |editor, cx| editor.primary_row(cx));
+    let selector: &'static str = Box::leak(format!("editor-text-{row}").into_boxed_str());
+    assert!(
+        cx.debug_bounds(selector).is_some(),
+        "the match's wrapped row {row} is drawn"
+    );
+}
+
+#[gpui::test]
+fn the_imes_bounds_follow_new_wrapped_rows_before_a_draw(cx: &mut TestAppContext) {
+    let (editor, cx) = wrapped("short", cx);
+    let line = format!("{}end", "word ".repeat(400));
+    let end = line.encode_utf16().count();
+    let bounds = editor.update_in(cx, |editor, window, cx| {
+        editor.set_text(line.clone(), cx);
+        editor
+            .bounds_for_range(end..end, Bounds::default(), window, cx)
+            .expect("the end caret has bounds")
+    });
+    let top = editor.read_with(cx, |editor, _| editor.metrics.top);
+    let line_height = editor.read_with(cx, |editor, _| editor.metrics.line);
+    assert!(
+        bounds.origin.y >= top + line_height,
+        "the wrapped end sits below the first row: {bounds:?} top {top:?}"
+    );
+}
+
+#[gpui::test]
+fn the_imes_bounds_include_typewriter_room_rows_for_wrapped_lines(cx: &mut TestAppContext) {
+    let (editor, cx) = wrapped("short", cx);
+    editor.update(cx, |editor, cx| editor.set_typewriter(true, cx));
+    cx.run_until_parked();
+    let pad = editor.read_with(cx, |editor, _| editor.pad);
+    assert!(pad > 0, "typewriter puts room rows at each end");
+    let line = format!("{}end", "word ".repeat(400));
+    editor.update(cx, |editor, cx| editor.set_text(line.clone(), cx));
+    cx.run_until_parked();
+    let end = line.encode_utf16().count();
+    let bounds = editor.update_in(cx, |editor, window, cx| {
+        editor.bounds_for_range(end..end, Bounds::default(), window, cx)
+    });
+    let bounds = bounds.expect("the end caret has bounds");
+    let (row, y) = editor.read_with(cx, |editor, _| {
+        let column = line.len();
+        let row = editor
+            .frame
+            .rows
+            .iter()
+            .rposition(|row| match *row {
+                Row::Line(0) => true,
+                Row::Wrap(0, start) => start <= column,
+                _ => false,
+            })
+            .expect("the end row is drawn");
+        let scrolled = -editor.scroll_handle().offset().y;
+        (
+            row,
+            editor.metrics.top + editor.metrics.line * row as f32 - scrolled,
+        )
+    });
+    assert!(
+        row > pad,
+        "the wrapped end sits past the padded first row: {row} pad {pad}"
+    );
+    assert!(
+        near(bounds.origin.y, y),
+        "IME bounds account for room rows: {bounds:?} expected y {y:?} row {row}"
+    );
+}
+
+#[gpui::test]
 fn a_match_ending_at_a_wrap_scrolls_its_own_row_into_view(cx: &mut TestAppContext) {
     let above = "x
 "
@@ -413,4 +495,112 @@ x"
     });
     cx.run_until_parked();
     assert!(drawn(row - 1, cx), "the match's own row shows");
+}
+
+#[gpui::test]
+fn a_pending_reveal_does_not_outlive_its_text(cx: &mut TestAppContext) {
+    let (editor, cx) = wrapped("ab", cx);
+    editor.update(cx, |editor, cx| {
+        editor.center_on(1, cx);
+        editor.set_text("中", cx);
+    });
+    cx.run_until_parked();
+    editor.update(cx, |editor, cx| {
+        editor.edit([(0..3, "ab".to_string())], cx);
+        editor.center_on(1, cx);
+        editor.undo(cx);
+        assert_eq!(editor.text(), "中");
+    });
+    cx.run_until_parked();
+}
+
+#[gpui::test]
+fn a_reveal_before_the_first_draw_waits_for_the_wrapped_rows(cx: &mut TestAppContext) {
+    cx.update(crate::theme::Theme::init);
+    let text = vec!["word ".repeat(120); 30].join("\n");
+    let end = text.len();
+    let (editor, cx) = cx.add_window_view(|window, cx| {
+        let mut editor = CodeEditor::new(text, window, cx);
+        editor.set_soft_wrap(true, cx);
+        editor.center_on(end, cx);
+        editor
+    });
+    cx.run_until_parked();
+    // The first frame finds the width; the next wraps to it.
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    editor.read_with(cx, |editor, cx| {
+        let row = editor.row_of(end, cx);
+        let scrolled = -editor.scroll_handle().offset().y;
+        let y = editor.metrics.line * row as f32 - scrolled;
+        assert!(row > 40, "the text fills more than a view: row {row}");
+        assert!(
+            y >= Pixels::ZERO && y < editor.metrics.height,
+            "the end's row shows: {y:?} of {:?}",
+            editor.metrics.height
+        );
+        assert!(editor.pending_reveal.get().is_none(), "revealed once");
+    });
+}
+
+#[gpui::test]
+fn the_imes_bounds_take_the_gutter_the_next_frame_draws(cx: &mut TestAppContext) {
+    for wrap in [true, false] {
+        let (editor, cx) = editor("word ".repeat(40).as_str(), cx);
+        editor.update(cx, |editor, cx| editor.set_soft_wrap(wrap, cx));
+        cx.run_until_parked();
+        let start = |editor: &mut CodeEditor, window: &mut Window, cx: &mut Context<CodeEditor>| {
+            (editor.bounds_for_range(0..0, Bounds::default(), window, cx))
+                .expect("the first caret has bounds")
+                .origin
+                .x
+        };
+        // One update: no frame draws between the new size and the question.
+        let (drawn, before) = editor.update_in(cx, |editor, window, cx| {
+            let drawn = start(editor, window, cx);
+            editor.set_scale(2.0, cx);
+            (drawn, start(editor, window, cx))
+        });
+        cx.run_until_parked();
+        let after = editor.update_in(cx, start);
+        assert!(
+            before > drawn,
+            "a larger gutter moves the code, wrap {wrap}"
+        );
+        assert!(
+            near(before, after),
+            "as the next frame draws it, wrap {wrap}"
+        );
+    }
+}
+
+#[gpui::test]
+fn the_last_scroll_asked_for_wins(cx: &mut TestAppContext) {
+    let text = "x\n".repeat(200);
+    let (editor, cx) = editor(&text, cx);
+    let end = text.len();
+    cx.run_until_parked();
+    let top = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+        editor.read_with(cx, |editor, _| editor.scroll_handle().offset().y)
+    };
+    editor.update(cx, |editor, cx| editor.center_on(end, cx));
+    assert!(top(cx) < Pixels::ZERO, "the end shows");
+    editor.update(cx, |editor, cx| {
+        editor.center_on(end, cx);
+        editor.scroll_line_to_top(0);
+        cx.notify();
+    });
+    assert_eq!(
+        top(cx),
+        Pixels::ZERO,
+        "the line asked for last heads the view"
+    );
+    editor.update(cx, |editor, cx| {
+        editor.scroll_line_to_top(0);
+        editor.center_on(end, cx);
+    });
+    assert!(top(cx) < Pixels::ZERO, "the end asked for last shows");
 }

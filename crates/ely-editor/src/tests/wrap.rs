@@ -1,6 +1,10 @@
 //! Soft wrap: a long line goes on in further rows, each within the view's width.
 
-use gpui::{Entity, Pixels, TestAppContext, VisualTestContext, px};
+use gpui::{
+    AppContext as _, Context, Entity, Font, FontFallbacks, FontFeatures, FontStyle, FontWeight,
+    IntoElement, ParentElement as _, Pixels, Render, Styled as _, TestAppContext,
+    VisualTestContext, Window, px,
+};
 
 use super::{
     super::{
@@ -10,7 +14,23 @@ use super::{
     },
     editor,
 };
-use crate::theme::ActiveTheme;
+use crate::{
+    decor::{GhostText, InlayHint},
+    theme::{ActiveTheme, Theme},
+};
+
+struct InheritedFontHost {
+    editor: Entity<CodeEditor>,
+    font: Font,
+}
+
+impl Render for InheritedFontHost {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        gpui::div()
+            .font(self.font.clone())
+            .child(self.editor.clone())
+    }
+}
 
 /// The shown columns each row of line 0 spans, from its start to the line's end.
 fn edges(editor: &Entity<CodeEditor>, cx: &mut VisualTestContext) -> Vec<usize> {
@@ -170,6 +190,122 @@ fn breaks_follow_the_layout_not_one_width_per_character() {
         [1],
         "a glyph wider than the row keeps a row"
     );
+}
+
+#[gpui::test]
+fn wrapped_layout_uses_the_inherited_font_style(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    let (host, cx) = cx.add_window_view(|window, cx| InheritedFontHost {
+        editor: cx.new(|cx| CodeEditor::new("word ".repeat(100), window, cx)),
+        font: gpui::font("monospace").italic(),
+    });
+    let editor = host.read_with(cx, |host, _| host.editor.clone());
+    editor.update(cx, |editor, cx| editor.set_soft_wrap(true, cx));
+    cx.run_until_parked();
+    assert_eq!(
+        editor.read_with(cx, |editor, _| editor.frame.wrap_key.2.style),
+        FontStyle::Italic,
+        "wrapped rows measure the inherited italic font they paint with"
+    );
+}
+
+#[gpui::test]
+fn wrapped_layout_uses_inherited_weight_features_and_fallbacks(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    let features = FontFeatures::disable_ligatures();
+    let fallbacks = FontFallbacks::from_fonts(vec!["Fallback Sans".into()]);
+    let mut inherited = gpui::font("monospace").bold();
+    inherited.features = features.clone();
+    inherited.fallbacks = Some(fallbacks.clone());
+    let (host, cx) = cx.add_window_view(move |window, cx| InheritedFontHost {
+        editor: cx.new(|cx| CodeEditor::new("word ".repeat(100), window, cx)),
+        font: inherited,
+    });
+    let editor = host.read_with(cx, |host, _| host.editor.clone());
+    editor.update(cx, |editor, cx| editor.set_soft_wrap(true, cx));
+    cx.run_until_parked();
+    let font = editor.read_with(cx, |editor, _| editor.frame.wrap_key.2.clone());
+    assert_eq!(
+        font.weight,
+        FontWeight::BOLD,
+        "wrapped rows keep an inherited bold weight when none is configured"
+    );
+    assert_eq!(
+        font.features, features,
+        "inherited font features reach the wrap layout"
+    );
+    assert_eq!(
+        font.fallbacks,
+        Some(fallbacks),
+        "inherited fallbacks reach the wrap layout"
+    );
+}
+
+#[gpui::test]
+fn a_note_font_change_wraps_its_row_afresh(cx: &mut TestAppContext) {
+    let (editor, cx) = editor(&"word ".repeat(100), cx);
+    editor.update(cx, |editor, cx| {
+        editor.set_inlay_hints(
+            vec![InlayHint {
+                offset: 2,
+                text: "note".into(),
+            }],
+            cx,
+        );
+        editor.set_soft_wrap(true, cx);
+    });
+    cx.run_until_parked();
+    let hint = editor.read_with(cx, |editor, _| editor.frame.wrapped[&0].0.clone());
+    editor.update(cx, |editor, cx| {
+        editor.set_inlay_hints(Vec::new(), cx);
+        editor.set_ghost_text(
+            Some(GhostText {
+                offset: 2,
+                text: "note".into(),
+            }),
+            cx,
+        );
+    });
+    cx.run_until_parked();
+    let ghost = editor.read_with(cx, |editor, _| editor.frame.wrapped[&0].0.clone());
+    assert_ne!(
+        hint, ghost,
+        "the same words in a different note font invalidate the wrap cache"
+    );
+    assert!(
+        ghost
+            .fonts
+            .iter()
+            .any(|(.., style)| *style == Some(FontStyle::Italic)),
+        "the ghost note's italic style is part of the cache key"
+    );
+}
+
+#[gpui::test]
+fn current_rows_refresh_when_the_wrap_geometry_changes(cx: &mut TestAppContext) {
+    let (editor, cx) = editor(&"word ".repeat(200), cx);
+    editor.update(cx, |editor, cx| editor.set_soft_wrap(true, cx));
+    cx.run_until_parked();
+    let starts = |rows: &[Row]| -> Vec<usize> {
+        rows.iter()
+            .filter_map(|row| match row {
+                Row::Wrap(0, start) => Some(*start),
+                _ => None,
+            })
+            .collect()
+    };
+    let before = editor.read_with(cx, |editor, _| starts(&editor.frame.rows));
+    assert!(!before.is_empty(), "the long line wraps");
+    let rows = editor.update_in(cx, |editor, window, cx| {
+        editor.set_scale(2.0, cx);
+        editor.current_rows(window, cx)
+    });
+    let after = starts(&rows);
+    assert_ne!(
+        after, before,
+        "current rows recompute when typography changed before a draw"
+    );
+    assert!(after.len() > before.len(), "{after:?} <= {before:?}");
 }
 
 #[gpui::test]

@@ -845,9 +845,7 @@ impl RenderOnce for DiffViewer {
         .into_any_element();
         let gutter = chrome::GutterStrip::new(
             gutter_strip,
-            track,
             hairline,
-            gap,
             [
                 gutter_geometry.unified_width(unified_blame_width),
                 gutter_geometry.split_width(old_blame_width),

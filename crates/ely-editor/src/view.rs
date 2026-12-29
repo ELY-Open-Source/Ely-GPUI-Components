@@ -1,11 +1,11 @@
 use std::{collections::HashMap, mem, ops::Range};
 
 use gpui::{
-    AnyElement, App, Bounds, Context, ElementInputHandler, FontWeight, InteractiveElement,
-    IntoElement, ListHorizontalSizingBehavior, MouseButton, MouseDownEvent, MouseMoveEvent,
-    ParentElement, Pixels, Render, Role, ScrollHandle, ScrollStrategy, SharedString,
-    StatefulInteractiveElement, Styled, StyledText, Window, canvas, div, fill, point, px, size,
-    uniform_list,
+    AnyElement, App, Bounds, Context, ElementInputHandler, Font, FontStyle, FontWeight,
+    HighlightStyle, InteractiveElement, IntoElement, ListHorizontalSizingBehavior, MouseButton,
+    MouseDownEvent, MouseMoveEvent, ParentElement, Pixels, Render, Role, ScrollHandle,
+    ScrollStrategy, SharedString, StatefulInteractiveElement, Styled, StyledText, Window, canvas,
+    div, fill, point, px, size, uniform_list,
 };
 
 use super::{
@@ -44,11 +44,55 @@ pub(crate) struct Frame {
     /// Each wrapped line's shown text and matched pair, and where its further rows start, at `wrap_key`.
     pub wrapped: HashMap<usize, (Laid, Vec<usize>)>,
     /// The wrap width and font `wrapped` was laid out at.
-    pub wrap_key: (Pixels, Pixels, SharedString, FontWeight),
+    pub wrap_key: (Pixels, Pixels, Font),
 }
 
-/// What a line's layout rests on beyond the font: its shown text and the bold matched pair.
-pub(crate) type Laid = (SharedString, Option<(usize, usize)>);
+/// What a line's layout rests on beyond the inherited font: its shown text, matched pair and note fonts.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Laid {
+    pub(crate) text: SharedString,
+    pub(crate) matched: Option<(usize, usize)>,
+    pub(crate) fonts: Vec<(Range<usize>, Option<FontWeight>, Option<FontStyle>)>,
+}
+
+/// The layout inputs rows use now: wrap width, drawn font, text size, advance and row height.
+#[derive(Clone)]
+pub(crate) struct RowLayout {
+    pub(crate) width: Pixels,
+    pub(crate) size: Pixels,
+    pub(crate) advance: Pixels,
+    pub(crate) line: Pixels,
+    /// The custom gutter column's width.
+    pub(crate) column: Pixels,
+    pub(crate) font: Font,
+}
+
+fn shaping_fonts(
+    styles: &[(Range<usize>, HighlightStyle)],
+) -> Vec<(Range<usize>, Option<FontWeight>, Option<FontStyle>)> {
+    styles
+        .iter()
+        .filter_map(|(range, style)| {
+            (style.font_weight.is_some() || style.font_style.is_some()).then_some((
+                range.clone(),
+                style.font_weight,
+                style.font_style,
+            ))
+        })
+        .collect()
+}
+
+/// The code advance for `font` at `pixels`, guessed at 0.6 em when unavailable.
+fn code_advance(window: &Window, font: &Font, pixels: Pixels) -> Pixels {
+    let resolved = window.text_system().resolve_font(font);
+    match window.text_system().advance(resolved, pixels, 'm') {
+        Ok(advance) => advance.width,
+        Err(_) => {
+            crate::error!("code editor: no advance for the code font; columns guessed");
+            pixels * 0.6
+        }
+    }
+}
 
 /// Lines of code a row's height holds, as leading.
 const LEADING: f32 = 1.6;
@@ -58,6 +102,108 @@ const STICKY: usize = 3;
 const MINIMAP: f32 = 12.0;
 
 impl CodeEditor {
+    /// The layout inputs rows use now: wrap width, drawn font, size, advance and row height.
+    pub(crate) fn row_layout(&self, window: &Window, cx: &Context<Self>) -> RowLayout {
+        let pixels = self.code_pixels(window, cx);
+        let font = self.drawn_font(window, cx);
+        let advance = code_advance(window, &font, pixels);
+        let leading = self.options.line_height.unwrap_or(LEADING);
+        let line = (pixels * leading).round().max(cx.theme().hairline());
+        let column = self.code_column(advance, window.rem_size(), window, cx);
+        RowLayout {
+            width: self.wrap_width_for(advance, column),
+            size: pixels,
+            advance,
+            line,
+            column,
+            font,
+        }
+    }
+
+    /// The wrap cache key for one line: its shown text, matched pair and note fonts.
+    pub(crate) fn laid(
+        &self,
+        line: usize,
+        matched: Option<(usize, usize)>,
+        cx: &Context<Self>,
+    ) -> Laid {
+        let shown = Shown::new(self.row_text(line), self.notes(line, cx), Vec::new())
+            .with_tabs(self.options.tab);
+        Laid {
+            text: shown.text,
+            matched,
+            fonts: shaping_fonts(&shown.styles),
+        }
+    }
+
+    /// Where a line's further rows start, reusing `cache` when the line's shaped inputs still match.
+    pub(crate) fn wrap_starts(
+        &self,
+        line: usize,
+        matched: Option<(usize, usize)>,
+        layout: &RowLayout,
+        cache: Option<&HashMap<usize, (Laid, Vec<usize>)>>,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> (Laid, Vec<usize>) {
+        let laid = self.laid(line, matched, cx);
+        if let Some((was, starts)) = cache.and_then(|cache| cache.get(&line))
+            && *was == laid
+        {
+            return (laid, starts.clone());
+        }
+        let shown = Shown::new(
+            self.row_text(line),
+            self.notes(line, cx),
+            self.styles(line, cx),
+        )
+        .with_tabs(self.options.tab);
+        let starts = Measured::new(
+            &shown,
+            layout.font.family.clone(),
+            layout.size,
+            layout.font.weight,
+            layout.advance,
+            window,
+        )
+        .wraps(layout.width);
+        (laid, starts)
+    }
+
+    /// Typewriter room rows at each end for a row height of `line`.
+    pub(crate) fn pad_for(&self, line: Pixels) -> usize {
+        match self.options.typewriter && line > Pixels::ZERO {
+            true => (self.metrics.height / 2.0 / line).ceil() as usize,
+            false => 0,
+        }
+    }
+
+    /// The code font's size at the current window rem and scale.
+    fn code_pixels(&self, window: &Window, cx: &App) -> Pixels {
+        let theme = cx.theme();
+        self.options.font_size.map(px).unwrap_or_else(|| {
+            (theme.text_size(TextSize::Sm) * self.options.scale).to_pixels(window.rem_size())
+        })
+    }
+
+    /// The custom gutter column's current width, or zero when absent or hidden.
+    fn code_column(&self, advance: Pixels, rem_size: Pixels, window: &Window, cx: &App) -> Pixels {
+        match self.column.as_ref() {
+            Some(column) => {
+                let width = column.width(advance, rem_size, window, cx);
+                if width > Pixels::ZERO && f32::from(width).is_finite() {
+                    width
+                } else {
+                    if !f32::from(width).is_finite() {
+                        crate::error!("code editor: gutter column width is not finite; hidden");
+                    }
+                    Pixels::ZERO
+                }
+            }
+            None => Pixels::ZERO,
+        }
+    }
+
     /// The text the primary selection or its word gives, for highlighting where else it appears.
     fn needle(&self) -> Option<String> {
         let primary = self.primary();
@@ -75,6 +221,7 @@ impl CodeEditor {
 
     /// Scrolls so `line` heads the view.
     pub fn scroll_line_to_top(&self, line: usize) {
+        self.pending_reveal.set(None);
         self.scroll
             .scroll_to_item_strict(line + self.pad, ScrollStrategy::Top);
     }
@@ -254,6 +401,7 @@ impl CodeEditor {
 
     /// Scrolls so the row under a minimap point sits in the middle of the view.
     fn jump(&mut self, y: Pixels, cx: &mut Context<Self>) {
+        self.pending_reveal.set(None);
         let bounds = self.frame.minimap;
         let rows = self.frame.rows.len().max(1) as f32;
         let tall = (self.frame.line * 0.15).min(bounds.size.height / rows);
@@ -323,46 +471,31 @@ impl CodeEditor {
 
     /// From the editor's left edge to the code column: the gutter, any leading gutter column and the inset.
     pub fn code_inset(&self, window: &Window, cx: &App) -> Pixels {
-        let theme = cx.theme();
-        let pixels = self.options.font_size.map(px).unwrap_or_else(|| {
-            (theme.text_size(TextSize::Sm) * self.options.scale).to_pixels(window.rem_size())
-        });
-        let mono = self.code_font(cx);
-        let resolved = window.text_system().resolve_font(&mono);
-        let advance = match window.text_system().advance(resolved, pixels, 'm') {
-            Ok(advance) => advance.width,
-            Err(_) => {
-                crate::error!("code editor: no advance for the code font; columns guessed");
-                pixels * 0.6
-            }
-        };
-        let rem_size = window.rem_size();
-        let column = match self.column.as_ref() {
-            Some(column) => {
-                let width = column.width(advance, rem_size, window, cx);
-                if width > Pixels::ZERO && f32::from(width).is_finite() {
-                    width
-                } else {
-                    if !f32::from(width).is_finite() {
-                        crate::error!("code editor: gutter column width is not finite; hidden");
-                    }
-                    Pixels::ZERO
-                }
-            }
-            None => Pixels::ZERO,
-        };
+        let font = self.drawn_font(window, cx);
+        let advance = code_advance(window, &font, self.code_pixels(window, cx));
+        let column = self.code_column(advance, window.rem_size(), window, cx);
+        self.code_start(advance, column)
+    }
+
+    /// Where the code starts beside a gutter and a custom column measured at `advance`.
+    pub(crate) fn code_start(&self, advance: Pixels, column: Pixels) -> Pixels {
+        let [gutter, column, inset] = self.before_code(advance, column);
+        gutter + column + inset
+    }
+
+    /// The gutter, the custom column with its room, and the code's inset, at `advance`.
+    fn before_code(&self, advance: Pixels, column: Pixels) -> [Pixels; 3] {
         let column_total = if column <= Pixels::ZERO {
             Pixels::ZERO
         } else {
             column + advance * 2.0 + Pixels::from(1.0_f32)
         };
-        let gutter = advance * self.gutter_columns() as f32;
         let inset = if self.options.gutter_strip {
             Pixels::ZERO
         } else {
             advance
         };
-        gutter + column_total + inset
+        [advance * self.gutter_columns() as f32, column_total, inset]
     }
 
     /// The custom gutter column's width with its inset and divider.
@@ -375,13 +508,15 @@ impl CodeEditor {
     }
 
     /// Where wrapped text stops: the rows' width less the gutter, the text's inset and a caret's room.
+    #[cfg(test)]
     pub(crate) fn wrap_width(&self, advance: Pixels) -> Pixels {
-        let inset = if self.options.gutter_strip {
-            Pixels::ZERO
-        } else {
-            advance
-        };
-        self.width - advance * self.gutter_columns() as f32 - self.column_total() - inset - advance
+        self.wrap_width_for(advance, self.frame.column)
+    }
+
+    /// `wrap_width` with a custom gutter column measured at `advance`.
+    fn wrap_width_for(&self, advance: Pixels, column: Pixels) -> Pixels {
+        let [gutter, column, inset] = self.before_code(advance, column);
+        self.width - gutter - column - inset - advance
     }
 
     /// Keeps the caret's line mid-view.
@@ -396,46 +531,27 @@ impl Render for CodeEditor {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let colors = theme.colors.clone();
-        let mono_family = self
-            .options
-            .font_family
-            .clone()
-            .unwrap_or_else(|| theme.mono_family.clone());
-        let font_weight = self.options.font_weight.unwrap_or(FontWeight::NORMAL);
         let leading = self.options.line_height.unwrap_or(LEADING);
-        let pixels = self.options.font_size.map(px).unwrap_or_else(|| {
-            (theme.text_size(TextSize::Sm) * self.options.scale).to_pixels(window.rem_size())
-        });
-        let mono = self.code_font(cx);
-        let resolved = window.text_system().resolve_font(&mono);
-        let advance = match window.text_system().advance(resolved, pixels, 'm') {
-            Ok(advance) => advance.width,
-            Err(_) => {
-                crate::error!("code editor: no advance for the code font; columns guessed");
-                pixels * 0.6
-            }
-        };
+        let pixels = self.code_pixels(window, cx);
+        let mono = self.drawn_font(window, cx);
+        let mono_family = mono.family.clone();
+        let font_weight = mono.weight;
+        let advance = code_advance(window, &mono, pixels);
         // A row keeps a pixel, so a tiny size or leading never divides by nothing.
         let line = (pixels * leading).round().max(theme.hairline());
         let rem_size = window.rem_size();
-        let column = match self.column.as_ref() {
-            Some(column) => {
-                let width = column.width(advance, rem_size, window, cx);
-                if width > Pixels::ZERO && f32::from(width).is_finite() {
-                    column.refresh(window, cx);
-                    width
-                } else {
-                    if !f32::from(width).is_finite() {
-                        crate::error!("code editor: gutter column width is not finite; hidden");
-                    }
-                    Pixels::ZERO
-                }
-            }
-            None => Pixels::ZERO,
-        };
+        let column = self.code_column(advance, rem_size, window, cx);
+        if column > Pixels::ZERO
+            && let Some(gutter_column) = self.column.as_ref()
+        {
+            gutter_column.refresh(window, cx);
+        }
         self.frame.column = column;
         self.frame.rem_size = rem_size;
         self.frame.advance = advance;
+        self.metrics.advance = advance;
+        self.metrics.line = line;
+        self.metrics.size = pixels;
         let found = folds(&self.buffer);
         let hide = hidden(self.buffer.lines(), &found, &self.folded);
         let found_brackets = brackets(&self.buffer);
@@ -448,13 +564,18 @@ impl Render for CodeEditor {
         };
         let minimap = self.frame.minimap;
         // Half a view of room rows: the ends center too.
-        self.pad = match self.options.typewriter && line > Pixels::ZERO {
-            true => (self.metrics.height / 2.0 / line).ceil() as usize,
-            false => 0,
-        };
-        let width = self.wrap_width(advance);
+        self.pad = self.pad_for(line);
+        let width = self.wrap_width_for(advance, column);
         let wrap = self.options.wrap && width > Pixels::ZERO;
-        let wrap_key = (width, pixels, mono_family.clone(), font_weight);
+        let layout = RowLayout {
+            width,
+            size: pixels,
+            advance,
+            line,
+            column,
+            font: mono,
+        };
+        let wrap_key = (layout.width, layout.size, layout.font.clone());
         let mut earlier = mem::take(&mut self.frame.wrapped);
         if self.frame.wrap_key != wrap_key {
             earlier.clear();
@@ -485,42 +606,26 @@ impl Render for CodeEditor {
             let range = self.row_range(line);
             let pair =
                 matched.filter(|(open, close)| range.contains(open) || range.contains(close));
-            let laid = (
-                Shown::new(self.row_text(line), self.notes(line, cx), Vec::new())
-                    .with_tabs(self.options.tab)
-                    .text,
-                pair,
-            );
-            let starts = match earlier.remove(&line) {
-                Some((was, starts)) if was == laid => starts,
-                _ => {
-                    let shown = Shown::new(
-                        self.row_text(line),
-                        self.notes(line, cx),
-                        self.styles(line, cx),
-                    )
-                    .with_tabs(self.options.tab);
-                    Measured::new(
-                        &shown,
-                        mono_family.clone(),
-                        pixels,
-                        font_weight,
-                        advance,
-                        window,
-                    )
-                    .wraps(width)
-                }
-            };
+            let (laid, starts) = self.wrap_starts(line, pair, &layout, Some(&earlier), window, cx);
             wrapped.insert(line, (laid, starts.clone()));
             starts
         }));
         shown.extend(std::iter::repeat_n(Row::Room, self.pad));
         self.frame.rows = shown;
         self.frame.wrapped = wrapped;
-        self.metrics.advance = advance;
-        self.metrics.line = line;
-        self.metrics.size = pixels;
         self.measure_extent(window, cx);
+        // It stays until a frame paints at the width these rows wrapped to.
+        if let Some(pending) = self.pending_reveal.get() {
+            let offset = pending.offset.min(self.buffer.len());
+            let row = match pending.glyph {
+                true => self.glyph_row(offset, cx),
+                false => self.row_of(offset, cx),
+            };
+            match pending.strict {
+                true => self.scroll.scroll_to_item_strict(row, pending.strategy),
+                false => self.scroll.scroll_to_item(row, pending.strategy),
+            }
+        }
         // Typewriter: the caret's row centers as it moves.
         let centered = (self.primary_row(cx), self.metrics.height, line);
         if self.options.typewriter && self.centered != Some(centered) {
@@ -597,6 +702,8 @@ impl Render for CodeEditor {
                             if width {
                                 editor.width = bounds.size.width;
                                 cx.notify();
+                            } else {
+                                editor.pending_reveal.set(None);
                             }
                             editor.metrics.wheel = wheel;
                             editor.metrics.top = bounds.origin.y;
