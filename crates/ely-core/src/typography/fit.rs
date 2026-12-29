@@ -3,6 +3,7 @@ use gpui::{
     ShapedLine, SharedString, StatefulInteractiveElement, Styled, TextAlign, TextRun, Window,
     canvas, div, point, prelude::*, relative, transparent_black,
 };
+use unicode_segmentation::UnicodeSegmentation;
 
 use crate::{
     primitives::Tooltip,
@@ -12,13 +13,14 @@ use crate::{
 #[doc(hidden)]
 pub const LEADING: f32 = 1.4;
 
-/// Keeps `kept` chars: half from the front, half from the back.
-fn elide(chars: &[char], kept: usize) -> String {
-    let head = kept.div_ceil(2);
-    let tail = kept / 2;
-    let mut out: String = chars[..head].iter().collect();
+/// Keeps `kept` graphemes: half from the front, half from the back.
+fn elide(text: &str, kept: usize) -> String {
+    let graphemes: Vec<&str> = text.graphemes(true).collect();
+    let head = kept.div_ceil(2).min(graphemes.len());
+    let tail = (kept / 2).min(graphemes.len() - head);
+    let mut out: String = graphemes[..head].concat();
     out.push('…');
-    out.extend(&chars[chars.len() - tail..]);
+    out.push_str(&graphemes[graphemes.len() - tail..].concat());
     out
 }
 
@@ -61,17 +63,17 @@ fn fit_middle(text: &str, width: Pixels, window: &mut Window) -> String {
     if width_of("…", window) > width {
         return String::new();
     }
-    let chars: Vec<char> = text.chars().collect();
-    let (mut low, mut high) = (0, chars.len());
+    let count = text.graphemes(true).count();
+    let (mut low, mut high) = (0, count);
     while low < high {
         let mid = (low + high).div_ceil(2);
-        if width_of(&elide(&chars, mid), window) <= width {
+        if width_of(&elide(text, mid), window) <= width {
             low = mid;
         } else {
             high = mid - 1;
         }
     }
-    elide(&chars, low)
+    elide(text, low)
 }
 
 /// Longest front that fits `width` with an ellipsis after it.
@@ -82,16 +84,16 @@ fn fit_end(text: &str, width: Pixels, window: &mut Window) -> String {
     if width_of("…", window) > width {
         return String::new();
     }
-    let chars: Vec<char> = text.chars().collect();
+    let graphemes: Vec<&str> = text.graphemes(true).collect();
     let cut = |kept: usize| {
-        let front: String = chars[..kept].iter().collect();
+        let front = graphemes[..kept].concat();
         let mut out: String = front
             .trim_end_matches(|ch: char| ch.is_whitespace() || matches!(ch, '.' | ',' | ';' | ':'))
             .into();
         out.push('…');
         out
     };
-    let (mut low, mut high) = (0, chars.len());
+    let (mut low, mut high) = (0, graphemes.len());
     while low < high {
         let mid = (low + high).div_ceil(2);
         if width_of(&cut(mid), window) <= width {
@@ -292,18 +294,18 @@ mod tests {
 
     #[test]
     fn elide_keeps_both_ends() {
-        let chars: Vec<char> = "abcdefghij".chars().collect();
-        assert_eq!(elide(&chars, 4), "ab…ij");
-        assert_eq!(elide(&chars, 5), "abc…ij");
-        assert_eq!(elide(&chars, 0), "…");
-        let wide: Vec<char> = "路径/很长/文件.rs".chars().collect();
-        assert_eq!(elide(&wide, 4), "路径…rs");
+        assert_eq!(elide("abcdefghij", 4), "ab…ij");
+        assert_eq!(elide("abcdefghij", 5), "abc…ij");
+        assert_eq!(elide("abcdefghij", 0), "…");
+        assert_eq!(elide("路径/很长/文件.rs", 4), "路径…rs");
+        assert_eq!(elide("e\u{301}👩‍👩‍👧‍👦abc", 2), "e\u{301}…c");
     }
 }
 
 #[cfg(all(test, feature = "test-support"))]
 mod fits {
     use gpui::{Pixels, TestAppContext};
+    use unicode_segmentation::UnicodeSegmentation;
 
     use super::{fit_end, fit_middle, width_of};
 
@@ -316,6 +318,41 @@ mod fits {
             let cut = fit_middle(text, room, window);
             assert!(cut.starts_with("A very") && cut.ends_with(".pdf"), "{cut}");
             assert!(width_of(&cut, window) <= room && cut.contains('…'), "{cut}");
+        });
+    }
+
+    #[gpui::test]
+    fn ellipses_never_split_a_grapheme(cx: &mut TestAppContext) {
+        let cx = cx.add_empty_window();
+        cx.update(|window, _| {
+            let text = "a\u{301}👩‍👩‍👧‍👦xyz";
+            let graphemes: Vec<&str> = text.graphemes(true).collect();
+            let mut prefixes = vec![String::new()];
+            let mut suffixes = vec![String::new()];
+            for grapheme in &graphemes {
+                let prefix = format!("{}{}", prefixes.last().unwrap(), grapheme);
+                prefixes.push(prefix);
+            }
+            for grapheme in graphemes.iter().rev() {
+                suffixes.push(format!("{}{}", grapheme, suffixes.last().unwrap()));
+            }
+            for prefix in &prefixes {
+                let room = width_of(&format!("{prefix}…"), window);
+                let cut = fit_end(text, room, window);
+                let body = cut.strip_suffix('…').unwrap_or(&cut);
+                assert!(prefixes.iter().any(|allowed| allowed == body), "{cut:?}");
+            }
+            for prefix in &prefixes[..3] {
+                for suffix in &suffixes[..3] {
+                    let room = width_of(&format!("{prefix}…{suffix}"), window);
+                    let cut = fit_middle(text, room, window);
+                    let Some((front, back)) = cut.split_once('…') else {
+                        continue;
+                    };
+                    assert!(prefixes.iter().any(|allowed| allowed == front), "{cut:?}");
+                    assert!(suffixes.iter().any(|allowed| allowed == back), "{cut:?}");
+                }
+            }
         });
     }
 
