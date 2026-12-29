@@ -521,12 +521,27 @@ impl Render for CodeEditor {
                 })
             })
         });
-        let body = div()
-            .relative()
-            .flex_1()
-            .min_w_0()
-            .h_full()
-            .min_h_0()
+        let gutter_strip_width = self
+            .options
+            .gutter_strip
+            .then(|| advance * self.gutter_columns() as f32 + self.column_total())
+            .filter(|width| *width > Pixels::ZERO);
+        let body = div().relative().flex_1().min_w_0().h_full().min_h_0();
+        let body = if let Some(width) = gutter_strip_width {
+            body.child(
+                div()
+                    .debug_selector(|| "editor-gutter-strip".into())
+                    .absolute()
+                    .top_0()
+                    .bottom_0()
+                    .left_0()
+                    .w(width)
+                    .bg(colors.sunken),
+            )
+        } else {
+            body
+        };
+        let body = body
             .child(
                 canvas(
                     move |bounds, window, cx| {
