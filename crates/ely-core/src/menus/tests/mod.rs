@@ -178,6 +178,24 @@ fn submenus_open_right_and_close_left(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn group_headings_align_with_item_labels(cx: &mut TestAppContext) {
+    let (_, cx) = desk(cx);
+    cx.update(|window, cx| window.focus_next(cx));
+    press("enter", cx);
+    let heading = cx
+        .debug_bounds("menu-heading-View")
+        .expect("the group heading draws");
+    let label = cx
+        .debug_bounds("menu-label-Word wrap")
+        .expect("the item label draws");
+    assert_eq!(
+        heading.left(),
+        label.left(),
+        "the heading text and item labels share a left edge"
+    );
+}
+
+#[gpui::test]
 fn a_check_row_reports_to_its_owner(cx: &mut TestAppContext) {
     let (view, cx) = desk(cx);
     cx.update(|window, cx| window.focus_next(cx));
