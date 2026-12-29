@@ -1,12 +1,16 @@
 use std::ops::Range;
 
 use gpui::{
-    App, Bounds, ClipboardItem, Context, EntityInputHandler, FontStyle, HighlightStyle, Pixels,
-    Point, UTF16Selection, Window, point,
+    App, Bounds, ClipboardItem, Context, EntityInputHandler, Font, FontStyle, HighlightStyle,
+    Pixels, Point, UTF16Selection, Window, point,
 };
 
 use super::{
-    cursor::Selection, layout::Shown, measure::Measured, moves::row_in, state::CodeEditor,
+    cursor::Selection,
+    layout::Shown,
+    measure::Measured,
+    moves::{piece_in, row_in},
+    state::CodeEditor,
 };
 use crate::{
     forms::{from_utf16, to_utf16},
@@ -112,6 +116,30 @@ impl CodeEditor {
         Some(self.buffer.offset(line, column))
     }
 
+    /// A line as drawn and laid out at `size`, `font` and `advance`.
+    fn measured_at(
+        &self,
+        line: usize,
+        size: Pixels,
+        font: &Font,
+        advance: Pixels,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> (Shown, Measured) {
+        let text = self.row_text(line);
+        let shown = Shown::new(text, self.notes(line, cx), self.styles(line, cx))
+            .with_tabs(self.options.tab);
+        let measured = Measured::new(
+            &shown,
+            font.family.clone(),
+            size,
+            font.weight,
+            advance,
+            window,
+        );
+        (shown, measured)
+    }
+
     /// A line as drawn and laid out.
     pub(crate) fn measured(
         &self,
@@ -119,24 +147,35 @@ impl CodeEditor {
         window: &Window,
         cx: &Context<Self>,
     ) -> (Shown, Measured) {
-        let text = self.row_text(line);
-        let shown = Shown::new(text, self.notes(line, cx), self.styles(line, cx))
-            .with_tabs(self.options.tab);
-        let font = self.code_font(cx);
-        let measured = Measured::new(
-            &shown,
-            font.family,
+        let font = self.drawn_font(window, cx);
+        self.measured_at(
+            line,
             self.metrics.size,
-            font.weight,
+            &font,
             self.metrics.advance,
             window,
-        );
-        (shown, measured)
+            cx,
+        )
     }
 
     fn utf16_range(&self, range: &Range<usize>) -> Range<usize> {
         let text = self.buffer.text();
         to_utf16(text, range.start)..to_utf16(text, range.end)
+    }
+
+    /// The bytes an input method names; none, logged, where they split a character outside its own composition.
+    fn input_range(&self, range_utf16: &Range<usize>) -> Option<Range<usize>> {
+        let range = self.byte_range(range_utf16);
+        let composed = (self.marked.as_ref())
+            .is_some_and(|marked| marked.start <= range.start && range.end <= marked.end);
+        if composed || self.whole(&range) {
+            return Some(range);
+        }
+        crate::error!(
+            "code editor: input over {:?} splits a character; none made",
+            range
+        );
+        None
     }
 
     #[doc(hidden)]
@@ -195,9 +234,13 @@ impl EntityInputHandler for CodeEditor {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let range = range_utf16
-            .map(|range| self.byte_range(&range))
-            .or(self.marked.clone());
+        let range = match range_utf16 {
+            Some(named) => match self.input_range(&named) {
+                None => return,
+                range => range,
+            },
+            None => self.marked.clone(),
+        };
         match range {
             Some(range) => {
                 self.marked = None;
@@ -219,10 +262,13 @@ impl EntityInputHandler for CodeEditor {
         if !self.editable() {
             return;
         }
-        let range = range_utf16
-            .map(|range| self.byte_range(&range))
-            .or(self.marked.clone())
-            .unwrap_or(self.primary().range());
+        let range = match range_utf16 {
+            Some(named) => match self.input_range(&named) {
+                None => return,
+                Some(range) => range,
+            },
+            None => (self.marked.clone()).unwrap_or(self.primary().range()),
+        };
         if self.composing.is_none() {
             self.composing = Some(self.snapshot());
         }
@@ -247,24 +293,35 @@ impl EntityInputHandler for CodeEditor {
     ) -> Option<Bounds<Pixels>> {
         let range = self.byte_range(&range_utf16);
         let line = self.buffer.line_of(range.start);
+        let layout = self.row_layout(window, cx);
+        let rows = self.current_rows_with(&layout, window, cx);
+        let (shown, measured) =
+            self.measured_at(line, layout.size, &layout.font, layout.advance, window, cx);
         let text = self.row_text(line);
-        let (shown, measured) = self.measured(line, window, cx);
         let at = self.buffer.point(range.start).1.min(text.len());
         // A caret sits before a note set in at it; a character draws after it and ends where the next caret sits.
         let (column, next) = match range.is_empty() {
             true => (shown.column(text, at), shown.column(text, at + 1)),
             false => (shown.glyph(text, at), shown.column(text, at + 1)),
         };
-        let row = row_in(&self.frame.rows, line, column)?;
-        let (_, start, _) = self.piece(row)?;
+        let row = row_in(&rows, line, column)?;
+        let (_, start, _) = piece_in(&rows, row)?;
         let metrics = self.metrics;
         let scrolled = -self.scroll.0.borrow().base_handle.offset().y;
+        // The gutter as the next frame draws it: the last one's may have been another size.
+        let left = match self.options.wrap {
+            true => self.left_edge,
+            false => {
+                let handle = self.scroll_handle();
+                handle.bounds().origin.x + handle.offset().x
+            }
+        } + self.code_start(layout.advance, layout.column);
         let origin = point(
-            self.text_left() + measured.x(column) - measured.x(start),
-            metrics.top + metrics.line * row as f32 - scrolled,
+            left + measured.x(column) - measured.x(start),
+            metrics.top + layout.line * row as f32 - scrolled,
         );
         let wide = measured.x(next) - measured.x(column);
-        Some(Bounds::new(origin, gpui::size(wide, metrics.line)))
+        Some(Bounds::new(origin, gpui::size(wide, layout.line)))
     }
 
     fn character_index_for_point(

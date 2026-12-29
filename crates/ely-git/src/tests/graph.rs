@@ -11,6 +11,8 @@ use crate::{
 };
 
 struct Sample {
+    room: Pixels,
+    capped: bool,
     width: Option<Pixels>,
     height: Option<Pixels>,
 }
@@ -29,7 +31,10 @@ impl Render for Sample {
         if let Some(height) = self.height {
             graph = graph.height(height);
         }
-        div().w(px(400.0)).flex().items_center().child(graph)
+        if self.capped {
+            graph = graph.capped();
+        }
+        div().w(self.room).flex().items_center().child(graph)
     }
 }
 
@@ -41,6 +46,8 @@ fn settle(cx: &mut VisualTestContext) {
 fn a_graph_row_keeps_its_defaults_and_takes_a_size(cx: &mut TestAppContext) {
     cx.update(Theme::init);
     let (view, cx) = cx.add_window_view(|_, _| Sample {
+        room: px(400.0),
+        capped: false,
         width: None,
         height: None,
     });
@@ -69,4 +76,13 @@ fn a_graph_row_keeps_its_defaults_and_takes_a_size(cx: &mut TestAppContext) {
         .expect("sized graph row draws");
     assert_eq!(sized.size.width, px(48.0));
     assert_eq!(sized.size.height, px(20.0));
+    for (capped, width) in [(false, px(48.0)), (true, px(25.0))] {
+        view.update(cx, |sample, cx| {
+            (sample.room, sample.capped) = (px(100.0), capped);
+            cx.notify();
+        });
+        settle(cx);
+        let narrow = cx.debug_bounds("commit-graph").expect("the row draws");
+        assert_eq!(narrow.size.width, width, "capped {capped}");
+    }
 }

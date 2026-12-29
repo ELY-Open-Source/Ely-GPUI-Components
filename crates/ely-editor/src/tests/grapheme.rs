@@ -173,3 +173,67 @@ fn minimap_spans_use_visual_columns() {
         .collect();
     assert_eq!(spans, vec![(0, 2), (2, 2)]);
 }
+
+#[gpui::test]
+fn a_carriage_return_and_its_line_feed_are_one_step(cx: &mut TestAppContext) {
+    let (editor, cx) = editor("a\r\nb", cx);
+    editor.update(cx, |editor, cx| {
+        assert_eq!(editor.buffer().line(0), "a");
+        editor.motion(Motion::LineEnd, false, cx);
+        assert_eq!(editor.primary().head, 1, "the line ends before its break");
+        editor.motion(Motion::Right, false, cx);
+        assert_eq!(editor.primary().head, 3);
+        editor.motion(Motion::Left, false, cx);
+        assert_eq!(editor.primary().head, 1);
+        editor.edit(iter::once((2..3, String::new())), cx);
+        assert_eq!(editor.text(), "a\r\nb", "half a break is refused");
+        editor.delete_by(|buffer, at| at..buffer.next(at), cx);
+        assert_eq!(editor.text(), "ab", "a break goes whole");
+    });
+}
+
+#[gpui::test]
+fn vertical_motion_over_wrapped_rows_keeps_visual_columns(cx: &mut TestAppContext) {
+    for (first, head, down) in [("😄x", "😄".len(), 2), ("e\u{301}x", "e\u{301}".len(), 1)] {
+        let text = format!("{first}\nabcdef");
+        let (editor, cx) = editor(&text, cx);
+        editor.update(cx, |editor, cx| editor.set_soft_wrap(true, cx));
+        cx.run_until_parked();
+        editor.update(cx, |editor, cx| {
+            editor.select(iter::once(head..head), cx);
+            editor.motion(Motion::Down, false, cx);
+            assert_eq!(editor.primary().head, first.len() + 1 + down, "{first}");
+            editor.motion(Motion::Up, false, cx);
+            assert_eq!(editor.primary().head, head, "{first}");
+        });
+    }
+}
+
+#[gpui::test]
+fn select_next_passes_a_match_inside_a_grapheme(cx: &mut TestAppContext) {
+    let text = "e e\u{301} e";
+    let (editor, cx) = editor(text, cx);
+    editor.update(cx, |editor, cx| {
+        editor.select(iter::once(0..1), cx);
+        editor.select_next(cx);
+        assert_eq!(editor.primary().range(), text.len() - 1..text.len());
+        assert_eq!(editor.selections().len(), 2);
+    });
+}
+
+#[gpui::test]
+fn input_over_part_of_a_grapheme_is_refused_outside_its_composition(cx: &mut TestAppContext) {
+    let text = "ae\u{301}b";
+    let (editor, cx) = editor(text, cx);
+    editor.update_in(cx, |editor, window, cx| {
+        editor.replace_text_in_range(Some(1..2), "x", window, cx);
+        assert_eq!(editor.text(), text, "the accent would be left alone");
+        editor.replace_text_in_range(Some(1..3), "x", window, cx);
+        assert_eq!(editor.text(), "axb", "a whole grapheme is replaced");
+        editor.select(iter::once(1..1), cx);
+        editor.replace_and_mark_text_in_range(None, "\u{301}", None, window, cx);
+        assert_eq!(editor.text(), "a\u{301}xb");
+        editor.replace_text_in_range(Some(1..2), "\u{302}", window, cx);
+        assert_eq!(editor.text(), "a\u{302}xb", "a composition ends inside one");
+    });
+}

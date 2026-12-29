@@ -14,20 +14,22 @@ struct StripScroll {
     new: String,
     layout: DiffLayout,
     gutter_strip: bool,
+    bars: bool,
 }
 
 impl Render for StripScroll {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().w(px(600.0)).h(px(160.0)).child(
-            DiffViewer::new("gutter-strip-scroll", "a.txt", &self.old, &self.new)
-                .headless()
-                .layout(self.layout)
-                .gutter_strip(self.gutter_strip)
-                .hunk_headers(false)
-                .fold_controls(false)
-                .track_scroll(&self.scroll)
-                .scrollbar_style(false, false, ScrollbarVisibility::Always),
-        )
+        let viewer = DiffViewer::new("gutter-strip-scroll", "a.txt", &self.old, &self.new)
+            .headless()
+            .layout(self.layout)
+            .gutter_strip(self.gutter_strip)
+            .hunk_headers(false)
+            .fold_controls(false)
+            .track_scroll(&self.scroll);
+        div().w(px(600.0)).h(px(160.0)).child(match self.bars {
+            true => viewer.scrollbar_style(false, false, ScrollbarVisibility::Always),
+            false => viewer,
+        })
     }
 }
 
@@ -57,6 +59,7 @@ fn unified_gutter_strip_fills_the_scrollbar_row(cx: &mut TestAppContext) {
         new: long_text("x"),
         layout: DiffLayout::Unified,
         gutter_strip: true,
+        bars: true,
     });
     settle(cx);
     let gutter = cx.debug_bounds("diff-gutter-0").expect("gutter strip");
@@ -87,6 +90,7 @@ fn split_gutter_strip_fills_the_scrollbar_row(cx: &mut TestAppContext) {
         new: long_text("y"),
         layout: DiffLayout::Split,
         gutter_strip: true,
+        bars: true,
     });
     settle(cx);
     let left_gutter = cx
@@ -139,10 +143,31 @@ fn gutter_strip_fills_are_opt_in(cx: &mut TestAppContext) {
         new: long_text("x"),
         layout: DiffLayout::Unified,
         gutter_strip: false,
+        bars: true,
     });
     settle(cx);
     assert!(cx.debug_bounds("diff-scrollbar-x-0").is_some());
     assert!(cx.debug_bounds("diff-gutter-0").is_some());
     assert!(cx.debug_bounds("diff-gutter-backdrop-unified").is_none());
     assert!(cx.debug_bounds("diff-gutter-fill-unified").is_none());
+}
+
+#[gpui::test]
+fn a_strip_without_scrollbars_lines_up_with_its_rows(cx: &mut TestAppContext) {
+    cx.update(Theme::init);
+    let (_, cx) = cx.add_window_view(|_, _| StripScroll {
+        scroll: UniformListScrollHandle::new(),
+        old: String::new(),
+        new: "one\ntwo".into(),
+        layout: DiffLayout::Unified,
+        gutter_strip: true,
+        bars: false,
+    });
+    settle(cx);
+    let gutter = cx.debug_bounds("diff-gutter-0").expect("gutter strip");
+    let backdrop = cx
+        .debug_bounds("diff-gutter-backdrop-unified")
+        .expect("gutter backdrop");
+    assert_eq!(backdrop.origin.x, gutter.origin.x);
+    assert_eq!(backdrop.size.width, gutter.size.width);
 }

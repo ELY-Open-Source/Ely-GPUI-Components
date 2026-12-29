@@ -305,7 +305,7 @@ impl RenderOnce for CommitList {
                         .w_full()
                         .flex()
                         .items_center()
-                        .children(lanes.map(|row| CommitGraph::new(row, span)))
+                        .children(lanes.map(|row| CommitGraph::new(row, span).capped()))
                         .child(item)
                 })
                 .collect()

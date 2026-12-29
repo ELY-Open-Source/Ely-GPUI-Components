@@ -208,6 +208,29 @@ impl Shown {
         self
     }
 
+    /// The visual columns drawn columns `start` to `end` take.
+    pub(crate) fn width(&self, start: usize, end: usize) -> usize {
+        let text: String = self.text.chars().take(end).skip(start).collect();
+        (text.graphemes(true))
+            .map(|grapheme| grapheme_width(grapheme, 0, 1))
+            .sum()
+    }
+
+    /// The drawn column in `start..=last`, between graphemes, nearest `goal` visual columns past `start`.
+    pub(crate) fn nearest(&self, start: usize, last: usize, goal: usize) -> usize {
+        let text: String = self.text.chars().take(last).skip(start).collect();
+        let (mut best, mut best_distance) = (start, goal);
+        let (mut column, mut drawn) = (start, 0);
+        for grapheme in text.graphemes(true) {
+            column += grapheme.chars().count();
+            drawn += grapheme_width(grapheme, 0, 1);
+            if drawn.abs_diff(goal) < best_distance {
+                (best, best_distance) = (column, drawn.abs_diff(goal));
+            }
+        }
+        best
+    }
+
     /// Where a byte of the line lands; a range's end lands before a note set in at it.
     fn byte(&self, at: usize, end: bool) -> usize {
         at + self

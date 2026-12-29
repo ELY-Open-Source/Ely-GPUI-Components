@@ -291,24 +291,11 @@ pub(super) struct GutterStrip {
 }
 
 impl GutterStrip {
-    pub(super) fn new(
-        visible: bool,
-        track: Pixels,
-        hairline: Pixels,
-        gap: Pixels,
-        widths: [Pixels; 3],
-        color: Hsla,
-    ) -> Self {
-        let unified_offset = hairline
-            + if track > Pixels::ZERO {
-                Pixels::ZERO
-            } else {
-                gap
-            };
+    pub(super) fn new(visible: bool, hairline: Pixels, widths: [Pixels; 3], color: Hsla) -> Self {
         Self {
             visible,
             widths,
-            unified_offset,
+            unified_offset: hairline,
             color,
         }
     }

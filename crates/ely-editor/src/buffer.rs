@@ -87,10 +87,10 @@ impl Buffer {
     /// A line's bytes, without its line break.
     pub fn line_range(&self, line: usize) -> Range<usize> {
         let start = self.starts[line];
-        let end = self
-            .starts
-            .get(line + 1)
-            .map_or(self.text.len(), |next| next - 1);
+        let end = self.starts.get(line + 1).map_or(self.text.len(), |next| {
+            let feed = next - 1;
+            feed - usize::from(self.text[start..feed].ends_with('\r'))
+        });
         start..end
     }
 
@@ -147,11 +147,7 @@ impl Buffer {
         let line = self.line_of(offset);
         let range = self.line_range(line);
         if offset >= range.end {
-            return if line + 1 < self.lines() {
-                range.end + 1
-            } else {
-                offset
-            };
+            return self.starts.get(line + 1).copied().unwrap_or(offset);
         }
         let local = offset - range.start;
         self.text[range.clone()]
@@ -175,6 +171,9 @@ impl Buffer {
         if offset == range.start {
             return true;
         }
+        if offset > range.end {
+            return false;
+        }
         let local = offset - range.start;
         self.text[range.clone()]
             .grapheme_indices(true)
@@ -187,7 +186,13 @@ impl Buffer {
         let line = self.line_of(offset);
         let range = self.line_range(line);
         if offset <= range.start {
-            return if line == 0 { 0 } else { range.start - 1 };
+            return match line {
+                0 => 0,
+                _ => self.line_range(line - 1).end,
+            };
+        }
+        if offset > range.end {
+            return range.end;
         }
         let local = offset - range.start;
         self.text[range.clone()]

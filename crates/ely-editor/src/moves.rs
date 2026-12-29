@@ -1,12 +1,13 @@
 use std::collections::HashMap;
 
-use gpui::{App, Context, ScrollStrategy};
+use gpui::{App, Context, Pixels, ScrollStrategy, Window};
 
 use super::{
     cursor::{Motion, Selection, merged, moved},
     layout::{Row, Shown, hidden, rows},
-    state::CodeEditor,
+    state::{CodeEditor, PendingReveal},
     syntax::folds,
+    view::RowLayout,
 };
 
 impl CodeEditor {
@@ -85,10 +86,11 @@ impl CodeEditor {
         }
         let needle = self.buffer.text()[primary.range()].to_string();
         let text = self.buffer.text();
-        let found = text[primary.range().end..]
-            .find(&needle)
-            .map(|at| primary.range().end + at)
-            .or_else(|| text.find(&needle));
+        let after = primary.range().end;
+        let found = (text[after..].match_indices(&needle))
+            .map(|(at, _)| after + at)
+            .chain(text.match_indices(&needle).map(|(at, _)| at))
+            .find(|at| self.whole(&(*at..at + needle.len())));
         let Some(start) = found else {
             return;
         };
@@ -174,16 +176,44 @@ impl CodeEditor {
 
     /// Row `ix`'s line and the shown columns it starts and, when its line wraps on, ends at.
     pub(crate) fn piece(&self, ix: usize) -> Option<(usize, usize, Option<usize>)> {
-        let (line, start) = match self.frame.rows.get(ix)? {
-            Row::Line(line) => (*line, 0),
-            Row::Wrap(line, start) => (*line, *start),
-            _ => return None,
-        };
-        let end = match self.frame.rows.get(ix + 1) {
-            Some(Row::Wrap(next, end)) if *next == line => Some(*end),
-            _ => None,
-        };
-        Some((line, start, end))
+        piece_in(&self.frame.rows, ix)
+    }
+
+    /// Rows for the current text and width, reusing cached wrap starts for unchanged lines.
+    #[cfg(test)]
+    pub(crate) fn current_rows(&self, window: &Window, cx: &Context<Self>) -> Vec<Row> {
+        let layout = self.row_layout(window, cx);
+        self.current_rows_with(&layout, window, cx)
+    }
+
+    /// Rows for the current text at `layout`, reusing cached wrap starts only while its key holds.
+    pub(crate) fn current_rows_with(
+        &self,
+        layout: &RowLayout,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> Vec<Row> {
+        let hide = hidden(self.buffer.lines(), &folds(&self.buffer), &self.folded);
+        let wrap = self.options.wrap && layout.width > Pixels::ZERO;
+        let matched = self
+            .frame
+            .matched
+            .filter(|_| self.frame.stamp == self.buffer.stamp());
+        let key = (layout.width, layout.size, layout.font.clone());
+        let cache = (self.frame.wrap_key == key).then_some(&self.frame.wrapped);
+        let pad = self.pad_for(layout.line);
+        let mut shown = vec![Row::Room; pad];
+        shown.extend(rows(&self.buffer, &hide, &self.marks, |line| {
+            if !wrap {
+                return Vec::new();
+            }
+            let range = self.row_range(line);
+            let pair =
+                matched.filter(|(open, close)| range.contains(open) || range.contains(close));
+            self.wrap_starts(line, pair, layout, cache, window, cx).1
+        }));
+        shown.extend(std::iter::repeat_n(Row::Room, pad));
+        shown
     }
 
     /// The shown column on its line where `offset`'s caret draws, before a note set in at it; with `glyph`, where its character draws, after the note.
@@ -206,6 +236,15 @@ impl CodeEditor {
         let last = end.map_or(shown.text.chars().count(), |end| end - 1);
         let column = shown.caret(text, (start, last), column.max(start).min(last))?;
         Some(self.buffer.offset(line, column))
+    }
+
+    /// The offset nearest `goal` visual columns into row `ix`; none when notes fill the row.
+    fn row_offset_near(&self, ix: usize, goal: usize, cx: &App) -> Option<usize> {
+        let (line, start, end) = self.piece(ix)?;
+        let shown = Shown::new(self.row_text(line), self.notes(line, cx), Vec::new())
+            .with_tabs(self.options.tab);
+        let last = end.map_or(shown.text.chars().count(), |end| end - 1);
+        self.row_offset(ix, shown.nearest(start, last, goal), cx)
     }
 
     /// Up, down, a page or a line edge over the rows wrapped lines draw; none where lines decide.
@@ -239,7 +278,11 @@ impl CodeEditor {
             .filter(|ix| self.piece(*ix).is_some())
             .collect();
         let from = texts.iter().position(|ix| *ix == here)? as isize;
-        let goal = selection.goal.unwrap_or(column - start);
+        let goal = selection.goal.unwrap_or_else(|| {
+            Shown::new(self.row_text(line), self.notes(line, cx), Vec::new())
+                .with_tabs(self.options.tab)
+                .width(start, column)
+        });
         let mut target = from + steps;
         let offset = loop {
             let Ok(at) = usize::try_from(target) else {
@@ -248,9 +291,8 @@ impl CodeEditor {
             let Some(ix) = texts.get(at) else {
                 break self.buffer.len();
             };
-            let (_, start, _) = self.piece(*ix)?;
             // A row that notes fill holds no caret, so the move goes on past it.
-            if let Some(offset) = self.row_offset(*ix, start + goal, cx) {
+            if let Some(offset) = self.row_offset_near(*ix, goal, cx) {
                 break offset;
             }
             target += if steps < 0 { -1 } else { 1 };
@@ -300,18 +342,40 @@ impl CodeEditor {
         } else {
             ScrollStrategy::Top
         };
-        self.scroll.scroll_to_item(self.primary_row(cx), strategy);
+        self.pending_reveal = Some(PendingReveal {
+            offset: self.primary().head,
+            glyph: false,
+            strategy,
+            strict: false,
+        });
         self.reveal_x = true;
         cx.notify();
     }
 
     /// Scrolls the row of `offset` to the middle of the view, even when it shows already; the selection stays.
     pub fn center_on(&mut self, offset: usize, cx: &mut Context<Self>) {
-        let offset = offset.min(self.buffer.len());
-        self.scroll
-            .scroll_to_item_strict(self.row_of(offset, cx), ScrollStrategy::Center);
+        self.pending_reveal = Some(PendingReveal {
+            offset: offset.min(self.buffer.len()),
+            glyph: false,
+            strategy: ScrollStrategy::Center,
+            strict: true,
+        });
         cx.notify();
     }
+}
+
+/// Row `ix`'s line and shown columns; a wrap ends before its next boundary.
+pub(crate) fn piece_in(rows: &[Row], ix: usize) -> Option<(usize, usize, Option<usize>)> {
+    let (line, start) = match rows.get(ix)? {
+        Row::Line(line) => (*line, 0),
+        Row::Wrap(line, start) => (*line, *start),
+        _ => return None,
+    };
+    let end = match rows.get(ix + 1) {
+        Some(Row::Wrap(next, end)) if *next == line => Some(*end),
+        _ => None,
+    };
+    Some((line, start, end))
 }
 
 /// The row of `line` that holds shown `column`: its last row starting at or before it.

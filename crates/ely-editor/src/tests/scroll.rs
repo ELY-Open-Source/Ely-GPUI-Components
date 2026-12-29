@@ -9,7 +9,7 @@ use gpui::{
 use crate::CodeEditor;
 use crate::cursor::Motion;
 use crate::layout::Row;
-use crate::theme::Theme;
+use crate::theme::{ActiveTheme, Theme};
 
 struct Boxed {
     editor: Entity<CodeEditor>,
@@ -118,7 +118,7 @@ fn both_axes_share_extent_and_clamp_without_wrapping(cx: &mut TestAppContext) {
     let compact_extent = handle.max_offset();
     let selection = editor.read_with(cx, |editor, _| editor.selections().to_vec());
     editor.update(cx, |editor, cx| {
-        let family = editor.code_font(cx).family;
+        let family = cx.theme().mono_family.clone();
         editor.set_typography(family, 16.0, FontWeight::NORMAL, 1.5, cx);
     });
     draw(cx);
@@ -139,7 +139,7 @@ fn both_axes_share_extent_and_clamp_without_wrapping(cx: &mut TestAppContext) {
     });
     editor.update(cx, |editor, cx| {
         handle.set_offset(point(-px(100000.0), -px(100000.0)));
-        let family = editor.code_font(cx).family;
+        let family = cx.theme().mono_family.clone();
         editor.set_typography(family, 10.0, FontWeight::BLACK, 1.0, cx);
     });
     draw(cx);
