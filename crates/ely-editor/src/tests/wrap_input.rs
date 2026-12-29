@@ -3,8 +3,8 @@
 use std::iter;
 
 use gpui::{
-    Bounds, Entity, EntityInputHandler, Modifiers, MouseButton, Pixels, ScrollStrategy,
-    TestAppContext, VisualTestContext, point, px,
+    Bounds, Context, Entity, EntityInputHandler, Modifiers, MouseButton, Pixels, ScrollStrategy,
+    TestAppContext, VisualTestContext, Window, point, px,
 };
 
 use super::{
@@ -517,26 +517,29 @@ fn a_pending_reveal_does_not_outlive_its_text(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_reveal_before_the_first_draw_waits_for_the_wrapped_rows(cx: &mut TestAppContext) {
     cx.update(crate::theme::Theme::init);
-    let line = "word ".repeat(3000);
-    let end = line.len();
+    let text = vec!["word ".repeat(120); 30].join("\n");
+    let end = text.len();
     let (editor, cx) = cx.add_window_view(|window, cx| {
-        let mut editor = CodeEditor::new(line, window, cx);
+        let mut editor = CodeEditor::new(text, window, cx);
         editor.set_soft_wrap(true, cx);
         editor.center_on(end, cx);
         editor
     });
     cx.run_until_parked();
+    // The first frame finds the width; the next wraps to it.
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
     editor.read_with(cx, |editor, cx| {
         let row = editor.row_of(end, cx);
         let scrolled = -editor.scroll_handle().offset().y;
         let y = editor.metrics.line * row as f32 - scrolled;
-        assert!(row > 40, "the line fills more than a view: row {row}");
+        assert!(row > 40, "the text fills more than a view: row {row}");
         assert!(
             y >= Pixels::ZERO && y < editor.metrics.height,
             "the end's row shows: {y:?} of {:?}",
             editor.metrics.height
         );
-        assert!(editor.pending_reveal.is_none(), "revealed once");
+        assert!(editor.pending_reveal.get().is_none(), "revealed once");
     });
 }
 
@@ -546,25 +549,58 @@ fn the_imes_bounds_take_the_gutter_the_next_frame_draws(cx: &mut TestAppContext)
         let (editor, cx) = editor("word ".repeat(40).as_str(), cx);
         editor.update(cx, |editor, cx| editor.set_soft_wrap(wrap, cx));
         cx.run_until_parked();
-        let start = |cx: &mut VisualTestContext| {
-            editor.update_in(cx, |editor, window, cx| {
-                (editor.bounds_for_range(0..0, Bounds::default(), window, cx))
-                    .expect("the first caret has bounds")
-                    .origin
-                    .x
-            })
+        let start = |editor: &mut CodeEditor, window: &mut Window, cx: &mut Context<CodeEditor>| {
+            (editor.bounds_for_range(0..0, Bounds::default(), window, cx))
+                .expect("the first caret has bounds")
+                .origin
+                .x
         };
-        let drawn = start(cx);
-        editor.update(cx, |editor, cx| editor.set_scale(2.0, cx));
-        let before = start(cx);
+        // One update: no frame draws between the new size and the question.
+        let (drawn, before) = editor.update_in(cx, |editor, window, cx| {
+            let drawn = start(editor, window, cx);
+            editor.set_scale(2.0, cx);
+            (drawn, start(editor, window, cx))
+        });
         cx.run_until_parked();
+        let after = editor.update_in(cx, start);
         assert!(
             before > drawn,
             "a larger gutter moves the code, wrap {wrap}"
         );
         assert!(
-            near(before, start(cx)),
+            near(before, after),
             "as the next frame draws it, wrap {wrap}"
         );
     }
+}
+
+#[gpui::test]
+fn the_last_scroll_asked_for_wins(cx: &mut TestAppContext) {
+    let text = "x\n".repeat(200);
+    let (editor, cx) = editor(&text, cx);
+    let end = text.len();
+    cx.run_until_parked();
+    let top = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+        editor.read_with(cx, |editor, _| editor.scroll_handle().offset().y)
+    };
+    editor.update(cx, |editor, cx| editor.center_on(end, cx));
+    assert!(top(cx) < Pixels::ZERO, "the end shows");
+    editor.update(cx, |editor, cx| {
+        editor.center_on(end, cx);
+        editor.scroll_line_to_top(0);
+        cx.notify();
+    });
+    assert_eq!(
+        top(cx),
+        Pixels::ZERO,
+        "the line asked for last heads the view"
+    );
+    editor.update(cx, |editor, cx| {
+        editor.scroll_line_to_top(0);
+        editor.center_on(end, cx);
+    });
+    assert!(top(cx) < Pixels::ZERO, "the end asked for last shows");
 }

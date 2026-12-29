@@ -6,11 +6,13 @@ use std::{
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
-/// Source text and where each line starts, in bytes.
+/// Source text and where each line starts and ends, in bytes.
 #[derive(Clone, Debug)]
 pub struct Buffer {
     text: String,
     starts: Vec<usize>,
+    /// Where each line's text ends, before its break.
+    ends: Vec<usize>,
     line_ids: Vec<u64>,
     stamp: u64,
 }
@@ -34,21 +36,27 @@ fn stamp() -> u64 {
     fresh_id()
 }
 
-fn starts(text: &str) -> Vec<usize> {
-    std::iter::once(0)
-        .chain(text.match_indices('\n').map(|(at, _)| at + 1))
-        .collect()
+/// Where each line starts, and where its text ends: before `\n` or `\r\n`, or at the text's end.
+fn lines(text: &str) -> (Vec<usize>, Vec<usize>) {
+    let (mut starts, mut ends) = (vec![0], Vec::new());
+    for (feed, _) in text.match_indices('\n') {
+        ends.push(feed - usize::from(text.as_bytes()[..feed].last() == Some(&b'\r')));
+        starts.push(feed + 1);
+    }
+    ends.push(text.len());
+    (starts, ends)
 }
 
 impl Buffer {
     /// A buffer holding `text`.
     pub fn new(text: impl Into<String>) -> Self {
         let text = text.into();
-        let starts = starts(&text);
+        let (starts, ends) = lines(&text);
         let line_ids = starts.iter().map(|_| fresh_id()).collect();
         Self {
             text,
             starts,
+            ends,
             line_ids,
             stamp: stamp(),
         }
@@ -86,12 +94,7 @@ impl Buffer {
 
     /// A line's bytes, without its line break.
     pub fn line_range(&self, line: usize) -> Range<usize> {
-        let start = self.starts[line];
-        let end = self.starts.get(line + 1).map_or(self.text.len(), |next| {
-            let feed = next - 1;
-            feed - usize::from(self.text[start..feed].ends_with('\r'))
-        });
-        start..end
+        self.starts[line]..self.ends[line]
     }
 
     /// A line's text, without its line break.
@@ -156,6 +159,11 @@ impl Buffer {
             .map_or(range.end, |(at, grapheme)| {
                 range.start + at + grapheme.len()
             })
+    }
+
+    /// Whether `offset` is a place in a line's text or at its end: not inside a character or a `\r\n` break.
+    pub(crate) fn holds(&self, offset: usize) -> bool {
+        self.text.is_char_boundary(offset) && offset <= self.line_range(self.line_of(offset)).end
     }
 
     /// Whether `offset` falls between grapheme clusters.
@@ -266,7 +274,7 @@ impl Buffer {
         let old_ids = std::mem::take(&mut self.line_ids);
         let old_len = self.text.len();
         self.text.replace_range(range.clone(), text);
-        let new_starts = starts(&self.text);
+        let (new_starts, new_ends) = lines(&self.text);
         let new_len = self.text.len();
         let delta = new_len as isize - old_len as isize;
         let (prefix, suffix) = {
@@ -319,6 +327,7 @@ impl Buffer {
         line_ids.extend((prefix..new_lines - suffix).map(|_| fresh_id()));
         line_ids.extend_from_slice(&old_ids[old_lines - suffix..]);
         self.starts = new_starts;
+        self.ends = new_ends;
         self.line_ids = line_ids;
         self.stamp = stamp();
     }
@@ -453,6 +462,22 @@ fn cluster_class(grapheme: &str) -> Class {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_edit_keeps_each_lines_end_before_its_break() {
+        let mut buffer = Buffer::new("a\r\nb\nc");
+        let lines = |buffer: &Buffer| -> Vec<String> {
+            (0..buffer.lines())
+                .map(|at| buffer.line(at).into())
+                .collect()
+        };
+        assert_eq!(lines(&buffer), ["a", "b", "c"]);
+        buffer.replace(4..4, "\r");
+        assert_eq!(lines(&buffer), ["a", "b", "c"]);
+        buffer.replace(1..2, "");
+        assert_eq!(buffer, Buffer::new("a\nb\r\nc"));
+        assert_eq!(lines(&buffer), ["a", "b", "c"]);
+    }
 
     #[test]
     fn lines_split_at_breaks_and_points_count_characters() {

@@ -236,6 +236,7 @@ impl CodeEditor {
 
     /// Scrolls so `line` heads the view.
     pub fn scroll_line_to_top(&self, line: usize) {
+        self.pending_reveal.set(None);
         self.scroll
             .scroll_to_item_strict(line + self.pad, ScrollStrategy::Top);
     }
@@ -407,6 +408,7 @@ impl CodeEditor {
 
     /// Scrolls so the row under a minimap point sits in the middle of the view.
     fn jump(&mut self, y: Pixels, cx: &mut Context<Self>) {
+        self.pending_reveal.set(None);
         let bounds = self.frame.minimap;
         let rows = self.frame.rows.len().max(1) as f32;
         let tall = (self.frame.line * 0.15).min(bounds.size.height / rows);
@@ -484,6 +486,12 @@ impl CodeEditor {
 
     /// Where the code starts beside a gutter and a custom column measured at `advance`.
     pub(crate) fn code_start(&self, advance: Pixels, column: Pixels) -> Pixels {
+        let [gutter, column, inset] = self.before_code(advance, column);
+        gutter + column + inset
+    }
+
+    /// The gutter, the custom column with its room, and the code's inset, at `advance`.
+    fn before_code(&self, advance: Pixels, column: Pixels) -> [Pixels; 3] {
         let column_total = if column <= Pixels::ZERO {
             Pixels::ZERO
         } else {
@@ -494,7 +502,7 @@ impl CodeEditor {
         } else {
             advance
         };
-        advance * self.gutter_columns() as f32 + column_total + inset
+        [advance * self.gutter_columns() as f32, column_total, inset]
     }
 
     /// The custom gutter column's width with its inset and divider.
@@ -514,7 +522,8 @@ impl CodeEditor {
 
     /// `wrap_width` with a custom gutter column measured at `advance`.
     fn wrap_width_for(&self, advance: Pixels, column: Pixels) -> Pixels {
-        self.width - self.code_start(advance, column) - advance
+        let [gutter, column, inset] = self.before_code(advance, column);
+        self.width - gutter - column - inset - advance
     }
 
     /// Keeps the caret's line mid-view.
@@ -613,7 +622,7 @@ impl Render for CodeEditor {
         self.frame.wrapped = wrapped;
         self.measure_extent(window, cx);
         // It stays until a frame paints at the width these rows wrapped to.
-        if let Some(pending) = self.pending_reveal {
+        if let Some(pending) = self.pending_reveal.get() {
             let offset = pending.offset.min(self.buffer.len());
             let row = match pending.glyph {
                 true => self.glyph_row(offset, cx),
@@ -701,7 +710,7 @@ impl Render for CodeEditor {
                                 editor.width = bounds.size.width;
                                 cx.notify();
                             } else {
-                                editor.pending_reveal = None;
+                                editor.pending_reveal.set(None);
                             }
                             editor.metrics.wheel = wheel;
                             editor.metrics.top = bounds.origin.y;

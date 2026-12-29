@@ -85,12 +85,8 @@ impl CodeEditor {
             return self.set_selections(all, cx);
         }
         let needle = self.buffer.text()[primary.range()].to_string();
-        let text = self.buffer.text();
-        let after = primary.range().end;
-        let found = (text[after..].match_indices(&needle))
-            .map(|(at, _)| after + at)
-            .chain(text.match_indices(&needle).map(|(at, _)| at))
-            .find(|at| self.whole(&(*at..at + needle.len())));
+        let found = (self.whole_match(&needle, primary.range().end))
+            .or_else(|| self.whole_match(&needle, 0));
         let Some(start) = found else {
             return;
         };
@@ -110,6 +106,20 @@ impl CodeEditor {
         });
         self.set_selections(all, cx);
         self.reveal(true, cx);
+    }
+
+    /// Where `needle` next starts from `from` with both ends between graphemes; a match refused may overlap one that is whole.
+    fn whole_match(&self, needle: &str, mut from: usize) -> Option<usize> {
+        let text = self.buffer.text();
+        let step = needle.chars().next()?.len_utf8();
+        while let Some(at) = text[from..].find(needle) {
+            let start = from + at;
+            if self.whole(&(start..start + needle.len())) {
+                return Some(start);
+            }
+            from = start + step;
+        }
+        None
     }
 
     /// Escape: one cursor again, where the primary one was, and no ghost text.
@@ -342,24 +352,24 @@ impl CodeEditor {
         } else {
             ScrollStrategy::Top
         };
-        self.pending_reveal = Some(PendingReveal {
+        self.pending_reveal.set(Some(PendingReveal {
             offset: self.primary().head,
             glyph: false,
             strategy,
             strict: false,
-        });
+        }));
         self.reveal_x = true;
         cx.notify();
     }
 
     /// Scrolls the row of `offset` to the middle of the view, even when it shows already; the selection stays.
     pub fn center_on(&mut self, offset: usize, cx: &mut Context<Self>) {
-        self.pending_reveal = Some(PendingReveal {
+        self.pending_reveal.set(Some(PendingReveal {
             offset: offset.min(self.buffer.len()),
             glyph: false,
             strategy: ScrollStrategy::Center,
             strict: true,
-        });
+        }));
         cx.notify();
     }
 }

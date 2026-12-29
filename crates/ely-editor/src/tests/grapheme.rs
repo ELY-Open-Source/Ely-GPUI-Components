@@ -8,7 +8,7 @@ use gpui::{
 };
 
 use super::editor;
-use crate::{cursor::Motion, layout::Shown, view::minimap_spans};
+use crate::{GhostText, InlayHint, cursor::Motion, layout::Shown, view::minimap_spans};
 
 #[gpui::test]
 fn arrows_and_deletion_keep_graphemes_whole(cx: &mut TestAppContext) {
@@ -235,5 +235,60 @@ fn input_over_part_of_a_grapheme_is_refused_outside_its_composition(cx: &mut Tes
         assert_eq!(editor.text(), "a\u{301}xb");
         editor.replace_text_in_range(Some(1..2), "\u{302}", window, cx);
         assert_eq!(editor.text(), "a\u{302}xb", "a composition ends inside one");
+    });
+}
+
+#[gpui::test]
+fn select_next_finds_a_whole_match_that_overlaps_a_refused_one(cx: &mut TestAppContext) {
+    for (text, first, next) in [
+        ("\n\nx\r\n\n\n", 0..2, 5..7),
+        ("x\r\n\n\ny\n\n", 6..8, 3..5),
+    ] {
+        let (editor, cx) = editor(text, cx);
+        editor.update(cx, |editor, cx| {
+            editor.select(iter::once(first), cx);
+            editor.select_next(cx);
+            assert_eq!(editor.primary().range(), next, "{text:?}");
+        });
+    }
+}
+
+#[gpui::test]
+fn notes_inside_a_line_break_are_refused(cx: &mut TestAppContext) {
+    let (editor, cx) = editor("a\r\nb", cx);
+    for ghost in ["one", "one\ntwo"] {
+        for (offset, kept) in [(2, false), (1, true)] {
+            editor.update(cx, |editor, cx| {
+                editor.set_ghost_text(
+                    Some(GhostText {
+                        offset,
+                        text: ghost.into(),
+                    }),
+                    cx,
+                );
+                assert_eq!(editor.marks.ghost.is_some(), kept, "{ghost:?} at {offset}");
+            });
+            cx.run_until_parked();
+        }
+    }
+    editor.update(cx, |editor, cx| {
+        let hint = |offset| InlayHint {
+            offset,
+            text: "hint".into(),
+        };
+        editor.set_inlay_hints(vec![hint(1), hint(2)], cx);
+        assert_eq!(editor.marks.hints, vec![hint(1)]);
+    });
+}
+
+#[gpui::test]
+fn lines_pasted_at_each_cursor_leave_their_breaks_behind(cx: &mut TestAppContext) {
+    let (editor, cx) = editor("a\r\nb\r\n", cx);
+    editor.update(cx, |editor, cx| {
+        editor.select([1..1, 4..4], cx);
+        editor.paste("x\r\ny", cx);
+        assert_eq!(editor.text(), "ax\r\nby\r\n");
+        let heads: Vec<usize> = editor.selections().iter().map(|it| it.head).collect();
+        assert_eq!(heads, [2, 6], "no caret sits inside a break");
     });
 }

@@ -280,8 +280,9 @@ impl RenderOnce for EllipsisTooltip {
 #[cfg(test)]
 mod tests {
     use gpui::{TextAlign, px};
+    use unicode_segmentation::UnicodeSegmentation;
 
-    use super::{elide, offset};
+    use super::{elide, front, offset};
 
     #[test]
     fn a_line_starts_by_its_alignment() {

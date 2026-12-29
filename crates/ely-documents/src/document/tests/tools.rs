@@ -77,7 +77,7 @@ fn a_new_table_after_end_keeps_crlf(cx: &mut TestAppContext) {
     cx.update(|window, cx| window.focus(&focus, cx));
     cx.simulate_keystrokes("end");
     let caret = editor.read_with(cx, |editor, _| editor.primary().range().start);
-    assert_eq!(caret, 6, "End lands between CR and LF");
+    assert_eq!(caret, 5, "End lands before the whole break");
     document.update(cx, |document, cx| {
         document.insert_table(cx).expect("inserted")
     });

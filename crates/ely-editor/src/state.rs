@@ -1,4 +1,4 @@
-use std::{collections::BTreeSet, ops::Range, time::Duration};
+use std::{cell::Cell, collections::BTreeSet, ops::Range, time::Duration};
 
 use gpui::{
     App, AppContext as _, Context, EventEmitter, FocusHandle, Focusable, FontWeight, Pixels,
@@ -191,7 +191,7 @@ pub struct CodeEditor {
     /// A keyboard move or edit reveals the caret after the next layout.
     pub(crate) reveal_x: bool,
     /// A row reveal waits for the next frame so it reads the current wrap starts.
-    pub(crate) pending_reveal: Option<PendingReveal>,
+    pub(crate) pending_reveal: Cell<Option<PendingReveal>>,
     /// The caret row, view and line heights last centered.
     pub(crate) centered: Option<(usize, Pixels, Pixels)>,
     /// Typewriter room rows at each end.
@@ -301,7 +301,7 @@ impl CodeEditor {
             metrics: Metrics::default(),
             extent: None,
             reveal_x: false,
-            pending_reveal: None,
+            pending_reveal: Cell::new(None),
             centered: None,
             pad: 0,
             dragging: false,
@@ -504,7 +504,7 @@ impl CodeEditor {
         self.selections = vec![Selection::caret(0)];
         self.folded.clear();
         (self.marked, self.composing) = (None, None);
-        self.pending_reveal = None;
+        self.pending_reveal.set(None);
         anchors::clear(&mut self.marks);
         self.extent = None;
         self.reveal_x = true;
@@ -584,8 +584,7 @@ impl CodeEditor {
 
     /// Notes set into the code; one that does not fit is logged and dropped.
     pub fn set_inlay_hints(&mut self, mut hints: Vec<InlayHint>, cx: &mut Context<Self>) {
-        let text = self.buffer.text();
-        hints.retain(|hint| kept(text.is_char_boundary(hint.offset), "an inlay hint"));
+        hints.retain(|hint| kept(self.buffer.holds(hint.offset), "an inlay hint"));
         hints.sort_by_key(|hint| hint.offset);
         if self.marks.hints == hints {
             return;
@@ -603,8 +602,7 @@ impl CodeEditor {
 
     /// Suggested text at an offset, in grey until Tab takes it.
     pub fn set_ghost_text(&mut self, ghost: Option<GhostText>, cx: &mut Context<Self>) {
-        let text = self.buffer.text();
-        let ghost = ghost.filter(|ghost| kept(text.is_char_boundary(ghost.offset), "ghost text"));
+        let ghost = ghost.filter(|ghost| kept(self.buffer.holds(ghost.offset), "ghost text"));
         if self.marks.ghost == ghost {
             return;
         }
@@ -674,7 +672,7 @@ impl CodeEditor {
         self.selections = snapshot.selections;
         self.marked = None;
         self.composing = None;
-        self.pending_reveal = None;
+        self.pending_reveal.set(None);
         anchors::clear(&mut self.marks);
         self.extent = None;
         self.reveal_x = true;

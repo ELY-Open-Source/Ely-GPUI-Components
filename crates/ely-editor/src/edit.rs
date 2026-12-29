@@ -396,7 +396,9 @@ impl CodeEditor {
         if !self.editable() {
             return;
         }
-        let lines: Vec<&str> = text.split('\n').collect();
+        let lines: Vec<&str> = (text.split('\n'))
+            .map(|line| line.strip_suffix('\r').unwrap_or(line))
+            .collect();
         let edits = if lines.len() == self.selections.len() && lines.len() > 1 {
             self.in_order()
                 .iter()
@@ -472,12 +474,12 @@ impl CodeEditor {
             true => (range.end, false),
             false => (self.buffer.previous(range.end), true),
         };
-        self.pending_reveal = Some(PendingReveal {
+        self.pending_reveal.set(Some(PendingReveal {
             offset,
             glyph,
             strategy: ScrollStrategy::Center,
             strict: false,
-        });
+        }));
         self.reveal_x = true;
         cx.notify();
     }
