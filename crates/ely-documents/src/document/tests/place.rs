@@ -255,20 +255,67 @@ fn a_text_read_after_its_first_frame_opens_at_its_top(cx: &mut TestAppContext) {
     assert_eq!(top.item_ix, 0, "the view rests on block {}", top.item_ix);
 }
 
+/// Scrolls by `by`, then types `typed`.
+fn away(document: &Entity<MarkdownDocument>, by: f32, typed: &str, cx: &mut VisualTestContext) {
+    document.update(cx, |document, cx| document.scroll_by(px(by), cx));
+    frames(cx);
+    cx.simulate_input(typed);
+    frames(cx);
+}
+
 /// ElyOffice R30.58: a wheel away and back is no reason to click again.
 #[gpui::test]
 fn the_open_block_takes_keys_while_scrolled_away_and_back(cx: &mut TestAppContext) {
     let (document, cx) = open(&paragraphs(), MarkdownMode::Visual, cx);
     press(0, gpui::Modifiers::none(), cx);
-    cx.simulate_input("a");
+    away(&document, 2000.0, "b", cx);
+    assert!(document.read_with(cx, |document, cx| document.top_line(cx)) > 10);
+    away(&document, -9000.0, "c", cx);
+    assert_eq!(
+        document.read_with(cx, |document, cx| document.top_line(cx)),
+        0
+    );
+    let first = text(&document, cx).lines().next().map(str::to_owned);
+    assert_eq!(first.map(|line| line.len()), Some("Paragraph 0bc".len()));
+}
+
+/// The same words put in before it leave two blocks alike, the lower one open.
+#[gpui::test]
+fn the_open_block_keeps_its_field_as_a_twin_goes_in_above(cx: &mut TestAppContext) {
+    let (document, cx) = open(&paragraphs(), MarkdownMode::Visual, cx);
+    press(0, gpui::Modifiers::none(), cx);
+    document.update(cx, |document, cx| {
+        document.replace(vec![(0..0, "Paragraph 0\n\n".into())], cx)
+    });
     frames(cx);
-    let before = super::opened(&document, cx);
-    for (by, typed) in [(2000.0, "b"), (-2000.0, "c")] {
-        document.update(cx, |document, cx| document.scroll_by(px(by), cx));
-        frames(cx);
-        cx.simulate_input(typed);
+    away(&document, 2000.0, "b", cx);
+    away(&document, -9000.0, "c", cx);
+    let text = text(&document, cx);
+    let lines: Vec<_> = text.lines().step_by(2).take(3).collect();
+    assert_eq!(lines[0], "Paragraph 0", "the twin is not typed in");
+    assert_eq!(lines[1].len(), "Paragraph 0bc".len(), "{lines:?}");
+}
+
+#[gpui::test]
+fn a_change_elsewhere_moves_no_view_past_a_tall_open_block(cx: &mut TestAppContext) {
+    let long = format!("{}\n{}", fenced(200), paragraphs());
+    let (document, cx) = open(&long, MarkdownMode::Visual, cx);
+    press(0, gpui::Modifiers::none(), cx);
+    for _ in 0..8 {
+        document.update(cx, |document, cx| document.scroll_by(px(1000.0), cx));
         frames(cx);
     }
-    let after = super::opened(&document, cx);
-    assert_eq!(after.len(), before.len() + 2, "{before:?} then {after:?}");
+    let place = |cx: &mut VisualTestContext| {
+        document.read_with(cx, |document, cx| {
+            (document.scrolled(cx).0, document.top_line(cx))
+        })
+    };
+    let before = place(cx);
+    assert!(before.1 > 210, "past the block: {before:?}");
+    let last = long.rfind("Paragraph 99").expect("the last words");
+    document.update(cx, |document, cx| {
+        document.replace(vec![(last..last + 9, "PARAGRAPH".into())], cx)
+    });
+    frames(cx);
+    assert_eq!(place(cx), before);
 }

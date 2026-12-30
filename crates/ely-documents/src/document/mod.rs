@@ -413,9 +413,14 @@ impl MarkdownDocument {
         }
         let (head, tail) = alike(&self.parsed, &read);
         let old = self.parsed.blocks.len();
-        self.list
-            .splice(head..old - tail, read.blocks.len() - head - tail);
-        self.held = None;
+        let new = read.blocks.len();
+        self.list.splice(head..old - tail, new - head - tail);
+        // A kept item keeps its focus handle, at its new place.
+        self.held = self.held.and_then(|(ix, field)| match ix {
+            ix if ix < head => Some((ix, field)),
+            ix if ix >= old - tail => Some((ix + new - old, field)),
+            _ => None,
+        });
         // A first read lands before the tail the list rested on.
         if old == 0 {
             self.list.scroll_to(ListOffset {

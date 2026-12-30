@@ -91,10 +91,15 @@ impl MarkdownDocument {
             return;
         }
         let top = self.list.logical_scroll_top();
+        // One item alone may hold the field: the list draws the first it finds.
+        let left = self.held.filter(|(at, of)| *of == field && *at != ix);
+        if let Some((at, _)) = left {
+            self.list.splice_focusable(at..at + 1, [None]);
+        }
         self.list
             .splice_focusable(ix..ix + 1, [Some(open.input.focus_handle(cx))]);
         // The list goes to the top of an item it takes anew.
-        if top.item_ix == ix {
+        if top.item_ix == ix || left.is_some_and(|(at, _)| at == top.item_ix) {
             self.list.scroll_to(top);
         }
         self.held = Some((ix, field));
