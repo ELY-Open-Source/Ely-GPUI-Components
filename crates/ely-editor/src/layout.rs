@@ -1,8 +1,12 @@
 use std::{collections::BTreeSet, ops::Range};
 
 use gpui::{HighlightStyle, SharedString};
+use unicode_segmentation::UnicodeSegmentation;
 
-use super::{buffer::Buffer, state::Marks};
+use super::{
+    buffer::{Buffer, grapheme_width},
+    state::Marks,
+};
 
 /// Rows an inline chat takes below its line.
 pub(crate) const CHAT_ROWS: usize = 3;
@@ -176,17 +180,19 @@ impl Shown {
         let mut text = String::with_capacity(self.text.len());
         let mut byte_map = Vec::new();
         let mut column = 0;
-        for (original, (at, ch)) in self.text.char_indices().enumerate() {
-            if ch == '\t' {
-                let spaces = size - column % size;
+        let mut char_index = 0;
+        for (at, grapheme) in self.text.grapheme_indices(true) {
+            if grapheme == "\t" {
+                let spaces = grapheme_width(grapheme, column, size);
                 text.extend(std::iter::repeat_n(' ', spaces));
-                self.tabs.push((original, spaces - 1));
+                self.tabs.push((char_index, spaces - 1));
                 byte_map.push((at, spaces - 1));
                 column += spaces;
             } else {
-                text.push(ch);
-                column += 1;
+                text.push_str(grapheme);
+                column += grapheme_width(grapheme, column, size);
             }
+            char_index += grapheme.chars().count();
         }
         let byte = |at: usize| {
             at + byte_map
@@ -200,6 +206,29 @@ impl Shown {
         }
         self.text = text.into();
         self
+    }
+
+    /// The visual columns drawn columns `start` to `end` take.
+    pub(crate) fn width(&self, start: usize, end: usize) -> usize {
+        let text: String = self.text.chars().take(end).skip(start).collect();
+        (text.graphemes(true))
+            .map(|grapheme| grapheme_width(grapheme, 0, 1))
+            .sum()
+    }
+
+    /// The drawn column in `start..=last`, between graphemes, nearest `goal` visual columns past `start`.
+    pub(crate) fn nearest(&self, start: usize, last: usize, goal: usize) -> usize {
+        let text: String = self.text.chars().take(last).skip(start).collect();
+        let (mut best, mut best_distance) = (start, goal);
+        let (mut column, mut drawn) = (start, 0);
+        for grapheme in text.graphemes(true) {
+            column += grapheme.chars().count();
+            drawn += grapheme_width(grapheme, 0, 1);
+            if drawn.abs_diff(goal) < best_distance {
+                (best, best_distance) = (column, drawn.abs_diff(goal));
+            }
+        }
+        best
     }
 
     /// Where a byte of the line lands; a range's end lands before a note set in at it.
@@ -366,6 +395,12 @@ mod tests {
             Some(blue),
             "the later span wins where both lie"
         );
+    }
+
+    #[test]
+    fn tabs_follow_wide_and_combining_grapheme_columns() {
+        let shown = Shown::new("e\u{301}\t😄\tb", Vec::new(), Vec::new()).with_tabs(4);
+        assert_eq!(shown.text.as_ref(), "e\u{301}   😄  b");
     }
 
     #[test]

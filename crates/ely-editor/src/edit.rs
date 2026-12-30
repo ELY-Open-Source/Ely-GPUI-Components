@@ -48,12 +48,15 @@ impl CodeEditor {
             .iter()
             .rposition(|(range, _)| range.start <= primary)
             .unwrap_or(0);
-        let mut carets = replace_each(&mut self.buffer, edits);
+        let mut carets: Vec<Selection> = replace_each(&mut self.buffer, edits)
+            .into_iter()
+            .map(|caret| Selection::caret(self.buffer.rest(caret.head)))
+            .collect();
         let lead = carets.remove(lead);
         carets.push(lead);
         self.selections = merged(carets);
         self.marked = None;
-        anchors::shift(&mut self.marks, &spans);
+        anchors::shift(&mut self.marks, &spans, &self.buffer);
         self.commit(before, typing, cx);
         self.reveal(true, cx);
     }
@@ -204,7 +207,7 @@ impl CodeEditor {
         }
         if let Some(ghost) = self.marks.ghost.take() {
             crate::info!("code editor: ghost text taken");
-            self.set_selections(vec![Selection::caret(ghost.offset)], cx);
+            self.set_selections(vec![Selection::caret(self.buffer.rest(ghost.offset))], cx);
             return self.insert(&ghost.text, false, cx);
         }
         let tab = self.options.tab;
@@ -217,8 +220,7 @@ impl CodeEditor {
                 .selections
                 .iter()
                 .map(|selection| {
-                    let (line, column) = self.buffer.point(selection.range().start);
-                    let column = visual_column(self.buffer.line(line), column, tab);
+                    let column = self.buffer.visual_point(selection.range().start, tab).1;
                     (selection.range(), " ".repeat(tab - column % tab))
                 })
                 .collect();
@@ -280,15 +282,15 @@ impl CodeEditor {
             }
             moved.max(0) as usize
         };
+        self.apply(edits, false, cx);
         let kept: Vec<Selection> = kept
             .into_iter()
             .map(|selection| Selection {
-                anchor: shift(selection.anchor),
-                head: shift(selection.head),
+                anchor: self.buffer.rest(shift(selection.anchor)),
+                head: self.buffer.rest(shift(selection.head)),
                 goal: None,
             })
             .collect();
-        self.apply(edits, false, cx);
         self.set_selections(kept, cx);
     }
 
@@ -302,7 +304,8 @@ impl CodeEditor {
             .into_iter()
             .filter(|line| !self.buffer.line(*line).trim().is_empty())
             .collect();
-        let commented = |line: usize| self.buffer.line(line).trim_start().starts_with("//");
+        let commented =
+            |line: usize| self.buffer.line(line)[self.buffer.indent(line)..].starts_with("//");
         let kept = self.selections.clone();
         let edits = if !lines.is_empty() && lines.iter().all(|line| commented(*line)) {
             lines
@@ -397,12 +400,12 @@ impl CodeEditor {
         if !self.editable() {
             return;
         }
-        let lines: Vec<&str> = text.split('\n').collect();
-        let edits = if lines.len() == self.selections.len() && lines.len() > 1 {
+        let pasted = Buffer::new(text);
+        let edits = if pasted.lines() == self.selections.len() && pasted.lines() > 1 {
             self.in_order()
                 .iter()
-                .zip(lines)
-                .map(|(selection, line)| (selection.range(), line.to_string()))
+                .enumerate()
+                .map(|(line, selection)| (selection.range(), pasted.line(line).to_string()))
                 .collect()
         } else {
             self.selections
@@ -505,22 +508,10 @@ impl CodeEditor {
         self.apply(edits, false, cx);
     }
 
-    /// Whether both ends of `range` fall between whole characters of the text.
-    fn whole(&self, range: &Range<usize>) -> bool {
-        let text = self.buffer.text();
-        text.is_char_boundary(range.start) && text.is_char_boundary(range.end)
+    /// Whether both ends of `range` fall between whole grapheme clusters of the text.
+    pub(crate) fn whole(&self, range: &Range<usize>) -> bool {
+        self.buffer.is_grapheme_boundary(range.start) && self.buffer.is_grapheme_boundary(range.end)
     }
-}
-
-/// The visual column of `column` characters on `line`, with tab stops.
-fn visual_column(line: &str, column: usize, tab: usize) -> usize {
-    line.chars().take(column).fold(0, |column, ch| {
-        if ch == '\t' {
-            column + tab - column % tab
-        } else {
-            column + 1
-        }
-    })
 }
 
 /// How many bytes one outdent removes from `line`: up to one tab stop of leading whitespace.

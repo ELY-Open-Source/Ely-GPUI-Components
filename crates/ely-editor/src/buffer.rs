@@ -3,11 +3,16 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
 };
 
-/// Source text and where each line starts, in bytes.
+use unicode_segmentation::UnicodeSegmentation;
+use unicode_width::UnicodeWidthStr;
+
+/// Source text and where each line starts and ends, in bytes.
 #[derive(Clone, Debug)]
 pub struct Buffer {
     text: String,
     starts: Vec<usize>,
+    /// Where each line's text ends, before its break.
+    ends: Vec<usize>,
     line_ids: Vec<u64>,
     stamp: u64,
 }
@@ -31,21 +36,27 @@ fn stamp() -> u64 {
     fresh_id()
 }
 
-fn starts(text: &str) -> Vec<usize> {
-    std::iter::once(0)
-        .chain(text.match_indices('\n').map(|(at, _)| at + 1))
-        .collect()
+/// Where each line starts, and where its text ends: before `\n` or `\r\n`, or at the text's end.
+fn lines(text: &str) -> (Vec<usize>, Vec<usize>) {
+    let (mut starts, mut ends) = (vec![0], Vec::new());
+    for (feed, _) in text.match_indices('\n') {
+        ends.push(feed - usize::from(text.as_bytes()[..feed].last() == Some(&b'\r')));
+        starts.push(feed + 1);
+    }
+    ends.push(text.len());
+    (starts, ends)
 }
 
 impl Buffer {
     /// A buffer holding `text`.
     pub fn new(text: impl Into<String>) -> Self {
         let text = text.into();
-        let starts = starts(&text);
+        let (starts, ends) = lines(&text);
         let line_ids = starts.iter().map(|_| fresh_id()).collect();
         Self {
             text,
             starts,
+            ends,
             line_ids,
             stamp: stamp(),
         }
@@ -83,12 +94,7 @@ impl Buffer {
 
     /// A line's bytes, without its line break.
     pub fn line_range(&self, line: usize) -> Range<usize> {
-        let start = self.starts[line];
-        let end = self
-            .starts
-            .get(line + 1)
-            .map_or(self.text.len(), |next| next - 1);
-        start..end
+        self.starts[line]..self.ends[line]
     }
 
     /// A line's text, without its line break.
@@ -108,29 +114,163 @@ impl Buffer {
         (line, column)
     }
 
-    /// The offset at a line and a column in characters, held to the line's end.
+    /// The offset at a line and a column in characters, held to the line's end and snapped to a
+    /// grapheme boundary.
     pub fn offset(&self, line: usize, column: usize) -> usize {
-        let range = self.line_range(line.min(self.lines() - 1));
-        self.text[range.clone()]
+        let line = line.min(self.lines() - 1);
+        let range = self.line_range(line);
+        let at = self.text[range.clone()]
             .char_indices()
             .nth(column)
-            .map_or(range.end, |(at, _)| range.start + at)
+            .map_or(range.end, |(at, _)| range.start + at);
+        self.grapheme_floor(line, at)
     }
 
-    /// The character after `offset`, or the end.
+    fn grapheme_floor(&self, line: usize, offset: usize) -> usize {
+        let range = self.line_range(line);
+        let offset = offset.clamp(range.start, range.end);
+        let mut floor = range.start;
+        for (at, grapheme) in self.text[range.clone()].grapheme_indices(true) {
+            let start = range.start + at;
+            let end = start + grapheme.len();
+            if end <= offset {
+                floor = end;
+            } else if start < offset {
+                return start;
+            } else {
+                break;
+            }
+        }
+        floor
+    }
+
+    /// The grapheme after `offset`, or the end.
     pub fn next(&self, offset: usize) -> usize {
-        self.text[offset..]
-            .chars()
-            .next()
-            .map_or(offset, |ch| offset + ch.len_utf8())
+        let offset = offset.min(self.len());
+        let line = self.line_of(offset);
+        let range = self.line_range(line);
+        if offset >= range.end {
+            return self.starts.get(line + 1).copied().unwrap_or(offset);
+        }
+        let local = offset - range.start;
+        self.text[range.clone()]
+            .grapheme_indices(true)
+            .find(|(at, grapheme)| at + grapheme.len() > local)
+            .map_or(range.end, |(at, grapheme)| {
+                range.start + at + grapheme.len()
+            })
     }
 
-    /// The character before `offset`, or the start.
+    /// Whether `offset` is a place in a line's text or at its end: not inside a character or a `\r\n` break.
+    pub(crate) fn holds(&self, offset: usize) -> bool {
+        self.text.is_char_boundary(offset) && offset <= self.line_range(self.line_of(offset)).end
+    }
+
+    /// Whether `offset` falls between grapheme clusters.
+    pub(crate) fn is_grapheme_boundary(&self, offset: usize) -> bool {
+        if offset > self.len() {
+            return false;
+        }
+        if offset == 0 || offset == self.len() {
+            return true;
+        }
+        let line = self.line_of(offset);
+        let range = self.line_range(line);
+        if offset == range.start {
+            return true;
+        }
+        if offset > range.end {
+            return false;
+        }
+        let local = offset - range.start;
+        self.text[range.clone()]
+            .grapheme_indices(true)
+            .any(|(at, grapheme)| at == local || at + grapheme.len() == local)
+    }
+
+    /// Where a place an edit left at `offset` rests: before the break around it, or past the grapheme around it.
+    pub(crate) fn rest(&self, offset: usize) -> usize {
+        let range = self.line_range(self.line_of(offset));
+        if offset >= range.end {
+            return range.end;
+        }
+        let beside = &self.text.as_bytes()[offset.saturating_sub(1)..=offset];
+        // Two ASCII characters of one line never join.
+        if offset == range.start || beside.is_ascii() {
+            return offset;
+        }
+        let local = offset - range.start;
+        self.text[range.clone()]
+            .grapheme_indices(true)
+            .map(|(at, grapheme)| at + grapheme.len())
+            .find(|end| *end >= local)
+            .map_or(range.end, |end| range.start + end)
+    }
+
+    /// The grapheme before `offset`, or the start.
     pub fn previous(&self, offset: usize) -> usize {
-        self.text[..offset]
-            .chars()
-            .next_back()
-            .map_or(offset, |ch| offset - ch.len_utf8())
+        let offset = offset.min(self.len());
+        let line = self.line_of(offset);
+        let range = self.line_range(line);
+        if offset <= range.start {
+            return match line {
+                0 => 0,
+                _ => self.line_range(line - 1).end,
+            };
+        }
+        if offset > range.end {
+            return range.end;
+        }
+        let local = offset - range.start;
+        self.text[range.clone()]
+            .grapheme_indices(true)
+            .rev()
+            .find(|(at, _)| *at < local)
+            .map_or(range.start, |(at, _)| range.start + at)
+    }
+
+    /// An offset's line and visual column, with wide graphemes and tab stops.
+    pub(crate) fn visual_point(&self, offset: usize, tab: usize) -> (usize, usize) {
+        let offset = offset.min(self.len());
+        let line = self.line_of(offset);
+        let range = self.line_range(line);
+        let offset = self.grapheme_floor(line, offset);
+        let local = offset - range.start;
+        let mut column = 0;
+        for (at, grapheme) in self.text[range.clone()].grapheme_indices(true) {
+            if at >= local {
+                break;
+            }
+            column += grapheme_width(grapheme, column, tab);
+        }
+        (line, column)
+    }
+
+    /// The grapheme boundary on `line` nearest visual `column`.
+    pub(crate) fn visual_offset(&self, line: usize, column: usize, tab: usize) -> usize {
+        let line = line.min(self.lines() - 1);
+        let range = self.line_range(line);
+        let text = &self.text[range.clone()];
+        let (mut best, mut best_distance) = (range.start, usize::MAX);
+        let mut drawn: usize = 0;
+        for (at, grapheme) in text.grapheme_indices(true) {
+            let distance = drawn.abs_diff(column);
+            if distance < best_distance {
+                best = range.start + at;
+                best_distance = distance;
+            }
+            drawn += grapheme_width(grapheme, drawn, tab);
+        }
+        let distance = drawn.abs_diff(column);
+        if distance < best_distance {
+            best = range.end;
+        }
+        best
+    }
+
+    /// Where a line's text starts, past its indent.
+    pub(crate) fn text_start(&self, line: usize) -> usize {
+        self.rest(self.starts[line] + self.indent(line))
     }
 
     /// How far a line is indented, in characters.
@@ -158,7 +298,7 @@ impl Buffer {
         let old_ids = std::mem::take(&mut self.line_ids);
         let old_len = self.text.len();
         self.text.replace_range(range.clone(), text);
-        let new_starts = starts(&self.text);
+        let (new_starts, new_ends) = lines(&self.text);
         let new_len = self.text.len();
         let delta = new_len as isize - old_len as isize;
         let (prefix, suffix) = {
@@ -211,6 +351,7 @@ impl Buffer {
         line_ids.extend((prefix..new_lines - suffix).map(|_| fresh_id()));
         line_ids.extend_from_slice(&old_ids[old_lines - suffix..]);
         self.starts = new_starts;
+        self.ends = new_ends;
         self.line_ids = line_ids;
         self.stamp = stamp();
     }
@@ -237,87 +378,130 @@ fn class(ch: char) -> Class {
 impl Buffer {
     /// The start of the word before `offset`, over any spaces first; a line start stops it.
     pub fn word_start(&self, offset: usize) -> usize {
-        let line_start = self.starts[self.line_of(offset)];
-        if offset == line_start {
-            return self.previous(offset);
+        let offset = offset.min(self.len());
+        let line = self.line_of(offset);
+        let range = self.line_range(line);
+        if offset <= range.start {
+            return if line == 0 { 0 } else { self.previous(offset) };
         }
-        let mut chars = self.text[line_start..offset]
-            .char_indices()
-            .rev()
-            .peekable();
-        while chars
-            .next_if(|(_, ch)| class(*ch) == Class::Space)
-            .is_some()
-        {}
-        let Some(&(_, first)) = chars.peek() else {
-            return line_start;
-        };
-        let kind = class(first);
-        let mut at = offset;
-        for (ix, ch) in chars {
-            if class(ch) != kind {
-                break;
-            }
-            at = line_start + ix;
+        let local = offset - range.start;
+        let clusters: Vec<(usize, &str)> = self.text[range.clone()]
+            .grapheme_indices(true)
+            .filter(|(at, _)| *at < local)
+            .collect();
+        let mut end = clusters.len();
+        while end > 0 && cluster_class(clusters[end - 1].1) == Class::Space {
+            end -= 1;
         }
-        at.min(offset)
+        if end == 0 {
+            return range.start;
+        }
+        let kind = cluster_class(clusters[end - 1].1);
+        let mut start = end - 1;
+        while start > 0 && cluster_class(clusters[start - 1].1) == kind {
+            start -= 1;
+        }
+        range.start + clusters[start].0
     }
 
     /// The end of the word after `offset`, over any spaces first; a line end stops it.
     pub fn word_end(&self, offset: usize) -> usize {
-        let line_end = self.line_range(self.line_of(offset)).end;
-        if offset == line_end {
+        let offset = offset.min(self.len());
+        let line = self.line_of(offset);
+        let range = self.line_range(line);
+        if offset >= range.end {
             return self.next(offset);
         }
-        let mut chars = self.text[offset..line_end].char_indices().peekable();
-        while chars
-            .next_if(|(_, ch)| class(*ch) == Class::Space)
-            .is_some()
-        {}
-        let Some(&(_, first)) = chars.peek() else {
-            return line_end;
-        };
-        let kind = class(first);
-        let mut at = line_end;
-        for (ix, ch) in chars {
-            if class(ch) != kind {
-                at = offset + ix;
-                break;
-            }
+        let local = offset - range.start;
+        let clusters: Vec<(usize, &str)> = self.text[range.clone()]
+            .grapheme_indices(true)
+            .filter(|(at, grapheme)| at + grapheme.len() > local)
+            .collect();
+        let mut start = 0;
+        while start < clusters.len() && cluster_class(clusters[start].1) == Class::Space {
+            start += 1;
         }
-        at
+        let Some((_, first)) = clusters.get(start) else {
+            return range.end;
+        };
+        let kind = cluster_class(first);
+        let mut end = start + 1;
+        while end < clusters.len() && cluster_class(clusters[end].1) == kind {
+            end += 1;
+        }
+        let (at, grapheme) = clusters[end - 1];
+        range.start + at + grapheme.len()
     }
 
     /// The word around `offset`, or the run of marks or spaces it sits in.
     pub fn word_at(&self, offset: usize) -> Range<usize> {
+        let offset = offset.min(self.len());
         let range = self.line_range(self.line_of(offset));
-        let line = &self.text[range.clone()];
-        let at = offset - range.start;
-        let kind = line[at..]
-            .chars()
-            .next()
-            .or_else(|| line[..at].chars().next_back())
-            .map(class);
-        let Some(kind) = kind else {
+        let local = offset - range.start;
+        let clusters: Vec<(usize, &str)> =
+            self.text[range.clone()].grapheme_indices(true).collect();
+        let Some(ix) = clusters
+            .iter()
+            .position(|(at, grapheme)| *at <= local && local < at + grapheme.len())
+            .or_else(|| {
+                clusters
+                    .iter()
+                    .rposition(|(at, grapheme)| at + grapheme.len() <= local)
+            })
+        else {
             return offset..offset;
         };
-        let start = line[..at]
-            .char_indices()
-            .rev()
-            .take_while(|(_, ch)| class(*ch) == kind)
-            .last()
-            .map_or(at, |(ix, _)| ix);
-        let end = line[at..]
-            .char_indices()
-            .find(|(_, ch)| class(*ch) != kind)
-            .map_or(line.len(), |(ix, _)| at + ix);
-        range.start + start..range.start + end
+        let kind = cluster_class(clusters[ix].1);
+        let mut start = ix;
+        while start > 0 && cluster_class(clusters[start - 1].1) == kind {
+            start -= 1;
+        }
+        let mut end = ix + 1;
+        while end < clusters.len() && cluster_class(clusters[end].1) == kind {
+            end += 1;
+        }
+        let from = range.start + clusters[start].0;
+        let (at, grapheme) = clusters[end - 1];
+        from..range.start + at + grapheme.len()
+    }
+}
+
+pub(crate) fn grapheme_width(grapheme: &str, column: usize, tab: usize) -> usize {
+    if grapheme == "\t" {
+        let tab = tab.max(1);
+        tab - column % tab
+    } else {
+        UnicodeWidthStr::width(grapheme)
+    }
+}
+
+fn cluster_class(grapheme: &str) -> Class {
+    if grapheme.chars().all(char::is_whitespace) {
+        Class::Space
+    } else {
+        grapheme.chars().next().map_or(Class::Space, class)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_edit_keeps_each_lines_end_before_its_break() {
+        let mut buffer = Buffer::new("a\r\nb\nc");
+        let lines = |buffer: &Buffer| -> Vec<String> {
+            (0..buffer.lines())
+                .map(|at| buffer.line(at).into())
+                .collect()
+        };
+        assert_eq!(lines(&buffer), ["a", "b", "c"]);
+        buffer.replace(4..4, "\r");
+        assert_eq!(lines(&buffer), ["a", "b", "c"]);
+        buffer.replace(1..2, "");
+        assert_eq!(buffer, Buffer::new("a\nb\r\nc"));
+        assert_eq!(lines(&buffer), ["a", "b", "c"]);
+    }
 
     #[test]
     fn lines_split_at_breaks_and_points_count_characters() {
@@ -356,5 +540,59 @@ mod tests {
         assert_eq!(buffer.word_end(22), 23, "a line end steps to the next line");
         assert_eq!(buffer.word_at(6), 4..9);
         assert_eq!(buffer.word_at(10), 10..11, "a mark is its own run");
+    }
+
+    #[test]
+    fn grapheme_steps_cross_clusters_and_line_breaks() {
+        let text = "ae\u{301}🇯🇵z\nnext";
+        let buffer = Buffer::new(text);
+        let cluster_end = 1 + "e\u{301}".len();
+        let flag_end = cluster_end + "🇯🇵".len();
+        assert_eq!(buffer.next(0), 1);
+        assert_eq!(buffer.next(1), cluster_end);
+        assert_eq!(buffer.next(cluster_end), flag_end);
+        assert_eq!(buffer.previous(flag_end), cluster_end);
+        assert_eq!(buffer.previous(cluster_end), 1);
+        assert_eq!(buffer.previous(1), 0);
+        assert_eq!(
+            buffer.next(text.find('\n').unwrap()),
+            text.find('\n').unwrap() + 1
+        );
+        assert_eq!(
+            buffer.previous(text.find('\n').unwrap() + 1),
+            text.find('\n').unwrap()
+        );
+        assert!(buffer.is_grapheme_boundary(1));
+        assert!(!buffer.is_grapheme_boundary(2));
+        assert!(buffer.is_grapheme_boundary(cluster_end));
+        assert!(!buffer.is_grapheme_boundary(cluster_end + 2));
+        assert!(buffer.is_grapheme_boundary(flag_end));
+    }
+
+    #[test]
+    fn words_keep_combining_and_emoji_clusters_whole() {
+        let buffer = Buffer::new("xe\u{301} 👩‍👩‍👧‍👦z");
+        let cluster_end = 1 + "e\u{301}".len();
+        assert_eq!(buffer.word_at(1), 0..cluster_end);
+        let emoji = 5;
+        let emoji_end = emoji + "👩‍👩‍👧‍👦".len();
+        assert_eq!(buffer.word_at(emoji), emoji..emoji_end);
+        assert_eq!(buffer.word_start(emoji_end), emoji);
+        assert_eq!(buffer.word_end(emoji), emoji_end);
+    }
+
+    #[test]
+    fn visual_columns_respect_clusters_wide_glyphs_and_tabs() {
+        let buffer = Buffer::new("e\u{301}\t😄x\nabcd");
+        let line_end = "e\u{301}\t😄x".len();
+        let next_line = line_end + 1;
+        assert_eq!(buffer.visual_point(0, 4), (0, 0));
+        assert_eq!(buffer.visual_point("e\u{301}".len(), 4), (0, 1));
+        assert_eq!(buffer.visual_point("e\u{301}\t".len(), 4), (0, 4));
+        assert_eq!(buffer.visual_point(line_end, 4), (0, 7));
+        assert_eq!(buffer.visual_offset(1, 5, 4), next_line + 4);
+        assert_eq!(buffer.visual_offset(1, 0, 4), next_line);
+        assert_eq!(buffer.visual_offset(1, 99, 4), next_line + 4);
+        assert_eq!(buffer.offset(0, 2), "e\u{301}".len());
     }
 }

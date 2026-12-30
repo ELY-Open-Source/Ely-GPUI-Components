@@ -99,6 +99,7 @@ pub(crate) fn moved(
     selection: Selection,
     motion: Motion,
     extend: bool,
+    tab: usize,
 ) -> Selection {
     let head = selection.head;
     if !extend && !selection.is_empty() {
@@ -109,7 +110,7 @@ pub(crate) fn moved(
         }
     }
     let vertical = |lines: isize| {
-        let (line, column) = buffer.point(head);
+        let (line, column) = buffer.visual_point(head, tab);
         let goal = selection.goal.unwrap_or(column);
         let target = line as isize + lines;
         let offset = if target < 0 {
@@ -117,7 +118,7 @@ pub(crate) fn moved(
         } else if target >= buffer.lines() as isize {
             buffer.len()
         } else {
-            buffer.offset(target as usize, goal)
+            buffer.visual_offset(target as usize, goal, tab)
         };
         Selection {
             goal: Some(goal),
@@ -135,7 +136,7 @@ pub(crate) fn moved(
         Motion::LineStart => {
             let line = buffer.line_of(head);
             let start = buffer.line_range(line).start;
-            let text = buffer.line_range(line).start + buffer.indent(line);
+            let text = buffer.text_start(line);
             selection.to(if head == text { start } else { text }, extend)
         }
         Motion::LineEnd => selection.to(buffer.line_range(buffer.line_of(head)).end, extend),
@@ -214,32 +215,48 @@ mod tests {
     fn vertical_moves_keep_their_column_through_short_lines() {
         let buffer = Buffer::new("abcdef\nab\nabcdef");
         let start = Selection::caret(5);
-        let down = moved(&buffer, start, Motion::Down, false);
+        let down = moved(&buffer, start, Motion::Down, false, 4);
         assert_eq!(
             buffer.point(down.head),
             (1, 2),
             "held to the short line's end"
         );
-        let again = moved(&buffer, down, Motion::Down, false);
+        let again = moved(&buffer, down, Motion::Down, false, 4);
         assert_eq!(
             buffer.point(again.head),
             (2, 5),
             "back to the column it aimed for"
         );
-        let selected = moved(&buffer, start, Motion::End, true);
+        let selected = moved(&buffer, start, Motion::End, true, 4);
         assert_eq!(selected.range(), 5..buffer.len());
         assert_eq!(
-            moved(&buffer, selected, Motion::Left, false),
+            moved(&buffer, selected, Motion::Left, false, 4),
             Selection::caret(5)
         );
     }
 
     #[test]
+    fn vertical_moves_keep_visual_columns_and_grapheme_boundaries() {
+        let buffer = Buffer::new("e\u{301}\t😄x\nabcd");
+        let head = "e\u{301}\t😄".len();
+        let down = moved(&buffer, Selection::caret(head), Motion::Down, false, 4);
+        assert_eq!(down.head, "e\u{301}\t😄x\n".len() + 4);
+        assert_eq!(down.goal, Some(6));
+        let compact = Buffer::new("a\u{301}b\nabcdef");
+        let head = "a\u{301}".len();
+        let down = moved(&compact, Selection::caret(head), Motion::Down, false, 4);
+        assert_eq!(down.head, 5 + 1);
+        let wide = Buffer::new("😄x\nabcdef");
+        let down = moved(&wide, Selection::caret("😄".len()), Motion::Down, false, 4);
+        assert_eq!(down.head, 6 + 2);
+    }
+
+    #[test]
     fn home_toggles_between_the_text_and_the_line_start() {
         let buffer = Buffer::new("    let x;");
-        let first = moved(&buffer, Selection::caret(9), Motion::LineStart, false);
+        let first = moved(&buffer, Selection::caret(9), Motion::LineStart, false, 4);
         assert_eq!(first.head, 4);
-        assert_eq!(moved(&buffer, first, Motion::LineStart, false).head, 0);
+        assert_eq!(moved(&buffer, first, Motion::LineStart, false, 4).head, 0);
     }
 
     #[test]

@@ -26,9 +26,9 @@ impl CodeEditor {
                 {
                     return next;
                 }
-                let mut next = moved(&self.buffer, *selection, motion, extend);
+                let mut next = moved(&self.buffer, *selection, motion, extend, self.options.tab);
                 while vertical && hide[self.buffer.line_of(next.head)] {
-                    let again = moved(&self.buffer, next, motion, extend);
+                    let again = moved(&self.buffer, next, motion, extend, self.options.tab);
                     if again.head == next.head {
                         break;
                     }
@@ -54,7 +54,13 @@ impl CodeEditor {
     pub(crate) fn add_cursor(&mut self, below: bool, cx: &mut Context<Self>) {
         let primary = self.primary();
         let motion = if below { Motion::Down } else { Motion::Up };
-        let next = moved(&self.buffer, Selection::caret(primary.head), motion, false);
+        let next = moved(
+            &self.buffer,
+            Selection::caret(primary.head),
+            motion,
+            false,
+            self.options.tab,
+        );
         if next.head == primary.head {
             return;
         }
@@ -79,11 +85,8 @@ impl CodeEditor {
             return self.set_selections(all, cx);
         }
         let needle = self.buffer.text()[primary.range()].to_string();
-        let text = self.buffer.text();
-        let found = text[primary.range().end..]
-            .find(&needle)
-            .map(|at| primary.range().end + at)
-            .or_else(|| text.find(&needle));
+        let found = (self.whole_match(&needle, primary.range().end))
+            .or_else(|| self.whole_match(&needle, 0));
         let Some(start) = found else {
             return;
         };
@@ -103,6 +106,20 @@ impl CodeEditor {
         });
         self.set_selections(all, cx);
         self.reveal(true, cx);
+    }
+
+    /// Where `needle` next starts from `from` with both ends between graphemes; a match refused may overlap one that is whole.
+    fn whole_match(&self, needle: &str, mut from: usize) -> Option<usize> {
+        let text = self.buffer.text();
+        let step = needle.chars().next()?.len_utf8();
+        while let Some(at) = text[from..].find(needle) {
+            let start = from + at;
+            if self.whole(&(start..start + needle.len())) {
+                return Some(start);
+            }
+            from = start + step;
+        }
+        None
     }
 
     /// Escape: one cursor again, where the primary one was, and no ghost text.
@@ -231,6 +248,15 @@ impl CodeEditor {
         Some(self.buffer.offset(line, column))
     }
 
+    /// The offset nearest `goal` visual columns into row `ix`; none when notes fill the row.
+    fn row_offset_near(&self, ix: usize, goal: usize, cx: &App) -> Option<usize> {
+        let (line, start, end) = self.piece(ix)?;
+        let shown = Shown::new(self.row_text(line), self.notes(line, cx), Vec::new())
+            .with_tabs(self.options.tab);
+        let last = end.map_or(shown.text.chars().count(), |end| end - 1);
+        self.row_offset(ix, shown.nearest(start, last, goal), cx)
+    }
+
     /// Up, down, a page or a line edge over the rows wrapped lines draw; none where lines decide.
     fn row_motion(
         &self,
@@ -262,7 +288,11 @@ impl CodeEditor {
             .filter(|ix| self.piece(*ix).is_some())
             .collect();
         let from = texts.iter().position(|ix| *ix == here)? as isize;
-        let goal = selection.goal.unwrap_or(column - start);
+        let goal = selection.goal.unwrap_or_else(|| {
+            Shown::new(self.row_text(line), self.notes(line, cx), Vec::new())
+                .with_tabs(self.options.tab)
+                .width(start, column)
+        });
         let mut target = from + steps;
         let offset = loop {
             let Ok(at) = usize::try_from(target) else {
@@ -271,9 +301,8 @@ impl CodeEditor {
             let Some(ix) = texts.get(at) else {
                 break self.buffer.len();
             };
-            let (_, start, _) = self.piece(*ix)?;
             // A row that notes fill holds no caret, so the move goes on past it.
-            if let Some(offset) = self.row_offset(*ix, start + goal, cx) {
+            if let Some(offset) = self.row_offset_near(*ix, goal, cx) {
                 break offset;
             }
             target += if steps < 0 { -1 } else { 1 };

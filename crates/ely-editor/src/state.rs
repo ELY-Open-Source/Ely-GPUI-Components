@@ -584,8 +584,7 @@ impl CodeEditor {
 
     /// Notes set into the code; one that does not fit is logged and dropped.
     pub fn set_inlay_hints(&mut self, mut hints: Vec<InlayHint>, cx: &mut Context<Self>) {
-        let text = self.buffer.text();
-        hints.retain(|hint| kept(text.is_char_boundary(hint.offset), "an inlay hint"));
+        hints.retain(|hint| kept(self.buffer.holds(hint.offset), "an inlay hint"));
         hints.sort_by_key(|hint| hint.offset);
         if self.marks.hints == hints {
             return;
@@ -603,8 +602,7 @@ impl CodeEditor {
 
     /// Suggested text at an offset, in grey until Tab takes it.
     pub fn set_ghost_text(&mut self, ghost: Option<GhostText>, cx: &mut Context<Self>) {
-        let text = self.buffer.text();
-        let ghost = ghost.filter(|ghost| kept(text.is_char_boundary(ghost.offset), "ghost text"));
+        let ghost = ghost.filter(|ghost| kept(self.buffer.holds(ghost.offset), "ghost text"));
         if self.marks.ghost == ghost {
             return;
         }

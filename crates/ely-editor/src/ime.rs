@@ -163,6 +163,21 @@ impl CodeEditor {
         to_utf16(text, range.start)..to_utf16(text, range.end)
     }
 
+    /// The bytes an input method names; none, logged, where they split a character outside its own composition.
+    fn input_range(&self, range_utf16: &Range<usize>) -> Option<Range<usize>> {
+        let range = self.byte_range(range_utf16);
+        let composed = (self.marked.as_ref())
+            .is_some_and(|marked| marked.start <= range.start && range.end <= marked.end);
+        if composed || self.whole(&range) {
+            return Some(range);
+        }
+        crate::error!(
+            "code editor: input over {:?} splits a character; none made",
+            range
+        );
+        None
+    }
+
     #[doc(hidden)]
     pub fn byte_range(&self, range: &Range<usize>) -> Range<usize> {
         let text = self.buffer.text();
@@ -219,9 +234,13 @@ impl EntityInputHandler for CodeEditor {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let range = range_utf16
-            .map(|range| self.byte_range(&range))
-            .or(self.marked.clone());
+        let range = match range_utf16 {
+            Some(named) => match self.input_range(&named) {
+                None => return,
+                range => range,
+            },
+            None => self.marked.clone(),
+        };
         match range {
             Some(range) => {
                 self.marked = None;
@@ -243,10 +262,13 @@ impl EntityInputHandler for CodeEditor {
         if !self.editable() {
             return;
         }
-        let range = range_utf16
-            .map(|range| self.byte_range(&range))
-            .or(self.marked.clone())
-            .unwrap_or(self.primary().range());
+        let range = match range_utf16 {
+            Some(named) => match self.input_range(&named) {
+                None => return,
+                Some(range) => range,
+            },
+            None => (self.marked.clone()).unwrap_or(self.primary().range()),
+        };
         if self.composing.is_none() {
             self.composing = Some(self.snapshot());
         }
@@ -259,7 +281,7 @@ impl EntityInputHandler for CodeEditor {
             Some(inner) => range.start + from_utf16(text, inner.end),
             None => range.start + text.len(),
         };
-        self.set_selections(vec![Selection::caret(caret)], cx);
+        self.set_selections(vec![Selection::caret(self.buffer.rest(caret))], cx);
     }
 
     fn bounds_for_range(
