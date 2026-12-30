@@ -22,7 +22,6 @@ gpui_platform_windows = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre
 gpui_platform_macos = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "ade769f7d412d659060cad217ebc63d29b592494" }
 gpui_platform_linux = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "ade769f7d412d659060cad217ebc63d29b592494" }
 gpui_renderer_d3d11 = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "ade769f7d412d659060cad217ebc63d29b592494" }
-zbus = { git = "https://github.com/ELY-Open-Source/Ely-GPUI-Components.git", rev = "57ffcb1b945e478686a87fc1765c2306872e2e17" }
 ```
 
 | Line | Why |
@@ -30,7 +29,7 @@ zbus = { git = "https://github.com/ELY-Open-Source/Ely-GPUI-Components.git", rev
 | `ely-gpui-component` | The library. `Cargo.lock` records the commit; add `rev = "<commit>"` to hold it in `Cargo.toml` as well. |
 | `gpui` | The same `gpui` version (`=0.3.0`) as Ely's. Another builds a second GPUI, and its types do not match the ones Ely takes. |
 | `gpui_platform` | Opens windows on each platform. Without `font-kit`, macOS falls back to GPUI's no-op text system and draws no text. Without `wayland` and `x11`, Linux runs headless and opens no window; building them needs `libxkbcommon-x11-dev` and `libfontconfig-dev`. |
-| `[patch.crates-io]` | Swaps GPUI's five crates for the fixed ones in `ELY-Open-Source/ely-gpui-pre`, at the rev in Ely's own `Cargo.toml`. A patch does not reach a dependent, so the app writes it; without it, a raised layer can lose presses to the one below and, on Windows, the pointer leaving a window sends no exit. The `zbus` line swaps in Ely's fixed `zbus` 5.19.0; without it, on Linux a local user who can message the app can disconnect it from D-Bus (RUSTSEC-2026-0724). |
+| `[patch.crates-io]` | Swaps GPUI's five crates for the fixed ones in `ELY-Open-Source/ely-gpui-pre`, at the rev in Ely's own `Cargo.toml`. A patch does not reach a dependent, so the app writes it; without it, a raised layer can lose presses to the one below and, on Windows, the pointer leaving a window sends no exit. |
 
 ## Shaders
 
