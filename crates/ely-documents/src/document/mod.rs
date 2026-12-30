@@ -23,8 +23,8 @@ pub(crate) use visual::bind_keys;
 use std::{ops::Range, path::Path, rc::Rc, sync::Arc, time::Duration};
 
 use gpui::{
-    App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, ListAlignment,
-    ListOffset, ListState, Pixels, Subscription, Task, Window,
+    App, AppContext as _, Context, Entity, EntityId, EventEmitter, FocusHandle, Focusable,
+    ListAlignment, ListOffset, ListState, Pixels, Subscription, Task, Window,
 };
 
 pub use crate::tree::DocumentHeading;
@@ -123,6 +123,8 @@ pub struct MarkdownDocument {
     aim: Option<span::Aim>,
     /// A dropped block's focus, for the document to take.
     orphan: Option<FocusHandle>,
+    /// The item the list draws even out of view, and its field.
+    held: Option<(usize, EntityId)>,
     /// A top line asked for, until the view holds it.
     top: Option<Placement>,
     asks: u64,
@@ -216,6 +218,7 @@ impl MarkdownDocument {
             drag: None,
             aim: None,
             orphan: None,
+            held: None,
             top: None,
             asks: 0,
             writes: 0,
@@ -410,8 +413,14 @@ impl MarkdownDocument {
         }
         let (head, tail) = alike(&self.parsed, &read);
         let old = self.parsed.blocks.len();
-        self.list
-            .splice(head..old - tail, read.blocks.len() - head - tail);
+        let new = read.blocks.len();
+        self.list.splice(head..old - tail, new - head - tail);
+        // A kept item keeps its focus handle, at its new place.
+        self.held = self.held.and_then(|(ix, field)| match ix {
+            ix if ix < head => Some((ix, field)),
+            ix if ix >= old - tail => Some((ix + new - old, field)),
+            _ => None,
+        });
         // A first read lands before the tail the list rested on.
         if old == 0 {
             self.list.scroll_to(ListOffset {
