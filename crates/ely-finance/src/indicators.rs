@@ -1,3 +1,5 @@
+use ta_lib::Core;
+
 use super::candles::Candle;
 
 /// A reading per candle; none until an indicator has seen enough.
@@ -105,31 +107,18 @@ pub(crate) fn macd(values: &[f64], (fast, slow, signal): (usize, usize, usize)) 
     }
 }
 
-/// The relative strength index with Wilder's smoothing: 100 when every change rose, 0 when every one fell.
+/// The relative strength index with Wilder's smoothing, from TA-Lib: 100 when every change rose, 0 when every one fell, 50 when the price never moved.
 pub(crate) fn rsi(values: &[f64], period: usize) -> Reading {
-    assert!(period > 0, "an index needs a period");
+    assert!(period > 1, "an index needs a period of at least two");
     let mut out = vec![None; values.len()];
     if values.len() <= period {
         return out;
     }
-    let change = |ix: usize| values[ix] - values[ix - 1];
-    let (mut gain, mut loss) = (1..=period).fold((0.0, 0.0), |(gain, loss), ix| {
-        (gain + change(ix).max(0.0), loss + (-change(ix)).max(0.0))
-    });
-    (gain, loss) = (gain / period as f64, loss / period as f64);
-    let index = |gain: f64, loss: f64| {
-        if loss == 0.0 {
-            100.0
-        } else {
-            100.0 - 100.0 / (1.0 + gain / loss)
-        }
-    };
-    out[period] = Some(index(gain, loss));
-    for (ix, slot) in out.iter_mut().enumerate().skip(period + 1) {
-        let smoothing = (period - 1) as f64;
-        gain = (gain * smoothing + change(ix).max(0.0)) / period as f64;
-        loss = (loss * smoothing + (-change(ix)).max(0.0)) / period as f64;
-        *slot = Some(index(gain, loss));
+    let mut index = vec![0.0; values.len() - period];
+    let read = Core::new().rsi(0, values.len() - 1, values, period as i32, &mut index);
+    assert!(read.is_ok(), "TA-Lib refused the index: {read:?}");
+    for (slot, value) in out[period..].iter_mut().zip(index) {
+        *slot = Some(value);
     }
     out
 }
@@ -222,6 +211,9 @@ mod tests {
         assert_eq!(rsi(&rising, 14)[19], Some(100.0), "nothing fell");
         let falling: Vec<f64> = rising.iter().rev().copied().collect();
         assert_eq!(rsi(&falling, 14)[19], Some(0.0), "nothing rose");
+        let still = rsi(&[50.0; 20], 14);
+        assert_eq!(still[13], None);
+        assert_eq!(still[14..], [Some(50.0); 6], "nothing moved");
         let trend = macd(&rising, (3, 6, 2));
         assert_eq!(trend.line[4], None);
         assert!(trend.line[5].is_some() && trend.signal[5].is_none() && trend.signal[6].is_some());
