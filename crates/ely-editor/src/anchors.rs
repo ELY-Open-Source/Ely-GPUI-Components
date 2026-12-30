@@ -1,6 +1,9 @@
 use std::ops::Range;
 
-use super::state::{CodeEditor, Marks};
+use super::{
+    buffer::Buffer,
+    state::{CodeEditor, Marks},
+};
 
 /// Where `offset` lands after `edits`, sorted and apart, each a replaced range and the length written; none when an edit replaced it.
 fn moved(offset: usize, edits: &[(Range<usize>, usize)]) -> Option<usize> {
@@ -37,8 +40,8 @@ fn moved_range(range: &Range<usize>, edits: &[(Range<usize>, usize)]) -> Option<
     Some(moved(range.start, edits)?..moved(range.end, edits)?)
 }
 
-/// Carries the owner's offsets through an edit of the text, dropping what it replaced.
-pub(crate) fn shift(marks: &mut Marks, edits: &[(Range<usize>, usize)]) {
+/// Carries the owner's offsets through an edit that left `buffer`, dropping what it replaced.
+pub(crate) fn shift(marks: &mut Marks, edits: &[(Range<usize>, usize)], buffer: &Buffer) {
     marks.diagnostics.retain_mut(|diagnostic| {
         moved_range(&diagnostic.range, edits)
             .map(|range| diagnostic.range = range)
@@ -56,11 +59,11 @@ pub(crate) fn shift(marks: &mut Marks, edits: &[(Range<usize>, usize)]) {
     });
     marks.hints.retain_mut(|hint| {
         moved(hint.offset, edits)
-            .map(|at| hint.offset = at)
+            .map(|at| hint.offset = buffer.rest(at))
             .is_some()
     });
     marks.ghost = marks.ghost.take().and_then(|mut ghost| {
-        ghost.offset = moved(ghost.offset, edits)?;
+        ghost.offset = buffer.rest(moved(ghost.offset, edits)?);
         Some(ghost)
     });
     for anchor in &mut marks.anchors {

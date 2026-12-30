@@ -292,3 +292,183 @@ fn lines_pasted_at_each_cursor_leave_their_breaks_behind(cx: &mut TestAppContext
         assert_eq!(heads, [2, 6], "no caret sits inside a break");
     });
 }
+
+#[gpui::test]
+fn the_last_line_pasted_at_each_cursor_keeps_its_lone_return(cx: &mut TestAppContext) {
+    let (editor, cx) = editor("a\nb", cx);
+    editor.update(cx, |editor, cx| {
+        editor.select([1..1, 3..3], cx);
+        editor.paste("x\ny\r", cx);
+        assert_eq!(editor.text(), "ax\nby\r");
+    });
+}
+
+#[gpui::test]
+fn a_caret_rests_past_the_grapheme_its_insert_joined(cx: &mut TestAppContext) {
+    let (editor, cx) = editor("\u{301}b", cx);
+    editor.update(cx, |editor, cx| {
+        editor.type_text("e", cx);
+        assert_eq!(editor.primary().head, "e\u{301}".len());
+        editor.delete_by(|buffer, at| buffer.previous(at)..at, cx);
+        assert_eq!(editor.text(), "b", "Backspace takes the whole grapheme");
+    });
+}
+
+#[gpui::test]
+fn a_caret_kept_as_a_comment_goes_rests_past_what_joined(cx: &mut TestAppContext) {
+    let (editor, cx) = editor(" // \u{301}x", cx);
+    editor.update(cx, |editor, cx| {
+        editor.select(iter::once(1..1), cx);
+        editor.toggle_comment(cx);
+        assert_eq!(editor.text(), " \u{301}x");
+        assert_eq!(editor.primary().head, " \u{301}".len());
+    });
+}
+
+#[gpui::test]
+fn a_ghost_stays_out_of_a_break_an_edit_rewrote(cx: &mut TestAppContext) {
+    let (editor, cx) = editor("a\r\nb", cx);
+    editor.update(cx, |editor, cx| {
+        let ghost = GhostText {
+            offset: 1,
+            text: "one\ntwo".into(),
+        };
+        editor.set_ghost_text(Some(ghost.clone()), cx);
+        editor.edit([(0..1, "a\r".into()), (1..3, "\n".into())], cx);
+        assert_eq!(editor.text(), "a\r\nb");
+        assert_eq!(editor.marks.ghost, Some(ghost));
+    });
+    cx.run_until_parked();
+}
+
+/// Seeded draws below a bound, the same on every machine.
+fn draws(mut state: u64) -> impl FnMut(usize) -> usize {
+    move |below| {
+        state = state
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        (state >> 33) as usize % below
+    }
+}
+
+/// Text that joins what it lands beside.
+fn joining(draw: &mut impl FnMut(usize) -> usize, most: usize) -> String {
+    const PIECES: [&str; 15] = [
+        "a",
+        "b ",
+        " ",
+        "\t",
+        "(",
+        "// ",
+        "\n",
+        "\r",
+        "\r\n",
+        "\u{301}",
+        "\u{200d}",
+        "👩",
+        "\u{1f3fd}",
+        "\u{1f1ef}",
+        "\u{600}",
+    ];
+    let count = draw(most + 1);
+    (0..count).map(|_| PIECES[draw(PIECES.len())]).collect()
+}
+
+#[gpui::test]
+fn random_edits_leave_every_place_whole(cx: &mut TestAppContext) {
+    let (editor, cx) = editor("", cx);
+    for seed in 0..200 {
+        let mut draw = draws(seed);
+        let text = joining(&mut draw, 12);
+        editor.update(cx, |editor, cx| editor.set_text(text, cx));
+        for step in 0..12 {
+            let (before, kind) = editor.update_in(cx, |editor, window, cx| {
+                let len = editor.buffer().len();
+                let whole: Vec<usize> = (0..=len)
+                    .filter(|at| editor.buffer().is_grapheme_boundary(*at))
+                    .collect();
+                let at = |draw: &mut dyn FnMut(usize) -> usize| whole[draw(whole.len())];
+                let hints = (0..3).map(|_| InlayHint {
+                    offset: at(&mut draw),
+                    text: "hint".into(),
+                });
+                let hints = hints.collect();
+                editor.set_inlay_hints(hints, cx);
+                let ghost = ["one", "one\ntwo"][draw(2)];
+                let ghost = GhostText {
+                    offset: at(&mut draw),
+                    text: ghost.into(),
+                };
+                editor.set_ghost_text(Some(ghost), cx);
+                // A wash may start and end inside either.
+                let cuts: Vec<usize> = (0..=len)
+                    .filter(|at| editor.text().is_char_boundary(*at))
+                    .collect();
+                let (one, other) = (cuts[draw(cuts.len())], cuts[draw(cuts.len())]);
+                let wash = one.min(other)..one.max(other);
+                editor.set_backgrounds(vec![(wash, Hsla::default())], cx);
+                let mut ranges: Vec<_> = (0..1 + draw(3))
+                    .map(|_| (at(&mut draw), at(&mut draw)))
+                    .map(|(a, b)| a.min(b)..a.max(b))
+                    .collect();
+                if draw(3) > 0 {
+                    ranges = ranges.iter().map(|it| it.end..it.end).collect();
+                }
+                editor.select(ranges, cx);
+                let before = editor.text().to_string();
+                let kind = draw(13);
+                let text = joining(&mut draw, 3);
+                match kind {
+                    0 => editor.type_text(&text, cx),
+                    1 => editor.insert(&text, false, cx),
+                    2 => editor.paste(&format!("{text}\n{}", joining(&mut draw, 2)), cx),
+                    3 => editor.delete_by(|buffer, at| buffer.previous(at)..at, cx),
+                    4 => editor.delete_by(|buffer, at| at..buffer.next(at), cx),
+                    5 => editor.newline(cx),
+                    6 => editor.indent(cx),
+                    7 => editor.outdent(cx),
+                    8 => editor.toggle_comment(cx),
+                    9 => editor.undo(cx),
+                    10 => editor.redo(cx),
+                    11 => {
+                        let end = text.encode_utf16().count();
+                        let inner = draw(end + 1);
+                        let inner = Some(inner..inner);
+                        editor.replace_and_mark_text_in_range(None, &text, inner, window, cx);
+                    }
+                    // The same text, written in two pieces cut anywhere.
+                    _ => {
+                        let mut cuts = [at(&mut draw), at(&mut draw), at(&mut draw)];
+                        cuts.sort_unstable();
+                        let [start, middle, end] = cuts;
+                        let mut split = start + draw(end - start + 1);
+                        while !before.is_char_boundary(split) {
+                            split += 1;
+                        }
+                        let first = (start..middle, before[start..split].to_string());
+                        let second = (middle..end, before[split..end].to_string());
+                        editor.edit([first, second], cx);
+                        assert_eq!(editor.text(), before, "seed {seed}, step {step}");
+                    }
+                }
+                (before, kind)
+            });
+            cx.run_until_parked();
+            editor.read_with(cx, |editor, _| {
+                let carets = editor
+                    .selections()
+                    .iter()
+                    .flat_map(|it| [it.anchor, it.head]);
+                let hints = editor.marks.hints.iter().map(|hint| hint.offset);
+                let ghost = editor.marks.ghost.iter().map(|ghost| ghost.offset);
+                for place in carets.chain(hints).chain(ghost) {
+                    assert!(
+                        editor.buffer().is_grapheme_boundary(place),
+                        "seed {seed}, step {step}, edit {kind}: {place} in {:?}, once {before:?}",
+                        editor.text()
+                    );
+                }
+            });
+        }
+    }
+}

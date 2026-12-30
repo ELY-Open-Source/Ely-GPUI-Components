@@ -281,7 +281,7 @@ impl EntityInputHandler for CodeEditor {
             Some(inner) => range.start + from_utf16(text, inner.end),
             None => range.start + text.len(),
         };
-        self.set_selections(vec![Selection::caret(caret)], cx);
+        self.set_selections(vec![Selection::caret(self.buffer.rest(caret))], cx);
     }
 
     fn bounds_for_range(

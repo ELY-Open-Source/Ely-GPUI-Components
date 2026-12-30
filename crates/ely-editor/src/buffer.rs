@@ -188,6 +188,25 @@ impl Buffer {
             .any(|(at, grapheme)| at == local || at + grapheme.len() == local)
     }
 
+    /// Where a place an edit left at `offset` rests: before the break around it, or past the grapheme around it.
+    pub(crate) fn rest(&self, offset: usize) -> usize {
+        let range = self.line_range(self.line_of(offset));
+        if offset >= range.end {
+            return range.end;
+        }
+        let beside = &self.text.as_bytes()[offset.saturating_sub(1)..=offset];
+        // Two ASCII characters of one line never join.
+        if offset == range.start || beside.is_ascii() {
+            return offset;
+        }
+        let local = offset - range.start;
+        self.text[range.clone()]
+            .grapheme_indices(true)
+            .map(|(at, grapheme)| at + grapheme.len())
+            .find(|end| *end >= local)
+            .map_or(range.end, |end| range.start + end)
+    }
+
     /// The grapheme before `offset`, or the start.
     pub fn previous(&self, offset: usize) -> usize {
         let offset = offset.min(self.len());

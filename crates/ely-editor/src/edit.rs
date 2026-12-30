@@ -48,12 +48,15 @@ impl CodeEditor {
             .iter()
             .rposition(|(range, _)| range.start <= primary)
             .unwrap_or(0);
-        let mut carets = replace_each(&mut self.buffer, edits);
+        let mut carets: Vec<Selection> = replace_each(&mut self.buffer, edits)
+            .into_iter()
+            .map(|caret| Selection::caret(self.buffer.rest(caret.head)))
+            .collect();
         let lead = carets.remove(lead);
         carets.push(lead);
         self.selections = merged(carets);
         self.marked = None;
-        anchors::shift(&mut self.marks, &spans);
+        anchors::shift(&mut self.marks, &spans, &self.buffer);
         self.commit(before, typing, cx);
         self.reveal(true, cx);
     }
@@ -279,15 +282,15 @@ impl CodeEditor {
             }
             moved.max(0) as usize
         };
+        self.apply(edits, false, cx);
         let kept: Vec<Selection> = kept
             .into_iter()
             .map(|selection| Selection {
-                anchor: shift(selection.anchor),
-                head: shift(selection.head),
+                anchor: self.buffer.rest(shift(selection.anchor)),
+                head: self.buffer.rest(shift(selection.head)),
                 goal: None,
             })
             .collect();
-        self.apply(edits, false, cx);
         self.set_selections(kept, cx);
     }
 
@@ -396,14 +399,12 @@ impl CodeEditor {
         if !self.editable() {
             return;
         }
-        let lines: Vec<&str> = (text.split('\n'))
-            .map(|line| line.strip_suffix('\r').unwrap_or(line))
-            .collect();
-        let edits = if lines.len() == self.selections.len() && lines.len() > 1 {
+        let pasted = Buffer::new(text);
+        let edits = if pasted.lines() == self.selections.len() && pasted.lines() > 1 {
             self.in_order()
                 .iter()
-                .zip(lines)
-                .map(|(selection, line)| (selection.range(), line.to_string()))
+                .enumerate()
+                .map(|(line, selection)| (selection.range(), pasted.line(line).to_string()))
                 .collect()
         } else {
             self.selections
