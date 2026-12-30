@@ -105,7 +105,7 @@ pub(crate) fn macd(values: &[f64], (fast, slow, signal): (usize, usize, usize)) 
     }
 }
 
-/// The relative strength index with Wilder's smoothing: 100 when every change rose, 0 when every one fell.
+/// The relative strength index with Wilder's smoothing: 100 when every change rose, 0 when every one fell, 50 when the price never moved.
 pub(crate) fn rsi(values: &[f64], period: usize) -> Reading {
     assert!(period > 0, "an index needs a period");
     let mut out = vec![None; values.len()];
@@ -118,7 +118,9 @@ pub(crate) fn rsi(values: &[f64], period: usize) -> Reading {
     });
     (gain, loss) = (gain / period as f64, loss / period as f64);
     let index = |gain: f64, loss: f64| {
-        if loss == 0.0 {
+        if gain == 0.0 && loss == 0.0 {
+            50.0
+        } else if loss == 0.0 {
             100.0
         } else {
             100.0 - 100.0 / (1.0 + gain / loss)
@@ -222,6 +224,9 @@ mod tests {
         assert_eq!(rsi(&rising, 14)[19], Some(100.0), "nothing fell");
         let falling: Vec<f64> = rising.iter().rev().copied().collect();
         assert_eq!(rsi(&falling, 14)[19], Some(0.0), "nothing rose");
+        let still = rsi(&[50.0; 20], 14);
+        assert_eq!(still[13], None);
+        assert_eq!(still[14..], [Some(50.0); 6], "nothing moved");
         let trend = macd(&rising, (3, 6, 2));
         assert_eq!(trend.line[4], None);
         assert!(trend.line[5].is_some() && trend.signal[5].is_none() && trend.signal[6].is_some());
