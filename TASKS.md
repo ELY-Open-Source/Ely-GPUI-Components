@@ -387,6 +387,7 @@ Per-component lines live in `tasks/`. Tags there:
   - This repository is public, so a pull request's code, which a stranger writes, runs on GitHub's machines and never on ours; pushes to `main`, schedules and manual runs move. A fork's run waits for approval (`all_external_contributors`); one whose diff touches `.github/` is neither approved nor merged by the scan. An outside PR merges only after the reviewer and hosted CI pass, since its code runs on our machines from then on.
   - The owner's server has no time limit. While a runner is offline its jobs queue and `main` is not green; the scan reports it to ElyOffice's session, which keeps the two machines.
   - No PRD line covers this round; it changes no component.
+- [ ] T162 zbus 5.19.2 · RUSTSEC-2026-0740 and 0741, both of 2026-12-29: before `zbus` 5.19.2 and `zvariant` 5.15.2 one message can take gigabytes, end the connection or panic the program; Linux only, a local denial of service. `cargo deny` reads no advisory against a crate from a path, so 0740 did not show. `vendor/zbus` goes, and `ely-desktop` asks crates.io for 5.19.2, which holds T152's fix too, so no app on Ely patches `zbus` any more; the README and the installation page drop the line. Done when the lock moves only `zbus`, `zbus_macros`, `zvariant` and `zvariant_utils`; `native::bus` passes on Linux with a message of an unknown type as its new case, which fails on 5.19.0; `cargo deny` passes; `cargo verify` passes on Windows; on `main`, CI is green. It goes before T161, as a security fix waits for no feature.
 
 ## T76 detail
 
