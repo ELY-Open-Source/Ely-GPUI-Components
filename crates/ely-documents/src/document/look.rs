@@ -1,6 +1,6 @@
 //! A writing view: how text shows, not what it says.
 
-use gpui::{Context, Rems, SharedString};
+use gpui::{Context, Focusable as _, Rems, SharedString};
 
 use super::MarkdownDocument;
 use crate::MarkdownMode;
@@ -79,6 +79,25 @@ impl MarkdownDocument {
             Some(open) => self.block_at(open.range.start),
             None => self.block_at(self.editor.read(cx).primary().head),
         }
+    }
+
+    /// Has the list draw the open block out of view too, so its field keeps the focus and the keys.
+    pub(super) fn hold_open(&mut self, cx: &gpui::App) {
+        let Some(open) = &self.open else {
+            return;
+        };
+        let (ix, field) = (self.current_block(cx), open.input.entity_id());
+        if self.held == Some((ix, field)) {
+            return;
+        }
+        let top = self.list.logical_scroll_top();
+        self.list
+            .splice_focusable(ix..ix + 1, [Some(open.input.focus_handle(cx))]);
+        // The list goes to the top of an item it takes anew.
+        if top.item_ix == ix {
+            self.list.scroll_to(top);
+        }
+        self.held = Some((ix, field));
     }
 
     /// Half a view of room at each end, for typewriter.

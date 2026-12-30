@@ -383,6 +383,7 @@ impl Render for MarkdownDocument {
         self.center_current(cx);
         // Typewriter: half a view past each end.
         self.make_room();
+        self.hold_open(cx);
         let blocks = list(self.list.clone(), cx.processor(Self::item)).size_full();
         // The text column: its measure, font, centered.
         let track = cx.theme().scrollbar_track().to_pixels(window.rem_size());

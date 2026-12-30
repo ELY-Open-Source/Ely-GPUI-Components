@@ -1,6 +1,6 @@
 use gpui::{Entity, TestAppContext, VisualTestContext, px};
 
-use super::{AT_ONCE, MarkdownDocument, MarkdownMode, TEXT, frames, open, text};
+use super::{AT_ONCE, MarkdownDocument, MarkdownMode, TEXT, frames, open, press, text};
 
 /// The view's top line once no ask waits.
 fn landed(document: &Entity<MarkdownDocument>, cx: &mut VisualTestContext) -> usize {
@@ -253,4 +253,22 @@ fn a_text_read_after_its_first_frame_opens_at_its_top(cx: &mut TestAppContext) {
     });
     assert_eq!(blocks, 12000);
     assert_eq!(top.item_ix, 0, "the view rests on block {}", top.item_ix);
+}
+
+/// ElyOffice R30.58: a wheel away and back is no reason to click again.
+#[gpui::test]
+fn the_open_block_takes_keys_while_scrolled_away_and_back(cx: &mut TestAppContext) {
+    let (document, cx) = open(&paragraphs(), MarkdownMode::Visual, cx);
+    press(0, gpui::Modifiers::none(), cx);
+    cx.simulate_input("a");
+    frames(cx);
+    let before = super::opened(&document, cx);
+    for (by, typed) in [(2000.0, "b"), (-2000.0, "c")] {
+        document.update(cx, |document, cx| document.scroll_by(px(by), cx));
+        frames(cx);
+        cx.simulate_input(typed);
+        frames(cx);
+    }
+    let after = super::opened(&document, cx);
+    assert_eq!(after.len(), before.len() + 2, "{before:?} then {after:?}");
 }
