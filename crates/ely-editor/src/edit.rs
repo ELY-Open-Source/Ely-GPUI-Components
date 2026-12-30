@@ -207,7 +207,7 @@ impl CodeEditor {
         }
         if let Some(ghost) = self.marks.ghost.take() {
             crate::info!("code editor: ghost text taken");
-            self.set_selections(vec![Selection::caret(ghost.offset)], cx);
+            self.set_selections(vec![Selection::caret(self.buffer.rest(ghost.offset))], cx);
             return self.insert(&ghost.text, false, cx);
         }
         let tab = self.options.tab;
@@ -304,7 +304,8 @@ impl CodeEditor {
             .into_iter()
             .filter(|line| !self.buffer.line(*line).trim().is_empty())
             .collect();
-        let commented = |line: usize| self.buffer.line(line).trim_start().starts_with("//");
+        let commented =
+            |line: usize| self.buffer.line(line)[self.buffer.indent(line)..].starts_with("//");
         let kept = self.selections.clone();
         let edits = if !lines.is_empty() && lines.iter().all(|line| commented(*line)) {
             lines

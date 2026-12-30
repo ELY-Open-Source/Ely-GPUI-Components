@@ -283,7 +283,7 @@ impl CodeEditor {
                         if line >= editor.buffer.lines() {
                             return;
                         }
-                        let at = editor.buffer.line_range(line).start + editor.buffer.indent(line);
+                        let at = editor.buffer.text_start(line);
                         let cursor = at..at;
                         editor.select([cursor], cx);
                         editor.reveal(false, cx);

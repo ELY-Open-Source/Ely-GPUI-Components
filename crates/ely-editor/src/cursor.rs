@@ -136,7 +136,7 @@ pub(crate) fn moved(
         Motion::LineStart => {
             let line = buffer.line_of(head);
             let start = buffer.line_range(line).start;
-            let text = buffer.line_range(line).start + buffer.indent(line);
+            let text = buffer.text_start(line);
             selection.to(if head == text { start } else { text }, extend)
         }
         Motion::LineEnd => selection.to(buffer.line_range(buffer.line_of(head)).end, extend),

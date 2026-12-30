@@ -268,6 +268,11 @@ impl Buffer {
         best
     }
 
+    /// Where a line's text starts, past its indent.
+    pub(crate) fn text_start(&self, line: usize) -> usize {
+        self.rest(self.starts[line] + self.indent(line))
+    }
+
     /// How far a line is indented, in characters.
     pub fn indent(&self, line: usize) -> usize {
         self.line(line)

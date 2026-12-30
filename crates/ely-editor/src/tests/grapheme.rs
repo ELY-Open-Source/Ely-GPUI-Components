@@ -341,6 +341,50 @@ fn a_ghost_stays_out_of_a_break_an_edit_rewrote(cx: &mut TestAppContext) {
     cx.run_until_parked();
 }
 
+#[gpui::test]
+fn undo_puts_no_caret_inside_a_grapheme(cx: &mut TestAppContext) {
+    let (editor, cx) = editor("e\u{301}b", cx);
+    editor.update(cx, |editor, cx| {
+        let ghost = GhostText {
+            offset: 1,
+            text: "X".into(),
+        };
+        editor.set_ghost_text(Some(ghost), cx);
+        editor.indent(cx);
+        editor.undo(cx);
+        assert_eq!(editor.text(), "e\u{301}b");
+        assert_eq!(editor.primary().head, "e\u{301}".len());
+    });
+}
+
+#[gpui::test]
+fn home_stops_past_an_indent_an_accent_joined(cx: &mut TestAppContext) {
+    let (editor, cx) = editor(" \u{301}x", cx);
+    editor.update(cx, |editor, cx| {
+        editor.motion(Motion::LineEnd, false, cx);
+        for head in [" \u{301}".len(), 0, " \u{301}".len()] {
+            editor.motion(Motion::LineStart, false, cx);
+            assert_eq!(editor.primary().head, head);
+        }
+        editor.insert("y", false, cx);
+        editor.undo(cx);
+        assert_eq!(editor.primary().head, " \u{301}".len());
+    });
+}
+
+#[gpui::test]
+fn a_comment_after_another_space_is_not_cut(cx: &mut TestAppContext) {
+    for text in ["\u{3000}//x", "\r//x"] {
+        let (editor, cx) = editor(text, cx);
+        editor.update(cx, |editor, cx| {
+            editor.toggle_comment(cx);
+            assert_eq!(editor.text(), format!("// {text}"));
+            editor.toggle_comment(cx);
+            assert_eq!(editor.text(), text);
+        });
+    }
+}
+
 /// Seeded draws below a bound, the same on every machine.
 fn draws(mut state: u64) -> impl FnMut(usize) -> usize {
     move |below| {
@@ -416,7 +460,7 @@ fn random_edits_leave_every_place_whole(cx: &mut TestAppContext) {
                 }
                 editor.select(ranges, cx);
                 let before = editor.text().to_string();
-                let kind = draw(13);
+                let kind = draw(14);
                 let text = joining(&mut draw, 3);
                 match kind {
                     0 => editor.type_text(&text, cx),
@@ -430,6 +474,7 @@ fn random_edits_leave_every_place_whole(cx: &mut TestAppContext) {
                     8 => editor.toggle_comment(cx),
                     9 => editor.undo(cx),
                     10 => editor.redo(cx),
+                    13 => editor.motion(Motion::LineStart, false, cx),
                     11 => {
                         let end = text.encode_utf16().count();
                         let inner = draw(end + 1);
