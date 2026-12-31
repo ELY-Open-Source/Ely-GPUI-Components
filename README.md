@@ -17,11 +17,11 @@ gpui_platform = { version = "=0.3.0", features = ["font-kit", "wayland", "x11"] 
 
 # GPUI's fixes Ely needs, at the rev in Ely's own Cargo.toml; a patch does not reach a dependent.
 [patch.crates-io]
-gpui = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "227b54ff783ff4661af0321e8e2da79bfaa93888" }
-gpui_platform_windows = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "227b54ff783ff4661af0321e8e2da79bfaa93888" }
-gpui_platform_macos = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "227b54ff783ff4661af0321e8e2da79bfaa93888" }
-gpui_platform_linux = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "227b54ff783ff4661af0321e8e2da79bfaa93888" }
-gpui_renderer_d3d11 = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "227b54ff783ff4661af0321e8e2da79bfaa93888" }
+gpui = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "688b98d6dc14c3cf01aaeb8243e0c77a9e47aa75" }
+gpui_platform_windows = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "688b98d6dc14c3cf01aaeb8243e0c77a9e47aa75" }
+gpui_platform_macos = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "688b98d6dc14c3cf01aaeb8243e0c77a9e47aa75" }
+gpui_platform_linux = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "688b98d6dc14c3cf01aaeb8243e0c77a9e47aa75" }
+gpui_renderer_d3d11 = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "688b98d6dc14c3cf01aaeb8243e0c77a9e47aa75" }
 ```
 
 ```rust
