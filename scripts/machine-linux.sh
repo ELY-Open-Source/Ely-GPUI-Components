@@ -8,8 +8,8 @@ if [ "$(uname -s)-$(uname -m)" != Linux-x86_64 ] || [ "$(id -u)" = 0 ] || ! unsh
   exit 1
 fi
 channel=1.100.1
-# huacnlee/cargo 0.103.0-5, built here: its release binary needs glibc 2.34.
-fork=15a936eac8345888d0b3c1ef3081a19fb04616ef
+# huacnlee/cargo 0.103.0-6, built here: its release binary needs glibc 2.34.
+fork=50f80389b0479e134d39be6d42eb1a939731124b
 image=8b469a3a78515e8a18ea8fc727e6a3679e1d0c5ba6f58d5b30be3d0d9b86cffe
 root=$PWD/target/alma8
 mkdir -p target
@@ -107,7 +107,9 @@ fi
 
 at rust
 inside user bash -euo pipefail -c '
-  if ! command -v rustup >/dev/null; then
+  # A cut-off rustup-init leaves rustup without the rest of its names.
+  whole() { for name in rustup rustc rustdoc rustfmt cargo-fmt cargo-clippy clippy-driver; do [[ -x $CARGO_HOME/bin/$name ]] || return 1; done; }
+  if ! whole; then
     curl -fsSL -o /tmp/rustup-init https://static.rust-lang.org/rustup/archive/1.29.2/x86_64-unknown-linux-gnu/rustup-init
     echo "5be191e8c70a5007074254cb74d78dbfdd25cd5a61c27de7b8e5410122ec24f4  /tmp/rustup-init" | sha256sum -c -
     chmod +x /tmp/rustup-init
@@ -118,16 +120,18 @@ inside user bash -euo pipefail -c '
 
 at cargo
 inside user bash -euo pipefail -c '
-  version=$(cargo --version)
-  if [[ $version != *"(${1:0:9} "*huacnlee/cargo* ]]; then
+  # The pinned fork, or one of a later day.
+  fits() { [[ $(cargo --version) =~ \(([0-9a-f]+)\ ([0-9-]{10})\).*huacnlee/cargo ]] && [[ $1 == "${BASH_REMATCH[1]}"* || ${BASH_REMATCH[2]} > 2026-12-25 ]]; }
+  if ! fits "$1"; then
     rustup set auto-self-update disable
     rustup toolchain install 1.100.0 --profile minimal --no-self-update
     CARGO_HOME=/tmp/fork-home rustup run 1.100.0 cargo install --locked --features all-static --root /tmp/fork \
       --git https://github.com/huacnlee/cargo --rev "$1" cargo
     rustup toolchain uninstall 1.100.0
-    mv /tmp/fork/bin/cargo "$CARGO_HOME/bin/cargo"
-    version=$(cargo --version)
-    [[ $version == *"(${1:0:9} "*huacnlee/cargo* ]]
+    # Renamed in, so a cut leaves the old one or the new.
+    cp /tmp/fork/bin/cargo "$CARGO_HOME/bin/cargo.new"
+    mv -f "$CARGO_HOME/bin/cargo.new" "$CARGO_HOME/bin/cargo"
+    fits "$1"
   fi
   rm -rf /tmp/fork /tmp/fork-home
 ' cargo "$fork"
