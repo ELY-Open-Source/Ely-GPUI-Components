@@ -1,3 +1,6 @@
 allowBuilds:
   esbuild: true
   workerd: true
+# miniflare pins ws 8.23.1, which one frame can stop (GHSA-w7p6-25gg-jppr, GHSA-25qv-j4h4-x525).
+overrides:
+  ws: 8.23.4
