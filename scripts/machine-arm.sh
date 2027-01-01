@@ -8,9 +8,10 @@ if [ "$(uname -s)-$(uname -m)" != Linux-aarch64 ] || ! grep -q "^VERSION_CODENAM
   exit 1
 fi
 channel=1.100.1
-fork=0.103.0-5
+fork=0.103.0-6
 snapshot=20261225T000000Z
-export PATH=$HOME/.cargo/bin:$PATH LANG=C.UTF-8 RUSTUP_TOOLCHAIN=$channel CARGO_FORK_AUTO_UPDATE=0
+export CARGO_HOME=${CARGO_HOME:-$HOME/.cargo}
+export PATH=$CARGO_HOME/bin:$PATH LANG=C.UTF-8 RUSTUP_TOOLCHAIN=$channel CARGO_FORK_AUTO_UPDATE=0
 # Sixteen links at once ran a 31 GB machine out of memory.
 export CARGO_BUILD_JOBS=8
 mkdir -p target
@@ -45,7 +46,14 @@ apt=(sudo DEBIAN_FRONTEND=noninteractive apt-get -q -o "Dir::Etc::SourceList=$PW
 sudo rm -rf target/apt
 
 at rust
-if ! command -v rustup >/dev/null; then
+# A cut-off rustup-init leaves rustup without the rest of its names.
+whole() { for name in rustup rustc rustdoc rustfmt cargo-fmt cargo-clippy clippy-driver; do [[ -x $CARGO_HOME/bin/$name ]] || return 1; done; }
+other=$(command -v rustup || true)
+if [[ -n $other && $other != "$CARGO_HOME/bin/rustup" ]]; then
+  echo "machine-arm.sh: $other is not in $CARGO_HOME/bin; set CARGO_HOME to its folder's parent, or remove it" >&2
+  exit 1
+fi
+if ! whole; then
   download a9c168dbea81a84671c6b7a5c1795cb0eb699020110d107ddfca427bd797e697 \
     https://static.rust-lang.org/rustup/archive/1.29.2/aarch64-unknown-linux-gnu/rustup-init target/rustup-init
   chmod +x target/rustup-init
@@ -54,14 +62,16 @@ fi
 rustup toolchain install "$channel" --profile minimal -c rustfmt,clippy -t wasm32-unknown-unknown --no-self-update
 
 at cargo
-version=$(cargo --version)
-if [[ $version != *"huacnlee/cargo $fork,"* ]]; then
-  download 28b6538bcccbd5bd2599fe255028a8d30695810066bf9af5e9a96af0c72c4e53 "https://github.com/huacnlee/cargo/releases/download/v$fork/cargo-$fork-aarch64-unknown-linux-gnu.tar.gz" target/cargo.tar.gz
+# The pinned fork, or one of a later day.
+fits() { [[ $(cargo --version) =~ \(([0-9a-f]{7,})\ ([0-9-]{10})\).*huacnlee/cargo ]] && [[ 50f80389b0479e134d39be6d42eb1a939731124b == "${BASH_REMATCH[1]}"* || ${BASH_REMATCH[2]} > 2026-12-25 ]]; }
+if ! fits; then
+  download 2b3d75ad820ff5968b0a817e7973ab2d94338662b6231d1746abf0edb4d53766 "https://github.com/huacnlee/cargo/releases/download/v$fork/cargo-$fork-aarch64-unknown-linux-gnu.tar.gz" target/cargo.tar.gz
   tar -xzf target/cargo.tar.gz -C target cargo
   rustup set auto-self-update disable
-  mv target/cargo "$HOME/.cargo/bin/cargo"
-  version=$(cargo --version)
-  [[ $version == *"huacnlee/cargo $fork,"* ]]
+  # Renamed in, so a cut leaves the old one or the new.
+  cp target/cargo "$CARGO_HOME/bin/cargo.new"
+  mv -f "$CARGO_HOME/bin/cargo.new" "$CARGO_HOME/bin/cargo"
+  fits
 fi
 
 at gate
